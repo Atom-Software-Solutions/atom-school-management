@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt"]
+  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt"]
 }
 
 model School {
@@ -28,6 +28,7 @@ model School {
   institution_type InstitutionType @default(PRIMARY_SCHOOL)
   admins           SchoolAdmin[]
   reportCards      ReportCard[]
+  subscription     SchoolSubscription?
 
   @@index([code])
   @@index([deleted_at])
@@ -763,4 +764,166 @@ enum AssessmentType {
   QUIZ
 
   @@schema("results_mgt")
+}
+
+// =============================================================================
+// SaaS subscription (school -> platform). Separate from school fees in
+// payment_mgt; see SAAS_SUBSCRIPTION_AND_MESSAGING_IMPLEMENTATION_PLAN.md.
+// =============================================================================
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELED
+
+  @@schema("subscription_mgt")
+}
+
+enum MobileMoneyProvider {
+  MTN
+  AIRTEL
+
+  @@schema("subscription_mgt")
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+
+  @@schema("subscription_mgt")
+}
+
+/// Platform-wide subscription settings. Exactly one row, id = "default".
+model SubscriptionSettings {
+  id                 String   @id @default("default")
+  trial_days         Int      @default(30)
+  grace_days         Int      @default(7)
+  updated_by_user_id String?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@schema("subscription_mgt")
+}
+
+model SubscriptionPlan {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  description     String?
+  price           Decimal  @db.Decimal(14, 2)
+  currency        String   @default("UGX")
+  /// Length of one paid period in months (1 = monthly, 4 = per term, 12 = yearly).
+  interval_months Int
+  is_active       Boolean  @default(true)
+  sort_order      Int      @default(0)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  subscriptions SchoolSubscription[]
+  payments      SubscriptionPayment[]
+
+  @@index([is_active])
+  @@schema("subscription_mgt")
+}
+
+/// One row per school: its trial and paid-period state.
+model SchoolSubscription {
+  id                   String             @id @default(uuid())
+  school_id            String             @unique
+  status               SubscriptionStatus @default(TRIALING)
+  plan_id              String?
+  trial_started_at     DateTime
+  trial_ends_at        DateTime
+  current_period_start DateTime?
+  current_period_end   DateTime?
+  canceled_at          DateTime?
+  created_at           DateTime           @default(now())
+  updated_at           DateTime           @updatedAt
+
+  school   School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  plan     SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  payments SubscriptionPayment[]
+  audit    SubscriptionAuditLog[]
+
+  @@index([status])
+  @@index([trial_ends_at])
+  @@index([current_period_end])
+  @@schema("subscription_mgt")
+}
+
+/// A collection attempt for one subscription period. Amount, currency and
+/// interval are snapshots of the plan at the time of the attempt.
+model SubscriptionPayment {
+  id                   String                    @id @default(uuid())
+  subscription_id      String
+  school_id            String
+  plan_id              String
+  amount               Decimal                   @db.Decimal(14, 2)
+  currency             String
+  interval_months      Int
+  provider             MobileMoneyProvider
+  payer_phone          String
+  status               SubscriptionPaymentStatus @default(PENDING)
+  idempotency_key      String
+  provider_reference   String?
+  provider_status      String?
+  failure_reason       String?
+  requested_by_user_id String?
+  period_start         DateTime?
+  period_end           DateTime?
+  initiated_at         DateTime                  @default(now())
+  confirmed_at         DateTime?
+  created_at           DateTime                  @default(now())
+  updated_at           DateTime                  @updatedAt
+
+  subscription SchoolSubscription          @relation(fields: [subscription_id], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan            @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  events       SubscriptionProviderEvent[]
+
+  @@unique([school_id, idempotency_key])
+  @@unique([provider, provider_reference])
+  @@index([school_id])
+  @@index([status])
+  @@schema("subscription_mgt")
+}
+
+/// Raw provider callbacks, stored before processing so duplicates and
+/// out-of-order events can be detected and replayed.
+model SubscriptionProviderEvent {
+  id                 String              @id @default(uuid())
+  provider           MobileMoneyProvider
+  dedupe_key         String              @unique
+  provider_reference String?
+  event_type         String?
+  payload            Json
+  signature_valid    Boolean
+  payment_id         String?
+  processed_at       DateTime?
+  processing_error   String?
+  received_at        DateTime            @default(now())
+
+  payment SubscriptionPayment? @relation(fields: [payment_id], references: [id], onDelete: SetNull)
+
+  @@index([provider, provider_reference])
+  @@schema("subscription_mgt")
+}
+
+/// Who changed what on a school's subscription (trial start, extension,
+/// status change, payment applied).
+model SubscriptionAuditLog {
+  id              String   @id @default(uuid())
+  subscription_id String
+  action          String
+  actor_user_id   String?
+  details         Json?
+  created_at      DateTime @default(now())
+
+  subscription SchoolSubscription @relation(fields: [subscription_id], references: [id], onDelete: Cascade)
+
+  @@index([subscription_id])
+  @@schema("subscription_mgt")
 }

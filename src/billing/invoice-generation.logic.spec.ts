@@ -86,12 +86,12 @@ describe('totals and dates', () => {
   });
 
   it('derives overdue only for unpaid issued invoices past due', () => {
-    const now = new Date('2026-03-10T10:00:00');
+    const now = new Date('2026-03-10T10:00:00Z');
     const base = { due_date: new Date('2026-03-01'), total_amount: D(100), amount_paid: D(0) };
     expect(isOverdue({ ...base, status: 'ISSUED' }, now)).toBe(true);
     expect(isOverdue({ ...base, status: 'DRAFT' }, now)).toBe(false);
     expect(isOverdue({ ...base, status: 'PARTIALLY_PAID', amount_paid: D(100) }, now)).toBe(false);
-    expect(isOverdue({ ...base, status: 'ISSUED', due_date: new Date('2026-03-10T00:00:00') }, now)).toBe(false);
+    expect(isOverdue({ ...base, status: 'ISSUED', due_date: new Date('2026-03-10T00:00:00Z') }, now)).toBe(false);
   });
 
   it('formats document numbers', () => {

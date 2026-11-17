@@ -8,10 +8,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { UpdateSchoolDto } from './dto/update-school.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 @Injectable()
 export class SchoolsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionsService,
+  ) { }
 
   async create(createSchoolDto: CreateSchoolDto, creatorUserId?: string) {
     // If request originated from an authenticated user, enforce verification for SCHOOL_ADMINs
@@ -48,8 +52,10 @@ export class SchoolsService {
       throw new ConflictException('School with this email already exists');
     }
 
-    // Create the school
-    const school = await this.prisma.school.create({
+    // Create the school and its one platform trial together, so a school can
+    // never exist without a subscription record.
+    const school = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.school.create({
       data: {
         code: createSchoolDto.code,
         name: createSchoolDto.name,
@@ -63,6 +69,9 @@ export class SchoolsService {
         time_zone: createSchoolDto.timeZone || 'Africa/Kampala',
         motto: createSchoolDto.motto,
       },
+      });
+      await this.subscriptions.startTrial(created.id, creatorUserId, tx);
+      return created;
     });
 
     // If created by a user (e.g., SCHOOL_ADMIN self-service), create SchoolAdmin relationship

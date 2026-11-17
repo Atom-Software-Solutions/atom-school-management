@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { paymentMethodLabelForCsv } from './billing.constants';
-import { isOverdue } from './invoice-generation.logic';
+import { isOverdue, utcStartOfDay } from './invoice-generation.logic';
 import { buildStatement, toCsv } from './statement.logic';
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
@@ -26,7 +26,7 @@ export class BillingReportsService {
   async summary(schoolId: string, scope: ReportScope) {
     const where = this.billedWhere(schoolId, scope);
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfToday = utcStartOfDay(now);
     const inTwoWeeks = new Date(startOfToday.getTime() + 15 * 86_400_000);
     const openWhere: Prisma.InvoiceWhereInput = { ...where, status: { in: ['ISSUED', 'PARTIALLY_PAID'] } };
 

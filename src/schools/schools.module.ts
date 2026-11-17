@@ -3,8 +3,10 @@ import { SchoolsService } from './schools.service';
 import { SchoolsController } from './schools.controller';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
+  imports: [SubscriptionsModule],
   controllers: [SchoolsController],
   providers: [SchoolsService, JwtAuthGuard, RolesGuard],
   exports: [SchoolsService],
