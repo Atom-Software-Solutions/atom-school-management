@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
   BadRequestException,
@@ -523,7 +524,7 @@ export class ClassroomsService {
         } catch (error) {
           errors.push({
             studentId: enrollment.studentId,
-            error: `Failed to enroll student ${enrollment.studentId}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            error: `Failed to enroll student ${enrollment.studentId}: ${safeErrorMessage(error, 'Unknown error')}`,
           });
         }
       }

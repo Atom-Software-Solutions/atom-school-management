@@ -6,10 +6,14 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { GENERIC_ERROR_MESSAGE } from '../errors/database-error.interceptor';
+import type { ErrorReporterService } from '../errors/error-reporter.service';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  constructor(private readonly reporter?: ErrorReporterService) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -23,8 +27,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = exception.getStatus();
       resBody = exception.getResponse();
     } else {
+      // Unexpected error: its message may contain SQL or data, so never send it to the user
+      const path = String(request?.originalUrl ?? request?.url ?? '').split('?')[0];
+      const reference = this.reporter?.report(exception, { method: request?.method, path });
       resBody = {
-        message: (exception as any)?.message || 'Internal server error',
+        message: reference ? `${GENERIC_ERROR_MESSAGE} Reference: ${reference}` : GENERIC_ERROR_MESSAGE,
       };
     }
 

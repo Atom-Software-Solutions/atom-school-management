@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
   BadRequestException,
@@ -899,7 +900,7 @@ export class ResultsService {
       message = error?.message || 'Access forbidden';
       statusCode = 403; // Forbidden
     } else if (error?.message) {
-      message = error.message;
+      message = safeErrorMessage(error, 'Could not save this score');
       statusCode = 500; // Internal Server Error (generic database error)
     } else {
       message = 'Unknown error occurred';
@@ -1430,7 +1431,7 @@ export class ResultsService {
         this.logger.error(`Failed to generate report card for student ${studentId}: ${errorMessage}`);
         errors.push({
           studentId,
-          error: errorMessage,
+          error: safeErrorMessage(error, 'Could not generate the report card'),
         });
       }
     }

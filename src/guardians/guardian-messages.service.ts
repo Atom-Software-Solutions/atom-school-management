@@ -1,3 +1,4 @@
+import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { GuardianMessage } from '@prisma/client';
@@ -50,7 +51,7 @@ export class GuardianMessagesService {
             return {
                 status: 'failed',
                 metadata: {
-                    error: error instanceof Error ? error.message : String(error),
+                    error: safeErrorMessage(error, 'Could not send the message'),
                     channel: type,
                 },
             };

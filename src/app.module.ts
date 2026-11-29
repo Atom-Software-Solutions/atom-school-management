@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AcademicsModule } from './academics/academics.module';
 import { AdminModule } from './admin/admin.module';
+import { ErrorsModule } from './common/errors/errors.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { SupportModule } from './support/support.module';
 import { AppController } from './app.controller';
@@ -27,6 +28,7 @@ import { UsersModule } from './users/users.module';
       isGlobal: true,
     }),
     PrismaModule,
+    ErrorsModule,
     AdminModule,
     UsersModule,
     AuthModule,

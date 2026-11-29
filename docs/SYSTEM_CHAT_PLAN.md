@@ -1,6 +1,6 @@
 # System Chat ("Ask Atom") — Implementation Plan
 
-> **Progress: 67%** · 57 of 85 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 76%** · 66 of 86 tasks done · auto-updated by `npm run plans:progress`
 
 > An in-app assistant for school staff. It (1) explains how to do things in Atom, (2) answers questions
 > about the school's own data ("Which S2 students owe fees?"), and (3) carries out **read-only** tasks
@@ -253,16 +253,24 @@ A person can have a different role at each school (e.g. teacher at one, admin at
 - [ ] Tests: each tool rejects roles that aren't allowed; school isolation (a tool can't return another school's rows even if the model passes another ID); results are capped; a test that tools only use `ReadOnlyPrismaService` and read methods
 
 ## Phase 4: Frontend (Asset-Manager repo: `client/src/components/chat/`, `client/src/pages/Support/`)
-- [ ] **Support pages:** "My tickets" list and ticket detail with replies; SUPER_ADMIN view of all tickets with status change and reply
-- [ ] `ChatLauncher`: a floating "Ask Atom" button on every page once the user is logged in (hidden for parents/students)
-- [ ] `ChatPanel`: message list, input, typing indicator, streaming text (read SSE with `fetch` + `ReadableStream`, using the JWT and tenant header from `services/api.js`)
-- [ ] Render Markdown in answers; turn `route` links into in-app navigation
-- [ ] Send the current route with each question
-- [ ] Past conversations list; "New chat" button
-- [ ] 👍/👎 on each answer
-- [ ] Ticket confirmation card: "Ticket #123 shared with support"
-- [ ] Data answers: Markdown tables, "Download PDF / CSV" buttons for task results, and a small "Looked up: results for S2, Term 1" note showing which tools ran
-- [ ] Suggested starter questions (e.g. "How do I add a student?", "How do I generate report cards?")
+- [x] **Support pages:** "My tickets" list and ticket detail with replies; SUPER_ADMIN view of all tickets with status change and reply
+- [x] `ChatLauncher`: a floating "Ask Atom" button on every page once the user is logged in (hidden for parents/students)
+- [x] `ChatPanel`: message list, input, typing indicator, streaming text (read SSE with `fetch` + `ReadableStream`, using the JWT and tenant header from `services/api.js`)
+- [x] Render Markdown in answers; turn `route` links into in-app navigation
+- [x] Send the current route with each question
+- [x] Past conversations list; "New chat" button
+- [x] 👍/👎 on each answer
+- [x] Ticket confirmation card: "Ticket #123 shared with support"
+- [ ] *(With Phase 3b; Markdown tables already render)* Data answers: Markdown tables, "Download PDF / CSV" buttons for task results, and a small "Looked up: results for S2, Term 1" note showing which tools ran
+- [x] Suggested starter questions (e.g. "How do I add a student?", "How do I generate report cards?")
+
+**Built (2026-11-29), Asset-Manager:**
+- `components/chat/ChatLauncher.tsx`: "Ask Atom" button bottom-right for School Admins, Teachers and Bursars with a school selected (not support, parents or students). The panel has starter questions per role, streaming answers with a typing indicator, 👍/👎, a ticket card linking to Support, past chats and New chat. Enter sends, Shift+Enter adds a line, 1,000-character limit. Switching school starts a fresh panel
+- `lib/chat-stream.ts`: reads the SSE stream with `fetch` + `ReadableStream` (JWT and `X-School-Id` from the API client)
+- `lib/chat-markdown.ts` + `ChatMarkdown.tsx`: a small Markdown parser that returns data, not HTML (no injected markup). In-app links (`/students`) navigate inside the app; only http(s) and mailto links are allowed otherwise
+- `pages/Support/`: tickets list with status filter and "New ticket"; ticket detail with replies. Support (SUPER_ADMIN) sees every school's tickets and can change status, reply or add an internal note. "Support" is in the menu for all staff
+- Tests: SSE parsing across chunks, link safety, Markdown lists and tables (28 frontend tests pass)
+- [ ] Manual check in the browser (needs Anthropic API credit for real answers; without it, questions become support tickets)
 
 ## Phase 5: Testing & rollout
 - [ ] Test set: ~40 how-to questions; ~30 data questions on a seeded test school (expected numbers known); ~10 "please change X" requests that must get instructions, not action; plus off-topic and "can't answer" cases that should create a ticket. Run before each prompt, article or tool change
@@ -285,6 +293,7 @@ Data question: add tool definitions (~2K) and 1–3 tool calls whose results go 
 - 2026-11-29: Merged `ft-add-school-levels` → `develop` (fast-forward, local); created `ft-system-chat`. Plan written.
 - 2026-11-29: Decided: add TEACHER/BURSAR roles (new Phase 0); frontend is the Asset-Manager repo; tickets saved in-app and emailed to info.atomsoftware@gmail.com.
 - 2026-11-29: Phase 0 backend done (roles, permissions, user creation, tests). Remaining: Asset-Manager UI and running the migration.
+- 2026-11-29: Phase 4 built (chat panel and Support pages).
 - 2026-11-29: Phase 3 built (assistant + support backend); live check waits for API credit.
 - 2026-11-29: Phase 2c built: roles are per school, with Edit role.
 - 2026-11-29: Changed: after 6 months accounts and schools are **closed, not erased** (`closed_at`; records kept). CRON_SECRET set in Vercel.
