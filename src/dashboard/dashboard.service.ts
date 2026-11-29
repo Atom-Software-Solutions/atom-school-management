@@ -81,7 +81,7 @@ export class DashboardService {
                 : Promise.resolve(null),
             this.prisma.guardian.count({ where: { school_id: schoolId } }),
             this.prisma.user.count({
-                where: { role: Role.SCHOOL_ADMIN, is_active: true, adminOf: { some: { school_id: schoolId } } },
+                where: { is_active: true, deleted_at: null, adminOf: { some: { school_id: schoolId, role: Role.SCHOOL_ADMIN } } },
             }),
             this.prisma.guardianMessage.count({ where: { school_id: schoolId, status: 'sent', created_at: { gte: since30 } } }),
             this.prisma.guardianMessage.count({ where: { school_id: schoolId, status: 'failed', created_at: { gte: since30 } } }),

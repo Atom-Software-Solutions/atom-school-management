@@ -1,6 +1,6 @@
 # System Chat ("Ask Atom") — Implementation Plan
 
-> **Progress: 56%** · 42 of 75 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 59%** · 50 of 84 tasks done · auto-updated by `npm run plans:progress`
 
 > An in-app assistant for school staff. It (1) explains how to do things in Atom, (2) answers questions
 > about the school's own data ("Which S2 students owe fees?"), and (3) carries out **read-only** tasks
@@ -164,6 +164,18 @@ Restore requests reach support as `ACCOUNT` tickets, so this sits with the chat/
 - [ ] Check the first run in Vercel's Cron logs after the next deploy (response shows `usersClosed`, `schoolsClosed`, `chatsDeleted`)
 - [ ] Manual check in the app: remove a teacher, add them back, delete and restore an account as support
 
+## Phase 2c: Roles per school
+A person can have a different role at each school (e.g. teacher at one, admin at another). Decided and built 2026-11-29.
+- [x] `SchoolAdmin.role` (the membership table now holds each person's role **at that school**); migration `20261129180000_membership_role` (applied; every membership kept the role it had). `User.role` stays the account's home role (support, and self-registered admins before they create a school)
+- [x] **The role for a request is the role at the school it acts in**: `JwtStrategy` picks the school from the route (`:schoolId`), query (`?schoolId=`), body, the `X-School-Id` header (sent by the app for the selected school), then the token, and uses that membership's role, so `@Roles` checks it. Not a member there → no school context
+- [x] **No cross-school use of a higher role:** a request context (`common/request-context.ts`) records the acting school; every service membership check (`assertActingSchool`) refuses records of a different school (stops "admin at A, teacher at B" editing B's records while acting as A)
+- [x] Adding and adding back staff set the membership role; the old "one role across all schools" rule is gone
+- [x] **Edit role:** `PATCH /users/:id/membership` (school admins); not for yourself, never demotes the last admin; logged as `ROLE_CHANGED`. Buttons on Staff and School Admins tabs
+- [x] Admin lists, the last-admin rule, dashboard admin count and support's restore emails use the membership role; the login school list returns `schoolRole` per school
+- [x] Frontend: `useCurrentRole()` = role at the selected school; menu, page access and buttons use it; switching school reloads cached data
+- [x] Tests: 119 backend (12 new: role per school, acting school, change role), 23 frontend; help articles 00, 04, 63 updated, 66 new
+- [ ] Manual check: one person as teacher at school A and admin at school B; switch schools and confirm the menu and actions change
+
 ## Phase 3: Backend (`src/assistant/`, `src/support/`)
 - [ ] `npm install @anthropic-ai/sdk`; add `ANTHROPIC_API_KEY` to `.env` / `.env.example` (server only, never sent to the frontend)
 - [ ] `AssistantModule`
@@ -266,6 +278,7 @@ Data question: add tool definitions (~2K) and 1–3 tool calls whose results go 
 - 2026-11-29: Merged `ft-add-school-levels` → `develop` (fast-forward, local); created `ft-system-chat`. Plan written.
 - 2026-11-29: Decided: add TEACHER/BURSAR roles (new Phase 0); frontend is the Asset-Manager repo; tickets saved in-app and emailed to info.atomsoftware@gmail.com.
 - 2026-11-29: Phase 0 backend done (roles, permissions, user creation, tests). Remaining: Asset-Manager UI and running the migration.
+- 2026-11-29: Phase 2c built: roles are per school, with Edit role.
 - 2026-11-29: Changed: after 6 months accounts and schools are **closed, not erased** (`closed_at`; records kept). CRON_SECRET set in Vercel.
 - 2026-11-29: Phase 2b built: remove/add back, support delete/restore within 6 months, daily purge (users) and chat retention via Vercel Cron. Migration applied. School purge waits on a decision about which records to keep.
 - 2026-11-29: Decided: school admins only remove from their school; support deletes and restores; 6-month restore window; admins add back people they removed. New Phase 2b.

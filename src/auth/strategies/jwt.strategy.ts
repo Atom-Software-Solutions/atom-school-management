@@ -1,10 +1,35 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
+import type { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UsersService } from '../../users/users.service';
 import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RequestContext } from '../../common/request-context';
+
+/** Roles that aren't tied to school memberships. */
+const NON_MEMBER_ROLES = ['SUPER_ADMIN', 'PARENT', 'STUDENT'];
+
+const asId = (v: unknown): string | undefined =>
+  typeof v === 'string' && v.trim() ? v.trim() : undefined;
+
+/**
+ * The school a request acts in, most specific first: the route (`/schools/:schoolId/...`),
+ * the query (`?schoolId=`), the body, the `X-School-Id` header the app sends for the selected
+ * school, then the school in the token.
+ */
+export function actingSchoolId(req: Request | undefined, payload: JwtPayload): string | undefined {
+  const r: any = req ?? {};
+  return (
+    asId(r.params?.schoolId) ??
+    asId(r.query?.schoolId) ??
+    asId(r.body?.schoolId) ??
+    asId(r.body?.school_id) ??
+    asId(r.headers?.['x-school-id']) ??
+    asId(payload.school_id)
+  );
+}
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -17,10 +42,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey:
         process.env.JWT_SECRET || 'your-secret-key-change-in-production',
+      passReqToCallback: true,
     });
   }
 
-  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
+  async validate(req: Request, payload: JwtPayload): Promise<AuthenticatedUser> {
     // Check active session by jti
     if (payload.jti) {
       const session = await this.prisma.session.findUnique({
@@ -37,35 +63,43 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    // Get school_id from payload (already validated in token) or fetch from database
-    let schoolId: string | null = payload.school_id || null;
+    let schoolId: string | null = null;
+    let role: string = user.role;
 
-    // If not in payload (for backward compatibility), fetch from database
-    if (!schoolId && user.role !== 'SUPER_ADMIN') {
-      const schoolAdmin = await this.prisma.schoolAdmin.findFirst({
-        where: { user_id: user.id, school: { deleted_at: null } },
-        select: { school_id: true },
+    if (user.role === 'SUPER_ADMIN') {
+      // Support isn't tied to a school (tenant null = all schools)
+      schoolId = null;
+    } else if (NON_MEMBER_ROLES.includes(user.role)) {
+      // Parents/students: the school in the token, if it hasn't been deleted
+      const tokenSchool = asId(payload.school_id);
+      if (tokenSchool) {
+        const ok = await this.prisma.school.findFirst({
+          where: { id: tokenSchool, deleted_at: null },
+          select: { id: true },
+        });
+        schoolId = ok ? tokenSchool : null;
+      }
+    } else {
+      // Staff: their role is the role of their membership at the school this request acts in.
+      // Not a (current) member of that school, or it was deleted → no school context, and
+      // TenantGuard / the services' membership checks refuse school-scoped requests.
+      const requested = actingSchoolId(req, payload);
+      const membership = await this.prisma.schoolAdmin.findFirst({
+        where: {
+          user_id: user.id,
+          school: { deleted_at: null },
+          ...(requested ? { school_id: requested } : {}),
+        },
+        orderBy: { created_at: 'asc' },
+        select: { school_id: true, role: true },
       });
-      schoolId = schoolAdmin?.school_id || null;
+      if (membership) {
+        schoolId = membership.school_id;
+        role = membership.role;
+      }
     }
 
-    // The school in the token must still be usable, even for a token issued earlier:
-    // - staff must still be a member (they may have been removed from the school);
-    // - the school must not be soft-deleted.
-    // Dropping the school makes TenantGuard reject school-scoped requests.
-    if (schoolId && user.role !== 'SUPER_ADMIN') {
-      const isStaff = ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(user.role);
-      const ok = isStaff
-        ? await this.prisma.schoolAdmin.findFirst({
-            where: { user_id: user.id, school_id: schoolId, school: { deleted_at: null } },
-            select: { id: true },
-          })
-        : await this.prisma.school.findFirst({
-            where: { id: schoolId, deleted_at: null },
-            select: { id: true },
-          });
-      if (!ok) schoolId = null;
-    }
+    RequestContext.set({ userId: user.id, schoolId, role, platform: user.role === 'SUPER_ADMIN' });
 
     // Return user object without sensitive fields
     return {
@@ -74,7 +108,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       email_verified: user.email_verified,
       first_name: user.first_name,
       last_name: user.last_name,
-      role: user.role,
+      role,
       school_id: schoolId,
       phone: user.phone,
       is_active: user.is_active,

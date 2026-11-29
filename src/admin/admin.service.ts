@@ -39,6 +39,7 @@ export class AdminService {
             data: {
                 school_id: schoolId,
                 user_id: userRecord.id,
+                role: 'SCHOOL_ADMIN',
                 is_super_admin: false,
             },
         }).catch(() => { });
@@ -61,7 +62,7 @@ export class AdminService {
         if (user.role === 'SCHOOL_ADMIN') {
             // School Admins can only see admins in their own school
             const schoolAdmins = await this.prisma.schoolAdmin.findMany({
-                where: { school_id: user.school_id },
+                where: { school_id: user.school_id, role: 'SCHOOL_ADMIN' },
                 select: { user_id: true },
             });
             userIds = schoolAdmins.map(sa => sa.user_id);
@@ -70,7 +71,7 @@ export class AdminService {
             // Super Admins can filter by schoolId, or see all if not provided
             if (schoolId) {
                 const schoolAdmins = await this.prisma.schoolAdmin.findMany({
-                    where: { school_id: schoolId },
+                    where: { school_id: schoolId, role: 'SCHOOL_ADMIN' },
                     select: { user_id: true },
                 });
                 userIds = schoolAdmins.map(sa => sa.user_id);
@@ -80,9 +81,12 @@ export class AdminService {
             throw new ForbiddenException('You do not have permission to view these admins.');
         }
 
-        const userWhere: any = { role: 'SCHOOL_ADMIN', is_active: true };
+        // Admin = SCHOOL_ADMIN role at a school (a person can have a different role elsewhere)
+        const userWhere: any = { is_active: true, deleted_at: null };
         if (userIds) {
             userWhere.id = { in: userIds };
+        } else {
+            userWhere.adminOf = { some: { role: 'SCHOOL_ADMIN' } };
         }
 
         const admins = await this.prisma.user.findMany({

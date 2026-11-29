@@ -1,5 +1,5 @@
 {
-  "version": "d374a0109333",
+  "version": "fcd069bc4400",
   "articles": [
     {
       "id": "00-roles-and-access",
@@ -21,7 +21,7 @@
         "missing menu",
         "no access"
       ],
-      "body": "Atom has three staff roles. The menu only shows the pages your role can use.\n\n| Area | School Admin | Teacher | Bursar |\n|---|---|---|---|\n| Dashboard | Yes | Yes | Yes (with fees) |\n| View students, guardians, classes, academic structure | Yes | Yes | Yes |\n| Add or change students, guardians, classes, academic years | Yes | No | No |\n| Subjects, assessments, grading, results, report cards | Yes | Yes | No |\n| Fees, invoices, payments, fee reports | Yes | No | Yes |\n| System Users (add staff, reset passwords) | Yes | No | No |\n\nIf you open a page your role can't use, you'll see \"You don't have access to this page\".\nYour role is shown under your email in the user menu. Ask your School Admin if you need more access."
+      "body": "Atom has three staff roles. Your role is set **per school**: you can be a teacher at one school and an admin at another. The menu only shows the pages your role at the selected school can use.\n\n| Area | School Admin | Teacher | Bursar |\n|---|---|---|---|\n| Dashboard | Yes | Yes | Yes (with fees) |\n| View students, guardians, classes, academic structure | Yes | Yes | Yes |\n| Add or change students, guardians, classes, academic years | Yes | No | No |\n| Subjects, assessments, grading, results, report cards | Yes | Yes | No |\n| Fees, invoices, payments, fee reports | Yes | No | Yes |\n| System Users (add staff, reset passwords) | Yes | No | No |\n\nIf you open a page your role can't use, you'll see \"You don't have access to this page\".\nYour role at the selected school is shown under your email in the user menu. Ask your School Admin if you need more access."
     },
     {
       "id": "01-log-in",
@@ -90,7 +90,7 @@
         "another school",
         "multiple schools"
       ],
-      "body": "If you work in more than one school, the school name in the top bar is a menu.\n1. Click the school name in the top bar.\n2. Under **Switch Tenant**, pick the school.\n\nEverything you see then belongs to that school. If you only belong to one school, the name is shown but can't be changed."
+      "body": "If you work in more than one school, the school name in the top bar is a menu.\n1. Click the school name in the top bar.\n2. Under **Switch Tenant**, pick the school.\n\nEverything you see then belongs to that school, and the menu matches your role there (it can be different at each school). If you only belong to one school, the name is shown but can't be changed."
     },
     {
       "id": "05-create-school",
@@ -542,7 +542,7 @@
         "existing account",
         "already has an account"
       ],
-      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\n2. Enter their details with the **same email** as before, and choose their **Role**.\n3. Click **Add staff member**.\n\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\nYou can choose a different role than before, unless they still work at another school on Atom: a person has one role across all their schools, so you'll be asked to add them with their current role (Atom support can change it).\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
+      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\n2. Enter their details with the **same email** as before, and choose their **Role**.\n3. Click **Add staff member**.\n\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\nYou can choose any role: a person's role is set per school, so it doesn't change what they can do at other schools they work at.\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
     },
     {
       "id": "64-account-deleted",
@@ -581,6 +581,25 @@
         "full access"
       ],
       "body": "1. Go to **System Users** → **School Admins**.\n2. Click **Add school admin**.\n3. Enter **First name**, **Last name**, **Email** and an optional **Phone**.\n4. Click **Add school admin**.\n\nThey get an email with a link to set their password, and have full access to the school.\nIf the email already belongs to a school admin at another school, they're added to yours and keep their password.\nHaving at least two admins means someone can still manage the school if one is away. An admin can't remove themselves, and the last admin can't be removed."
+    },
+    {
+      "id": "66-edit-role",
+      "title": "How to change a staff member's role",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "change role",
+        "edit role",
+        "promote",
+        "demote",
+        "make admin",
+        "teacher to bursar",
+        "switch role",
+        "permissions"
+      ],
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Edit role** next to the person.\n3. Choose their **Role at this school** (Teacher, Bursar or School Admin).\n4. Click **Save role**.\n\nThe change applies straight away, and only at your school: if they work at other schools, they keep their role there.\nYou can't change your own role, and you can't change the last admin's role; make someone else an admin first."
     }
   ]
 }

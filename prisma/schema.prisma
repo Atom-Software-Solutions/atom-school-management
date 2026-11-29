@@ -82,10 +82,14 @@ model User {
   @@schema("user_mgt")
 }
 
+/// School membership: one row per person per school, with their role at that school.
+/// (Named SchoolAdmin for history; it holds teachers and bursars too.)
 model SchoolAdmin {
   id             String   @id @default(uuid())
   school_id      String
   user_id        String
+  /// Role at THIS school (TEACHER, BURSAR or SCHOOL_ADMIN). A person can have a different role at each school.
+  role           Role     @default(TEACHER)
   is_super_admin Boolean  @default(false)
   created_at     DateTime @default(now())
   school         School   @relation(fields: [school_id], references: [id], onDelete: Cascade)
@@ -93,6 +97,7 @@ model SchoolAdmin {
 
   @@unique([school_id, user_id])
   @@index([school_id])
+  @@index([school_id, role])
   @@index([user_id])
   @@schema("user_mgt")
 }
@@ -1122,6 +1127,8 @@ enum LifecycleAction {
   PURGED
   /// Permanently closed 6 months after deletion; can never be restored
   CLOSED
+  /// A member's role at a school was changed
+  ROLE_CHANGED
 
   @@schema("user_mgt")
 }

@@ -1,3 +1,4 @@
+import { assertActingSchool } from './request-context';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
@@ -21,6 +22,7 @@ export class SchoolAccessService {
   }
 
   protected async assertSchoolAdmin(schoolId: string, userId: string) {
+    assertActingSchool(schoolId.trim());
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId.trim(), user_id: userId } },
       select: { school_id: true },

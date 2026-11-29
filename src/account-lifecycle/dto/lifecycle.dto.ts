@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class DeletionReasonDto {
   @IsString()
@@ -20,4 +20,10 @@ export class RestoreDto {
   @IsInt()
   @Min(1)
   ticketNumber?: number;
+}
+
+export class ChangeRoleDto {
+  /** Role at the current school */
+  @IsIn(['TEACHER', 'BURSAR', 'SCHOOL_ADMIN'])
+  role!: 'TEACHER' | 'BURSAR' | 'SCHOOL_ADMIN';
 }

@@ -16,7 +16,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
-import { DeletionReasonDto } from '../account-lifecycle/dto/lifecycle.dto';
+import { ChangeRoleDto, DeletionReasonDto } from '../account-lifecycle/dto/lifecycle.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
@@ -101,6 +101,18 @@ export class UsersController {
   ) {
     assertAdminOrSelf(req, id);
     return this.usersService.update(id, updateUserDto, tenantId);
+  }
+
+  /** School admins change someone's role at their school (other schools are unaffected). */
+  @Patch(':id/membership')
+  changeRole(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: ChangeRoleDto,
+    @TenantId() tenantId: string | null | undefined,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.lifecycle.changeRole({ id: req.user.id, role: req.user.role }, id, tenantId, dto.role);
   }
 
   /** School admins remove a person from their school only; the account is untouched. */

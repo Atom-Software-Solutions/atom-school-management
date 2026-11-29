@@ -4,7 +4,7 @@ roles: [admin, teacher, bursar]
 route: /dashboard
 keywords: [role, permission, access, teacher, bursar, admin, cannot see, missing menu, no access]
 ---
-Atom has three staff roles. The menu only shows the pages your role can use.
+Atom has three staff roles. Your role is set **per school**: you can be a teacher at one school and an admin at another. The menu only shows the pages your role at the selected school can use.
 
 | Area | School Admin | Teacher | Bursar |
 |---|---|---|---|
@@ -16,4 +16,4 @@ Atom has three staff roles. The menu only shows the pages your role can use.
 | System Users (add staff, reset passwords) | Yes | No | No |
 
 If you open a page your role can't use, you'll see "You don't have access to this page".
-Your role is shown under your email in the user menu. Ask your School Admin if you need more access.
+Your role at the selected school is shown under your email in the user menu. Ask your School Admin if you need more access.

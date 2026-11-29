@@ -1,3 +1,4 @@
+import { assertActingSchool } from '../common/request-context';
 import {
   Injectable,
   NotFoundException,
@@ -33,6 +34,7 @@ export class UsersService {
   ) { }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
+    assertActingSchool(schoolId);
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });
@@ -152,6 +154,7 @@ export class UsersService {
           data: {
             school_id: tenantId,
             user_id: user.id,
+            role: createUserDto.role,
             is_super_admin: false,
           },
         })
@@ -200,17 +203,16 @@ export class UsersService {
   }
 
   /**
-   * Adds an existing, active staff account to a school (self-service "add back").
-   * A role belongs to the account, not the school, so a different role is only allowed when
-   * the person isn't a member of any other school (nothing else depends on their current role).
+   * Adds an existing, active staff account to a school (self-service "add back"), with the
+   * role chosen for this school. Roles are per school, so other schools are not affected.
    */
   private async linkExistingToSchool(
     existing: { id: string; email: string; first_name: string; role: string; password_set_at?: Date | null },
     requestedRole: string,
     schoolId: string,
     actorId?: string,
-  ): Promise<UserResponse & { linked_existing: true; role_changed?: boolean; set_password_email_sent?: boolean }> {
-    if (!SCHOOL_STAFF_ROLES.includes(existing.role)) {
+  ): Promise<UserResponse & { linked_existing: true; set_password_email_sent?: boolean }> {
+    if (['SUPER_ADMIN', 'PARENT', 'STUDENT'].includes(existing.role)) {
       throw new ConflictException('User with this email already exists');
     }
     const already = await this.prisma.schoolAdmin.findUnique({
@@ -218,28 +220,9 @@ export class UsersService {
     });
     if (already) throw new ConflictException('This person is already a member of this school');
 
-    const label = (r: string) => r.replace('_', ' ').toLowerCase();
-    const roleChanged = existing.role !== requestedRole;
-    if (roleChanged) {
-      const otherSchools = await this.prisma.schoolAdmin.findMany({
-        where: { user_id: existing.id, school_id: { not: schoolId }, school: { deleted_at: null } },
-        select: { school: { select: { name: true } } },
-      });
-      if (otherSchools.length > 0) {
-        throw new ConflictException(
-          `This person is a ${label(existing.role)} at ${otherSchools.map((m) => m.school.name).join(', ')}. ` +
-            `A person has one role across all their schools, so add them as ${label(existing.role)}, ` +
-            'or ask Atom support to change their role.',
-        );
-      }
-    }
-
     const school = await this.prisma.$transaction(async (tx) => {
-      if (roleChanged) {
-        await tx.user.update({ where: { id: existing.id }, data: { role: requestedRole as any } });
-      }
       await tx.schoolAdmin.create({
-        data: { school_id: schoolId, user_id: existing.id, is_super_admin: false },
+        data: { school_id: schoolId, user_id: existing.id, role: requestedRole as any, is_super_admin: false },
       });
       await this.lifecycle.logAddedToSchool(tx, existing.id, schoolId, actorId);
       return tx.school.findUnique({ where: { id: schoolId }, select: { name: true } });
@@ -257,7 +240,7 @@ export class UsersService {
           subject: `You've been added to ${name} on Atom`,
           text:
             `Hello ${existing.first_name || ''},\n\n` +
-            `You now have access to ${name} on Atom${roleChanged ? ` as ${label(requestedRole)}` : ''}. ` +
+            `You now have access to ${name} on Atom as ${requestedRole.replace('_', ' ').toLowerCase()}. ` +
             'Log in with your existing password and choose the school from the school menu.\n\nAtom',
         })
         .catch((err) => console.error('Failed to send added-to-school email:', err));
@@ -267,7 +250,6 @@ export class UsersService {
     return {
       ...user,
       linked_existing: true,
-      ...(roleChanged && { role_changed: true }),
       ...(setPasswordEmailSent !== undefined && { set_password_email_sent: setPasswordEmailSent }),
     };
   }
@@ -277,24 +259,20 @@ export class UsersService {
 
     // If tenantId is provided (not null), filter by school
     // null means SUPER_ADMIN can see all users
+    // Role at this school, by user id (a person can have a different role at each school)
+    let schoolRoles: Map<string, string> | null = null;
     if (tenantId !== undefined && tenantId !== null) {
-      // Get all user_ids for this school from SchoolAdmin relationship
-      const schoolAdmins = await this.prisma.schoolAdmin.findMany({
+      const memberships = await this.prisma.schoolAdmin.findMany({
         where: { school_id: tenantId },
-        select: { user_id: true },
+        select: { user_id: true, role: true },
       });
-      const userIds = schoolAdmins.map((sa) => sa.user_id);
-
-      if (userIds.length === 0) {
-        // No users in this school
-        return [];
-      }
-
-      where.id = { in: userIds };
+      if (memberships.length === 0) return [];
+      schoolRoles = new Map(memberships.map((m) => [m.user_id, m.role]));
+      where.id = { in: [...schoolRoles.keys()] };
     }
     // If tenantId is null (SUPER_ADMIN), no filter applied - returns all users
 
-    return await this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({
       where,
       select: {
         id: true,
@@ -308,18 +286,21 @@ export class UsersService {
         updated_at: true,
       },
     });
+    return schoolRoles ? users.map((u) => ({ ...u, role: (schoolRoles!.get(u.id) ?? u.role) as any })) : users;
   }
 
   async findOne(id: string, tenantId?: string | null): Promise<UserResponse> {
     const where: any = { id, deleted_at: null };
+    let membership: { role: string } | null = null;
 
     // If tenantId is provided (not null), verify user belongs to this tenant
     if (tenantId !== undefined && tenantId !== null) {
-      const schoolAdmin = await this.prisma.schoolAdmin.findFirst({
+      membership = await this.prisma.schoolAdmin.findFirst({
         where: { user_id: id, school_id: tenantId },
+        select: { role: true },
       });
 
-      if (!schoolAdmin) {
+      if (!membership) {
         // User doesn't belong to this tenant
         throw new NotFoundException(`User with ID ${id} not found`);
       }
@@ -347,7 +328,7 @@ export class UsersService {
       throw new NotFoundException(`User with ID ${id} not found`);
     }
 
-    return user;
+    return membership ? { ...user, role: membership.role as any } : user;
   }
 
   // Return full user record (including verification fields) by id

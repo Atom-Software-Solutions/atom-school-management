@@ -35,7 +35,7 @@ describe('removeFromSchool', () => {
     const { service, tx } = setup();
     tx.schoolAdmin.findUnique
       .mockResolvedValueOnce({ id: 'm-admin' }) // actor membership
-      .mockResolvedValueOnce({ id: 'm-teacher', user: { role: 'TEACHER' } }); // target membership
+      .mockResolvedValueOnce({ id: 'm-teacher', role: 'TEACHER' }); // target membership
 
     await service.removeFromSchool(ADMIN, 'teacher-1', 'school-1');
 
@@ -55,9 +55,38 @@ describe('removeFromSchool', () => {
 
   it("refuses removing the school's last admin", async () => {
     const { service, tx } = setup();
-    tx.schoolAdmin.findUnique.mockResolvedValueOnce({ id: 'm-admin-1', user: { role: 'SCHOOL_ADMIN' } });
+    tx.schoolAdmin.findUnique.mockResolvedValueOnce({ id: 'm-admin-1', role: 'SCHOOL_ADMIN' });
     await expect(service.removeFromSchool(SUPPORT, 'admin-1', 'school-1')).rejects.toThrow(/last admin/);
     expect(tx.schoolAdmin.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('changeRole', () => {
+  it('changes the role at this school only and logs it', async () => {
+    const { service, tx } = setup();
+    tx.schoolAdmin.findUnique
+      .mockResolvedValueOnce({ id: 'm-admin' }) // actor
+      .mockResolvedValueOnce({ id: 'm-t', role: 'TEACHER' }); // target
+    tx.schoolAdmin.update = jest.fn();
+
+    await service.changeRole(ADMIN, 'teacher-1', 'school-1', 'BURSAR');
+
+    expect(tx.schoolAdmin.update).toHaveBeenCalledWith({ where: { id: 'm-t' }, data: { role: 'BURSAR' } });
+    expect(tx.user.update).not.toHaveBeenCalled(); // the account (and other schools) untouched
+    expect(tx.accountLifecycleEvent.create.mock.calls[0][0].data).toMatchObject({
+      action: 'ROLE_CHANGED', reason: 'TEACHER -> BURSAR', school_id: 'school-1',
+    });
+  });
+
+  it("won't demote the school's last admin", async () => {
+    const { service, tx } = setup();
+    tx.schoolAdmin.findUnique
+      .mockResolvedValueOnce({ id: 'm-admin' })
+      .mockResolvedValueOnce({ id: 'm-a1', role: 'SCHOOL_ADMIN' });
+    tx.schoolAdmin.findMany.mockResolvedValue([{ user_id: 'admin-2' }]); // only the target is admin
+    tx.schoolAdmin.update = jest.fn();
+    await expect(service.changeRole(ADMIN, 'admin-2', 'school-1', 'TEACHER')).rejects.toThrow(/last admin/);
+    expect(tx.schoolAdmin.update).not.toHaveBeenCalled();
   });
 });
 

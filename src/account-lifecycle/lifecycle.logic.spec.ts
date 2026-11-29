@@ -5,6 +5,7 @@ import {
   purgeCutoff,
   removalBlockReason,
   restoreDeadline,
+  roleChangeBlockReason,
 } from './lifecycle.logic';
 
 const d = (s: string) => new Date(s + 'T00:00:00.000Z');
@@ -54,5 +55,31 @@ describe('removalBlockReason', () => {
     expect(
       removalBlockReason({ actorId: 'a1', targetId: 'a2', targetRole: 'SCHOOL_ADMIN', activeAdminIds: ['a1', 'a2'] }),
     ).toBeNull();
+  });
+});
+
+describe('roleChangeBlockReason', () => {
+  const base = { actorId: 'a1', targetId: 't1', currentRole: 'TEACHER', newRole: 'BURSAR', activeAdminIds: ['a1'] };
+
+  it('allows an admin to change a teacher to bursar', () => {
+    expect(roleChangeBlockReason(base)).toBeNull();
+  });
+  it('refuses changing your own role', () => {
+    expect(roleChangeBlockReason({ ...base, targetId: 'a1', currentRole: 'SCHOOL_ADMIN' })).toMatch(/your own role/);
+  });
+  it("refuses demoting the last admin", () => {
+    expect(
+      roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a2'] }),
+    ).toMatch(/last admin/);
+  });
+  it('allows promoting to admin and demoting when another admin remains', () => {
+    expect(roleChangeBlockReason({ ...base, newRole: 'SCHOOL_ADMIN' })).toBeNull();
+    expect(
+      roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a1', 'a2'] }),
+    ).toBeNull();
+  });
+  it('refuses unknown roles and no-op changes', () => {
+    expect(roleChangeBlockReason({ ...base, newRole: 'PARENT' })).toMatch(/Teacher, Bursar or School Admin/);
+    expect(roleChangeBlockReason({ ...base, newRole: 'TEACHER' })).toMatch(/already/);
   });
 });

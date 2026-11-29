@@ -44,7 +44,7 @@ describe('UsersService.create role rules', () => {
       const { service, prisma } = makeService();
       await service.create(dto(role), 'school-1', 'admin-1', 'SCHOOL_ADMIN');
       expect(prisma.schoolAdmin.create).toHaveBeenCalledWith({
-        data: { school_id: 'school-1', user_id: 'new-user', is_super_admin: false },
+        data: { school_id: 'school-1', user_id: 'new-user', role, is_super_admin: false },
       });
     },
   );

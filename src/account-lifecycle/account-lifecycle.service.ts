@@ -18,6 +18,7 @@ import {
   daysLeftToRestore,
   purgeCutoff,
   removalBlockReason,
+  roleChangeBlockReason,
   restoreDeadline,
 } from './lifecycle.logic';
 
@@ -63,12 +64,13 @@ export class AccountLifecycleService {
     return r;
   }
 
-  /** Active, non-deleted SCHOOL_ADMIN members of a school. */
+  /** Active, non-deleted members whose role at this school is SCHOOL_ADMIN. */
   private async activeAdminIds(tx: Tx, schoolId: string): Promise<string[]> {
     const rows = await tx.schoolAdmin.findMany({
       where: {
         school_id: schoolId,
-        user: { role: 'SCHOOL_ADMIN', is_active: true, deleted_at: null },
+        role: 'SCHOOL_ADMIN',
+        user: { is_active: true, deleted_at: null },
       },
       select: { user_id: true },
     });
@@ -91,7 +93,6 @@ export class AccountLifecycleService {
 
       const membership = await tx.schoolAdmin.findUnique({
         where: { school_id_user_id: { school_id: schoolId, user_id: targetUserId } },
-        include: { user: { select: { role: true } } },
       });
       if (!membership) throw new NotFoundException('This person is not a member of this school');
 
@@ -100,7 +101,7 @@ export class AccountLifecycleService {
       const block = removalBlockReason({
         actorId: actor.id,
         targetId: targetUserId,
-        targetRole: membership.user.role,
+        targetRole: membership.role,
         activeAdminIds: await this.activeAdminIds(tx, schoolId),
       });
       if (block) throw new ConflictException(block);
@@ -119,6 +120,47 @@ export class AccountLifecycleService {
         actor_id: actor.id,
       });
       return { message: 'Removed from the school' };
+    });
+  }
+
+  /** Changes a member's role at this school only (their other schools are unaffected). */
+  async changeRole(actor: Actor, targetUserId: string, schoolId: string | null | undefined, newRole: string) {
+    if (!schoolId) throw new ForbiddenException('School context is required');
+
+    return this.prisma.$transaction(async (tx) => {
+      if (actor.role !== 'SUPER_ADMIN') {
+        const actorMembership = await tx.schoolAdmin.findUnique({
+          where: { school_id_user_id: { school_id: schoolId, user_id: actor.id } },
+        });
+        if (!actorMembership) throw new ForbiddenException('Insufficient permissions for this school');
+      }
+
+      const membership = await tx.schoolAdmin.findUnique({
+        where: { school_id_user_id: { school_id: schoolId, user_id: targetUserId } },
+      });
+      if (!membership) throw new NotFoundException('This person is not a member of this school');
+
+      // Lock the school's memberships so two admins can't demote each other at once
+      await tx.$queryRaw`SELECT 1 FROM "user_mgt"."SchoolAdmin" WHERE "school_id" = ${schoolId} FOR UPDATE`;
+      const block = roleChangeBlockReason({
+        actorId: actor.id,
+        targetId: targetUserId,
+        currentRole: membership.role,
+        newRole,
+        activeAdminIds: await this.activeAdminIds(tx, schoolId),
+      });
+      if (block) throw new ConflictException(block);
+
+      await tx.schoolAdmin.update({ where: { id: membership.id }, data: { role: newRole as any } });
+      await this.log(tx, {
+        entity: 'USER',
+        entity_id: targetUserId,
+        school_id: schoolId,
+        action: 'ROLE_CHANGED',
+        actor_id: actor.id,
+        reason: `${membership.role} -> ${newRole}`,
+      });
+      return { message: 'Role changed', role: newRole };
     });
   }
 
@@ -181,12 +223,12 @@ export class AccountLifecycleService {
       select: {
         id: true, email: true, first_name: true, last_name: true, role: true,
         deleted_at: true, deleted_by: true, deletion_reason: true,
-        adminOf: { select: { school: { select: { id: true, name: true } } } },
+        adminOf: { select: { role: true, school: { select: { id: true, name: true } } } },
       },
     });
     return users.map(({ adminOf, ...u }) => ({
         ...u,
-        schools: adminOf.map((m) => m.school),
+        schools: adminOf.map((m) => ({ ...m.school, role: m.role })),
         restore_until: restoreDeadline(u.deleted_at!),
         days_left: daysLeftToRestore(u.deleted_at!, now),
       }));
@@ -267,7 +309,7 @@ export class AccountLifecycleService {
     });
 
     const admins = await this.prisma.user.findMany({
-      where: { deleted_at: null, is_active: true, role: 'SCHOOL_ADMIN', adminOf: { some: { school_id: schoolId } } },
+      where: { deleted_at: null, is_active: true, adminOf: { some: { school_id: schoolId, role: 'SCHOOL_ADMIN' } } },
       select: { email: true, first_name: true },
     });
     for (const a of admins) {

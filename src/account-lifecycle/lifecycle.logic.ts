@@ -55,6 +55,33 @@ export function removalBlockReason(params: {
 }
 
 /**
+ * Why changing `targetId`'s role at a school to `newRole` must be refused, or null if allowed.
+ * `activeAdminIds` = active SCHOOL_ADMIN members of the school.
+ */
+export function roleChangeBlockReason(params: {
+  actorId: string;
+  targetId: string;
+  currentRole: string;
+  newRole: string;
+  activeAdminIds: string[];
+}): string | null {
+  if (!(STAFF_ROLES as readonly string[]).includes(params.newRole)) {
+    return 'Role must be Teacher, Bursar or School Admin';
+  }
+  if (params.currentRole === params.newRole) return 'They already have this role';
+  if (params.actorId === params.targetId) {
+    return "You can't change your own role. Ask another admin to do it.";
+  }
+  if (params.currentRole === 'SCHOOL_ADMIN') {
+    const others = params.activeAdminIds.filter((id) => id !== params.targetId);
+    if (others.length === 0) {
+      return "This is the school's last admin. Make someone else an admin first.";
+    }
+  }
+  return null;
+}
+
+/**
  * Placeholder email for a permanently closed user. The real address is kept in
  * `closed_email`; replacing it here frees the address for a new account.
  */

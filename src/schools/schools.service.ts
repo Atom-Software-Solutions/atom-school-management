@@ -1,3 +1,4 @@
+import { assertActingSchool } from '../common/request-context';
 import {
   ConflictException,
   ForbiddenException,
@@ -84,6 +85,7 @@ export class SchoolsService {
           create: {
             school_id: school.id,
             user_id: creatorUserId,
+            role: 'SCHOOL_ADMIN', // the creator administers the new school
             is_super_admin: true,
           },
           update: {},
@@ -162,6 +164,7 @@ export class SchoolsService {
   }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
+    assertActingSchool(schoolId);
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });

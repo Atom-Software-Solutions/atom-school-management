@@ -183,13 +183,13 @@ export class AuthService {
   // Return all schools the user has an admin relationship with.
   async getUserMemberships(
     userId: string,
-  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
+  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
       where: { user_id: userId, school: { deleted_at: null } },
       include: {
         school: { select: { id: true, name: true, institution_type: true } },
-        user: { select: { role: true } },
       },
+      orderBy: { created_at: 'asc' },
     });
 
     // 'admin' kept for SCHOOL_ADMIN for frontend compatibility
@@ -199,7 +199,9 @@ export class AuthService {
     return rels.map((r) => ({
       schoolId: r.school.id,
       schoolName: r.school.name,
-      role: r.is_super_admin ? 'super_admin' : label(r.user.role),
+      role: r.is_super_admin ? 'super_admin' : label(r.role),
+      /** The person's role at this school: TEACHER, BURSAR or SCHOOL_ADMIN */
+      schoolRole: r.role,
       institutionType: r.school.institution_type,
     }));
   }
