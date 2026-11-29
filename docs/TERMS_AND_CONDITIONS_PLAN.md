@@ -1,6 +1,6 @@
 # Terms & Conditions — Implementation Plan
 
-> **Progress: 0%** · 0 of 47 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 12%** · 6 of 47 tasks done · auto-updated by `npm run plans:progress`
 
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
@@ -47,12 +47,19 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
 ---
 
 ## Phase 1: Data model (Prisma, new `legal_mgt` schema)
-- [ ] `LegalDocument`: id, type (`TERMS_OF_SERVICE` | `DPA` | `PRIVACY_POLICY` | `ACCEPTABLE_USE`), version (e.g. `2026-12-01`), title, content (Markdown), content hash, `is_material` (does it need re-acceptance), `published_at`, `effective_at`
-- [ ] `SchoolAgreement`: school_id, document_id, accepted_by (user id), signatory name and title ("Director", "Head Teacher"), confirmed authority (bool), accepted_at, IP address, user agent
-- [ ] `UserAgreement`: user_id, document_id, school_id (context it was accepted in), accepted_at, IP address, user agent
-- [ ] Records are **append-only**: never updated or deleted, so they stand as evidence (unique on school/user + document)
-- [ ] Migration: hand-written or `prisma migrate diff` **without** `2>&1`; grep the SQL before deploying
-- [ ] Seed version 1 of each document (placeholder text until the lawyer's version is ready)
+- [x] `LegalDocument`: id, type (`TERMS_OF_SERVICE` | `DPA` | `PRIVACY_POLICY` | `ACCEPTABLE_USE`), version (e.g. `2026-12-01`), title, content (Markdown), content hash, `is_material` (does it need re-acceptance), `published_at`, `effective_at`
+- [x] `SchoolAgreement`: school_id, document_id, accepted_by (user id), signatory name and title ("Director", "Head Teacher"), confirmed authority (bool), accepted_at, IP address, user agent
+- [x] `UserAgreement`: user_id, document_id, school_id (context it was accepted in), accepted_at, IP address, user agent
+- [x] Records are **append-only**: never updated or deleted, so they stand as evidence (unique on school/user + document)
+- [x] Migration: hand-written or `prisma migrate diff` **without** `2>&1`; grep the SQL before deploying
+- [x] Seed version 1 of each document (placeholder text until the lawyer's version is ready)
+
+**Built (2026-11-30):**
+- Migration `20261130090000_legal_agreements` applied to Neon (no drift): `legal_mgt` schema with `LegalDocument`, `SchoolAgreement`, `UserAgreement`, and `School.terms_deadline` for the grace period
+- `LegalDocument` also has `change_summary` ("What changed") and `subprocessors` (the DPA's list, so the assistant can check "lists Anthropic"). A version with no `published_at` is a draft and isn't required yet
+- **Append-only, enforced by the database:** triggers refuse any UPDATE or DELETE on agreements (the only allowed change is clearing `accepted_by` if a user record is ever removed; the signatory name and title stay). Foreign keys are `RESTRICT`, so a school or user with agreements can't be hard-deleted
+- **Drafts written by Atom** in `docs/legal/` (Terms of Service, DPA with sub-processor list incl. Anthropic, Privacy Policy, Acceptable Use Policy), version `2026-12-01`. Items in [square brackets] must be filled in (company name, address, PDPO number, hosting regions, email provider, retention of closed records). `npm run legal:seed` loads them as **drafts**; it never changes a published version
+- Tests: every document type present, the DPA lists Anthropic, retention rules stated, stable content hashes
 
 ## Phase 2: Backend (`src/legal/`)
 - [ ] `GET /legal/documents/current`: public; latest version of each document (for the public pages and the sign-up form)
@@ -115,5 +122,6 @@ These are promises the documents will make; the app must be able to keep them.
 - [ ] Roll out: publish v1 → 1-month grace period with banners and reminder emails → schools that haven't accepted are blocked → turn on the assistant's data tools school by school as they accept
 
 ## Progress Log
+- 2026-11-30: Phase 1 done: data model, append-only triggers, first drafts of the four documents loaded as drafts.
 - 2026-11-29: Decided: Atom drafts the documents (date later); PDPO registration coming soon (required before v1); 1-month grace period for existing schools; parents never log in.
 - 2026-11-29: Plan created. Triggered by the decision to let the chat assistant send school data to Anthropic.

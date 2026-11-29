@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt"]
+  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt", "legal_mgt"]
 }
 
 model School {
@@ -35,6 +35,9 @@ model School {
   subscription      SchoolSubscription?
   chatConversations ChatConversation[]
   supportTickets    SupportTicket[]
+  agreements        SchoolAgreement[]
+  /// Existing schools: accept the current terms by this date (1-month grace); null = no grace running
+  terms_deadline    DateTime?
 
   @@index([code])
   @@index([deleted_at])
@@ -75,6 +78,8 @@ model User {
   chatFeedback           ChatFeedback[]
   supportTickets         SupportTicket[]
   ticketComments         TicketComment[]
+  agreements             UserAgreement[]
+  schoolAgreementsSigned SchoolAgreement[]  @relation("SchoolAgreementSignedBy")
 
   @@index([verification_token])
   @@index([deleted_at])
@@ -1131,4 +1136,81 @@ enum LifecycleAction {
   ROLE_CHANGED
 
   @@schema("user_mgt")
+}
+
+/// Terms & conditions (TERMS_AND_CONDITIONS_PLAN.md). Each document has numbered versions;
+/// acceptance is recorded against an exact version. Agreements are append-only evidence.
+model LegalDocument {
+  id               String            @id @default(uuid())
+  type             LegalDocumentType
+  /// e.g. "2026-12-01"
+  version          String
+  title            String
+  /// Markdown
+  content          String            @db.Text
+  /// sha256 of content, so a record proves exactly which text was accepted
+  content_hash     String
+  /// Material changes need everyone to accept again; minor ones only show a notice
+  is_material      Boolean           @default(true)
+  /// "What changed" shown on the acceptance screen
+  change_summary   String?           @db.Text
+  /// DPA: sub-processors this version lists, e.g. ["Neon", "Vercel", "Anthropic"]
+  subprocessors    String[]          @default([])
+  /// Null = draft (not shown or required yet)
+  published_at     DateTime?
+  effective_at     DateTime?
+  created_at       DateTime          @default(now())
+  schoolAgreements SchoolAgreement[]
+  userAgreements   UserAgreement[]
+
+  @@unique([type, version])
+  @@index([type, published_at])
+  @@schema("legal_mgt")
+}
+
+model SchoolAgreement {
+  id                  String        @id @default(uuid())
+  school_id           String
+  document_id         String
+  /// Null only if that user was later closed; the name and title below still record who signed
+  accepted_by         String?
+  signatory_name      String
+  signatory_title     String
+  confirmed_authority Boolean
+  accepted_at         DateTime      @default(now())
+  ip_address          String?
+  user_agent          String?
+  school              School        @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  document            LegalDocument @relation(fields: [document_id], references: [id], onDelete: Restrict)
+  acceptedBy          User?         @relation("SchoolAgreementSignedBy", fields: [accepted_by], references: [id], onDelete: SetNull)
+
+  @@unique([school_id, document_id])
+  @@index([document_id])
+  @@schema("legal_mgt")
+}
+
+model UserAgreement {
+  id          String        @id @default(uuid())
+  user_id     String
+  document_id String
+  /// School the user was acting in when they accepted (null for support or before a school exists)
+  school_id   String?
+  accepted_at DateTime      @default(now())
+  ip_address  String?
+  user_agent  String?
+  user        User          @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  document    LegalDocument @relation(fields: [document_id], references: [id], onDelete: Restrict)
+
+  @@unique([user_id, document_id])
+  @@index([document_id])
+  @@schema("legal_mgt")
+}
+
+enum LegalDocumentType {
+  TERMS_OF_SERVICE
+  DPA
+  PRIVACY_POLICY
+  ACCEPTABLE_USE
+
+  @@schema("legal_mgt")
 }

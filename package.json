@@ -22,7 +22,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "help:build": "ts-node scripts/build-help-index.ts",
-    "plans:progress": "node scripts/plan-progress.mjs"
+    "plans:progress": "node scripts/plan-progress.mjs",
+    "legal:seed": "npx tsx scripts/seed-legal.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
