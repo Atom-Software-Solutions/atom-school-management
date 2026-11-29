@@ -5,6 +5,8 @@ export interface AuthenticatedUser {
   first_name: string;
   last_name: string;
   role: string;
+  /** The account's own role; `role` is the role at the acting school */
+  account_role?: string;
   school_id?: string | null; // Tenant identifier (null for SUPER_ADMIN, undefined if not set)
   phone: string | null;
   is_active: boolean;

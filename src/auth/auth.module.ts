@@ -1,3 +1,4 @@
+import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -15,6 +16,7 @@ import { EmailModule } from '../email/email.module';
       signOptions: { expiresIn: '7d' },
     }),
     UsersModule,
+    LegalModule,
     EmailModule,
   ],
   controllers: [AuthController],

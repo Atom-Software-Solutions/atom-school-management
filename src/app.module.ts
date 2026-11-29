@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AcademicsModule } from './academics/academics.module';
 import { AdminModule } from './admin/admin.module';
 import { ErrorsModule } from './common/errors/errors.module';
+import { LegalModule } from './legal/legal.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { SupportModule } from './support/support.module';
 import { AppController } from './app.controller';
@@ -44,6 +45,7 @@ import { UsersModule } from './users/users.module';
     AccountLifecycleModule,
     SupportModule,
     AssistantModule,
+    LegalModule,
   ],
   controllers: [AppController],
   providers: [AppService],

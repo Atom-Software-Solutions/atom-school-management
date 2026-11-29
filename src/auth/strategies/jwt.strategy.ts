@@ -7,6 +7,7 @@ import { JwtPayload } from '../interfaces/jwt-payload.interface';
 import { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestContext } from '../../common/request-context';
+import { LegalService } from '../../legal/legal.service';
 
 /** Roles that aren't tied to school memberships. */
 const NON_MEMBER_ROLES = ['SUPER_ADMIN', 'PARENT', 'STUDENT'];
@@ -36,6 +37,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private usersService: UsersService,
     private prisma: PrismaService,
+    private legal: LegalService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -101,6 +103,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     RequestContext.set({ userId: user.id, schoolId, role, platform: user.role === 'SUPER_ADMIN' });
 
+    // Terms past their deadline block everything except sign-in, the terms and support
+    await this.legal.assertAccepted(
+      { id: user.id, role, accountRole: user.role, createdAt: user.created_at, schoolId },
+      String((req as any)?.originalUrl ?? (req as any)?.url ?? ''),
+    );
+
     // Return user object without sensitive fields
     return {
       id: user.id,
@@ -109,6 +117,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       first_name: user.first_name,
       last_name: user.last_name,
       role,
+      account_role: user.role,
       school_id: schoolId,
       phone: user.phone,
       is_active: user.is_active,

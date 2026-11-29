@@ -15,7 +15,7 @@ function strategy(memberships: { school_id: string; role: string }[]) {
     school: { findFirst: jest.fn() },
   };
   const users: any = { findByEmail: jest.fn().mockResolvedValue(staff) };
-  return new JwtStrategy(users, prisma);
+  return new JwtStrategy(users, prisma, { assertAccepted: jest.fn(async () => undefined) } as any);
 }
 
 const payload = { sub: 'u1', email: 'ann@x.com', role: 'TEACHER', school_id: 'A', jti: 'j' };

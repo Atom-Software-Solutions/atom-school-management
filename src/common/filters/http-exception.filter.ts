@@ -38,6 +38,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let message = 'An error occurred';
     let errors: any = undefined;
     let param: any = undefined;
+    let reason: string | undefined = undefined;
+    let details: any = undefined;
 
     function extractValidationErrors(
       arr: any[],
@@ -104,6 +106,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = resBody.error;
       }
       if (resBody.param) param = resBody.param;
+      if (typeof resBody.code === 'string') reason = resBody.code;
+      if (resBody.details && typeof resBody.details === 'object') details = resBody.details;
     }
 
     const type = this.mapType(status, exception);
@@ -117,6 +121,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     if (param) payload.error.param = param;
+    if (reason) payload.error.reason = reason;
+    if (details) payload.error.details = details;
     if (errors) payload.error.errors = errors;
 
     if (status >= 500) {

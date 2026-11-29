@@ -1,6 +1,6 @@
 # Terms & Conditions — Implementation Plan
 
-> **Progress: 12%** · 6 of 47 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 34%** · 16 of 47 tasks done · auto-updated by `npm run plans:progress`
 
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
@@ -62,15 +62,24 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
 - Tests: every document type present, the DPA lists Anthropic, retention rules stated, stable content hashes
 
 ## Phase 2: Backend (`src/legal/`)
-- [ ] `GET /legal/documents/current`: public; latest version of each document (for the public pages and the sign-up form)
-- [ ] `GET /legal/status`: for the logged-in user: what they and their school still need to accept
-- [ ] `POST /legal/school-acceptance`: School Admin of that school only; body: document versions, signatory name and title, authority confirmation; records IP and user agent
-- [ ] `POST /legal/user-acceptance`: any logged-in user; body: document versions
-- [ ] Reject an acceptance for anything other than the **current** version (stops replays of old forms)
-- [ ] **`TermsGuard` (global):** if the school or user has an outstanding *material* document, return `403` with code `TERMS_NOT_ACCEPTED` and what's missing. Allowed without acceptance: auth (login, logout, password reset, verification), `/legal/*`, the user's own profile
-- [ ] `LegalService.schoolHasAccepted(schoolId, requirement)`, used by other features (e.g. the assistant checks "DPA version lists Anthropic")
-- [ ] Super admin: `GET /admin/legal/acceptances?schoolId=` and a CSV export (evidence on request)
-- [ ] Tests: guard blocks and allows the right routes; only that school's admin can accept for it; stale versions rejected; records can't be changed
+- [x] `GET /legal/documents/current`: public; latest version of each document (for the public pages and the sign-up form)
+- [x] `GET /legal/status`: for the logged-in user: what they and their school still need to accept
+- [x] `POST /legal/school-acceptance`: School Admin of that school only; body: document versions, signatory name and title, authority confirmation; records IP and user agent
+- [x] `POST /legal/user-acceptance`: any logged-in user; body: document versions
+- [x] Reject an acceptance for anything other than the **current** version (stops replays of old forms)
+- [x] **`TermsGuard` (global):** if the school or user has an outstanding *material* document, return `403` with code `TERMS_NOT_ACCEPTED` and what's missing. Allowed without acceptance: auth (login, logout, password reset, verification), `/legal/*`, the user's own profile
+- [x] `LegalService.schoolHasAccepted(schoolId, requirement)`, used by other features (e.g. the assistant checks "DPA version lists Anthropic")
+- [x] Super admin: `GET /admin/legal/acceptances?schoolId=` and a CSV export (evidence on request)
+- [x] Tests: guard blocks and allows the right routes; only that school's admin can accept for it; stale versions rejected; records can't be changed
+
+**Built (2026-11-30):**
+- `src/legal/legal.logic.ts` (pure rules, tested): the **current** version of each document is the newest in effect; the **required** one is the newest *material* version, so accepting it or anything later satisfies it, and a minor update only gives a notice
+- **Grace period is worked out, not stored:** a school or user that existed before the required version took effect has **1 month from its effective date**; one created later has none (it accepts at sign-up). `School.terms_deadline` is only an extension support can set. So publishing a version starts everyone's grace automatically, and a material update starts a new month
+- **The check runs in `JwtStrategy`**, not a global guard (global guards run before the user is known). It uses the role at the acting school. Open while blocked: `/auth/*`, `/legal/*`, `/support/tickets`. Support (SUPER_ADMIN) never has to accept. The `403` body has `error.reason: "TERMS_NOT_ACCEPTED"` and `error.details` (`school`, `user`, `canAcceptForSchool`), and tells teachers and bursars that their School Admin must accept
+- No published documents = no checks and no database queries (published versions are cached for a minute)
+- Acceptances are idempotent; the School Admin gets an email copy (document versions and time)
+- `GET /admin/legal/acceptances` and `/admin/legal/acceptances.csv` (with content hash, IP and user agent; CSV cells are protected against formula injection)
+- 165 backend tests pass
 
 ## Phase 3: School-level acceptance (tenant onboarding)
 - [ ] **Create School** page (Asset-Manager `CreateSchool.tsx`): add a final section before **Create School**:
@@ -80,7 +89,7 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
   - Checkbox: "I have read and accept the Terms of Service and Data Processing Agreement"
   - **Create School** stays disabled until both are ticked
 - [ ] Backend: `POST /schools` creates the school and the `SchoolAgreement` rows in **one transaction**, so a school can't exist without them
-- [ ] Email the admin a copy (document versions + time accepted) for their records
+- [x] Email the admin a copy (document versions + time accepted) for their records
 - [ ] **Existing schools (1-month grace period):** when v1 is published, each existing school gets a deadline of publish date + 1 month (`SchoolAgreementDeadline`, or a `terms_deadline` on the school). Until then, school admins see a banner "Please review and accept Atom's terms by [date]" linking to the "Review and accept" screen (same fields as Create School), and everything keeps working. Email the admins at publish, 7 days before and on the deadline
 - [ ] After the deadline, `TermsGuard` blocks the school: admins get the full-page "Review and accept" screen; teachers and bursars see "Your school admin needs to accept Atom's terms before you can continue"
 - [ ] New schools get no grace period: they accept on the Create School page
@@ -122,6 +131,7 @@ These are promises the documents will make; the app must be able to keep them.
 - [ ] Roll out: publish v1 → 1-month grace period with banners and reminder emails → schools that haven't accepted are blocked → turn on the assistant's data tools school by school as they accept
 
 ## Progress Log
+- 2026-11-30: Phase 2 done: status, acceptance endpoints, the check on every request, evidence export.
 - 2026-11-30: Phase 1 done: data model, append-only triggers, first drafts of the four documents loaded as drafts.
 - 2026-11-29: Decided: Atom drafts the documents (date later); PDPO registration coming soon (required before v1); 1-month grace period for existing schools; parents never log in.
 - 2026-11-29: Plan created. Triggered by the decision to let the chat assistant send school data to Anthropic.
