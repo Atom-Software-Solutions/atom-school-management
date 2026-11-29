@@ -20,7 +20,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 
 @Controller('schools/:schoolId/subjects')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN')
+@Roles('SCHOOL_ADMIN', 'TEACHER')
 export class SubjectsController {
   constructor(private readonly resultsService: ResultsService) { }
 

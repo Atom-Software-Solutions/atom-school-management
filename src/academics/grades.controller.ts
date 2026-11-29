@@ -22,7 +22,7 @@ import { ResultsService } from './results.service';
 
 @Controller('schools/:schoolId/grades')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN')
+@Roles('SCHOOL_ADMIN', 'TEACHER')
 export class GradesController {
   constructor(private readonly resultsService: ResultsService) {}
 

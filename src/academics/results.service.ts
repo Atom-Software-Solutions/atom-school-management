@@ -46,8 +46,8 @@ export class ResultsService {
       throw new NotFoundException('Student not found');
     }
 
-    // School admins must be admins of the student's school
-    if (user.role === 'SCHOOL_ADMIN') {
+    // School staff must be members of the student's school
+    if (user.role === 'SCHOOL_ADMIN' || user.role === 'TEACHER') {
       await this.assertIsAdminOfSchool(student.school_id, user.id);
       return student;
     }

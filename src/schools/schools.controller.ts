@@ -108,7 +108,7 @@ export class SchoolsController {
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.findOne(id);
     }
-    if (userRole === 'SCHOOL_ADMIN') {
+    if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.findIfAdmin(id, req.user.id);
     }
     throw new ForbiddenException(
@@ -148,7 +148,7 @@ export class SchoolsController {
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.getSettings(id);
     }
-    if (userRole === 'SCHOOL_ADMIN') {
+    if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.getSettingsIfAdmin(id, req.user.id);
     }
     throw new ForbiddenException(

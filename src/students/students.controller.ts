@@ -117,6 +117,7 @@ export class StudentsController {
     return tenantSchoolId;
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
   list(
     @Query('schoolId') schoolId: string,
@@ -131,6 +132,7 @@ export class StudentsController {
     return this.studentsService.listBySchool(schoolId, adminUserId);
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get('new')
   listNew(
     @Query('schoolId') schoolId: string,
@@ -216,6 +218,7 @@ export class StudentsController {
     });
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id')
   getOne(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
@@ -288,12 +291,14 @@ export class StudentsController {
     return this.studentsService.remove(id, adminUserId);
   }
 
+  @Roles('SCHOOL_ADMIN', 'BURSAR')
   @Get(':id/invoices')
   listInvoices(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     return this.studentsService.listInvoices(id, adminUserId);
   }
 
+  @Roles('SCHOOL_ADMIN', 'BURSAR')
   @Get(':id/payments')
   listPayments(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
@@ -434,6 +439,7 @@ export class StudentsController {
     });
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id/enrollments/history')
   history(
     @Param('id') id: string,
@@ -456,6 +462,7 @@ export class StudentsController {
     );
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get('enrolled/by-classroom')
   getEnrolledStudentsByClassroom(
     @Query('schoolId') schoolId: string,

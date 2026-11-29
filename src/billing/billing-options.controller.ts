@@ -11,7 +11,7 @@ import { BillingAccessService } from './billing-access.service';
 @ApiBearerAuth()
 @Controller('schools/:schoolId/billing/options')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class BillingOptionsController {
   constructor(
     private readonly prisma: PrismaService,

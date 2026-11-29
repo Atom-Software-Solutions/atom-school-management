@@ -21,8 +21,19 @@ import { TenantGuard } from '../common/guards/tenant.guard';
 import { TenantId } from '../common/decorators/tenant-id.decorator';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 
+const ADMIN_ROLES = ['SUPER_ADMIN', 'SCHOOL_ADMIN'];
+
+/** Non-admins may only read or edit their own user record. */
+function assertAdminOrSelf(req: AuthenticatedRequest, id: string) {
+  if (!req.user) throw new ForbiddenException('Authentication required');
+  if (!ADMIN_ROLES.includes(req.user.role) && req.user.id !== id) {
+    throw new ForbiddenException('Insufficient permissions');
+  }
+}
+
 @Controller('users')
-@UseGuards(JwtAuthGuard, TenantGuard)
+@UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
+@Roles(...ADMIN_ROLES)
 export class UsersController {
   constructor(private readonly usersService: UsersService) { }
 
@@ -33,8 +44,12 @@ export class UsersController {
     @Request() req: AuthenticatedRequest,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    const creatorUserId = req.user.id;
-    return this.usersService.create(createUserDto, tenantId, creatorUserId);
+    return this.usersService.create(
+      createUserDto,
+      tenantId,
+      req.user.id,
+      req.user.role,
+    );
   }
 
   @Get()
@@ -43,10 +58,13 @@ export class UsersController {
   }
 
   @Get(':id')
+  @Roles('SUPER_ADMIN', 'SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'PARENT', 'STUDENT')
   findOne(
     @Param('id') id: string,
     @TenantId() tenantId: string | null | undefined,
+    @Request() req: AuthenticatedRequest,
   ) {
+    assertAdminOrSelf(req, id);
     return this.usersService.findOne(id, tenantId);
   }
 
@@ -69,11 +87,14 @@ export class UsersController {
   }
 
   @Patch(':id')
+  @Roles('SUPER_ADMIN', 'SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'PARENT', 'STUDENT')
   update(
     @Param('id') id: string,
     @Body() updateUserDto: UpdateUserDto,
     @TenantId() tenantId: string | null | undefined,
+    @Request() req: AuthenticatedRequest,
   ) {
+    assertAdminOrSelf(req, id);
     return this.usersService.update(id, updateUserDto, tenantId);
   }
 

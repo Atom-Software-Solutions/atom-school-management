@@ -21,6 +21,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 export class ClassroomDefinitionsUpdateController {
   constructor(private readonly classroomsService: ClassroomsService) { }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id')
   getOne(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');

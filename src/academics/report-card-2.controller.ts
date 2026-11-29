@@ -8,7 +8,7 @@ import { ReportCardsService } from './report-cards.service';
 
 @Controller('schools/:schoolId/report-card-2')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN')
+@Roles('SCHOOL_ADMIN', 'TEACHER')
 export class ReportCard2Controller {
     constructor(
         private readonly reportCardsService: ReportCardsService,

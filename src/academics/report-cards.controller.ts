@@ -27,7 +27,7 @@ import { ResultsService } from './results.service';
 
 @Controller('schools/:schoolId/report-cards')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN')
+@Roles('SCHOOL_ADMIN', 'TEACHER')
 export class ReportCardsController {
   constructor(
     private readonly resultsService: ResultsService,

@@ -17,6 +17,9 @@ import {
   UserWithPassword,
 } from './interfaces/user-response.interface';
 
+/** Roles that belong to a school's staff and get a SchoolAdmin membership row. */
+export const SCHOOL_STAFF_ROLES: string[] = ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'];
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -37,9 +40,18 @@ export class UsersService {
     createUserDto: CreateUserDto,
     tenantId?: string | null,
     creatorUserId?: string,
+    creatorRole?: string,
   ): Promise<UserResponse> {
-    // Validate tenant if provided (for non-SUPER_ADMIN roles)
-    if (tenantId && creatorUserId && createUserDto.role !== 'SUPER_ADMIN') {
+    // Only a SUPER_ADMIN may create another SUPER_ADMIN
+    if (creatorUserId && createUserDto.role === 'SUPER_ADMIN' && creatorRole !== 'SUPER_ADMIN') {
+      throw new ForbiddenException('Only a super admin can create super admin users');
+    }
+
+    // School admins may only create users for a school they belong to
+    if (creatorUserId && creatorRole !== 'SUPER_ADMIN') {
+      if (!tenantId) {
+        throw new ForbiddenException('School context is required');
+      }
       await this.assertIsAdminOfSchool(tenantId, creatorUserId);
     }
 
@@ -116,8 +128,10 @@ export class UsersService {
       throw error;
     }
 
-    // If tenantId provided and user is SCHOOL_ADMIN, create SchoolAdmin relationship
-    if (tenantId && createUserDto.role === 'SCHOOL_ADMIN') {
+    // School staff (admins, teachers, bursars) get a school membership row.
+    // The SchoolAdmin table is the school-membership table for all staff roles;
+    // what each role may do is enforced by @Roles on the controllers.
+    if (tenantId && SCHOOL_STAFF_ROLES.includes(createUserDto.role)) {
       await this.prisma.schoolAdmin
         .create({
           data: {

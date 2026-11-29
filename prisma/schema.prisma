@@ -729,6 +729,8 @@ model PaymentTransaction {
 enum Role {
   SUPER_ADMIN
   SCHOOL_ADMIN
+  TEACHER
+  BURSAR
   PARENT
   STUDENT
 

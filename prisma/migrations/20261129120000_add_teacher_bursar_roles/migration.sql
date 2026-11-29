@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "user_mgt"."Role" ADD VALUE IF NOT EXISTS 'TEACHER';
+ALTER TYPE "user_mgt"."Role" ADD VALUE IF NOT EXISTS 'BURSAR';

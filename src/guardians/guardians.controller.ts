@@ -23,6 +23,7 @@ import { GuardiansService } from './guardians.service';
 export class GuardiansController {
     constructor(private readonly guardiansService: GuardiansService) { }
 
+    @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
     @Get()
     async listAll(
         @Query('schoolId') schoolId: string,
@@ -40,6 +41,7 @@ export class GuardiansController {
         }
     }
 
+    @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
     @Get(':id')
     async getOne(
         @Param('id') id: string,

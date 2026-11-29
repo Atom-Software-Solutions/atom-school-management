@@ -11,7 +11,7 @@ import { PaymentsService } from './payments.service';
 @ApiBearerAuth()
 @Controller('schools/:schoolId')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class PaymentsController {
   constructor(
     private readonly service: PaymentsService,

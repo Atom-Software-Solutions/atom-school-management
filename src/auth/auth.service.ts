@@ -185,13 +185,20 @@ export class AuthService {
   ): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
       where: { user_id: userId },
-      include: { school: { select: { id: true, name: true, institution_type: true } } },
+      include: {
+        school: { select: { id: true, name: true, institution_type: true } },
+        user: { select: { role: true } },
+      },
     });
+
+    // 'admin' kept for SCHOOL_ADMIN for frontend compatibility
+    const label = (role: string) =>
+      role === 'TEACHER' ? 'teacher' : role === 'BURSAR' ? 'bursar' : 'admin';
 
     return rels.map((r) => ({
       schoolId: r.school.id,
       schoolName: r.school.name,
-      role: r.is_super_admin ? 'super_admin' : 'admin',
+      role: r.is_super_admin ? 'super_admin' : label(r.user.role),
       institutionType: r.school.institution_type,
     }));
   }

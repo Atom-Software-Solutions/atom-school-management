@@ -21,6 +21,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 export class YearsController {
   constructor(private readonly academics: AcademicsService) {}
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get('schools/:schoolId/years')
   list(
     @Param('schoolId') schoolId: string,
@@ -45,12 +46,14 @@ export class YearsController {
     });
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get('years/:yearId')
   get(@Param('yearId') yearId: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     return this.academics.getYear(yearId, adminUserId);
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get('years/:yearId/terms')
   listTerms(
     @Param('yearId') yearId: string,

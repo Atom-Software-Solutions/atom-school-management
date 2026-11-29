@@ -15,18 +15,21 @@ export class DashboardController {
         private readonly access: BillingAccessService,
     ) { }
 
+    @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
     @Get('school/:schoolId/summary')
     async summary(@Param('schoolId') schoolId: string, @Query('yearId') yearId: string, @Query('termId') termId: string, @Request() req) {
         await this.access.assertCanRead(schoolId, req.user);
         return this.dashboardService.getSummary(schoolId, opt(yearId), opt(termId));
     }
 
+    @Roles('SCHOOL_ADMIN', 'BURSAR')
     @Get('school/:schoolId/finance')
     async finance(@Param('schoolId') schoolId: string, @Query('yearId') yearId: string, @Query('termId') termId: string, @Request() req) {
         await this.access.assertCanRead(schoolId, req.user);
         return this.dashboardService.getFinanceCharts(schoolId, opt(yearId), opt(termId));
     }
 
+    @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
     @Get('school/:schoolId/students')
     async students(@Param('schoolId') schoolId: string, @Query('yearId') yearId: string, @Query('termId') termId: string, @Request() req) {
         await this.access.assertCanRead(schoolId, req.user);

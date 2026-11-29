@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -11,6 +12,7 @@ describe('UsersController', () => {
       controllers: [UsersController],
       providers: [
         UsersService,
+        { provide: EmailService, useValue: { sendPasswordResetEmail: jest.fn() } },
         {
           provide: PrismaService,
           useValue: {
