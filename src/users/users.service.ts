@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { EmailService } from '../email/email.service';
+import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -16,6 +17,9 @@ import {
   UserResponse,
   UserWithPassword,
 } from './interfaces/user-response.interface';
+
+/** How long a "set your password" link for a new account stays valid. */
+const SET_PASSWORD_LINK_HOURS = 72;
 
 /** Roles that belong to a school's staff and get a SchoolAdmin membership row. */
 export const SCHOOL_STAFF_ROLES: string[] = ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'];
@@ -25,6 +29,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private readonly lifecycle: AccountLifecycleService,
   ) { }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
@@ -41,7 +46,7 @@ export class UsersService {
     tenantId?: string | null,
     creatorUserId?: string,
     creatorRole?: string,
-  ): Promise<UserResponse> {
+  ): Promise<UserResponse & { set_password_email_sent?: boolean; linked_existing?: true }> {
     // Only a SUPER_ADMIN may create another SUPER_ADMIN
     if (creatorUserId && createUserDto.role === 'SUPER_ADMIN' && creatorRole !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Only a super admin can create super admin users');
@@ -67,6 +72,14 @@ export class UsersService {
     });
 
     if (existingUser) {
+      if (existingUser.deleted_at) {
+        throw new ConflictException('This email belongs to a deleted account. Contact support to restore it.');
+      }
+      // An existing staff account (e.g. someone removed earlier, or who works at another
+      // school) is linked to this school instead of failing.
+      if (tenantId && SCHOOL_STAFF_ROLES.includes(createUserDto.role)) {
+        return this.linkExistingToSchool(existingUser, createUserDto.role, tenantId, creatorUserId);
+      }
       throw new ConflictException('User with this email already exists');
     }
 
@@ -95,6 +108,8 @@ export class UsersService {
           role: createUserDto.role,
           phone: createUserDto.phone,
           verification_token: (createUserDto as any).verificationToken || null,
+          // Self-registered users chose this password; accounts created by an admin haven't
+          password_set_at: creatorUserId ? null : new Date(),
         },
         select: {
           id: true,
@@ -145,11 +160,120 @@ export class UsersService {
         });
     }
 
+    // Created by an admin: the user has no password of their own yet, so invite them to set one
+    if (creatorUserId) {
+      const sent = await this.sendSetPasswordInvite(user.id, user.email, user.first_name, tenantId);
+      return { ...user, set_password_email_sent: sent };
+    }
+
     return user;
   }
 
+  /** Issues a 72-hour set-password link and emails it. Returns false if the email failed. */
+  private async sendSetPasswordInvite(
+    userId: string,
+    email: string,
+    firstName: string,
+    schoolId?: string | null,
+  ): Promise<boolean> {
+    const token = randomUUID();
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        password_reset_token: token,
+        password_reset_expires: new Date(Date.now() + SET_PASSWORD_LINK_HOURS * 60 * 60 * 1000),
+      },
+    });
+    const school = schoolId
+      ? await this.prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } })
+      : null;
+    try {
+      await this.emailService.sendSetPasswordEmail(email, firstName || 'there', token, {
+        schoolName: school?.name,
+        expiresInHours: SET_PASSWORD_LINK_HOURS,
+      });
+      return true;
+    } catch (error) {
+      console.error('Failed to send set-password email:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Adds an existing, active staff account to a school (self-service "add back").
+   * A role belongs to the account, not the school, so a different role is only allowed when
+   * the person isn't a member of any other school (nothing else depends on their current role).
+   */
+  private async linkExistingToSchool(
+    existing: { id: string; email: string; first_name: string; role: string; password_set_at?: Date | null },
+    requestedRole: string,
+    schoolId: string,
+    actorId?: string,
+  ): Promise<UserResponse & { linked_existing: true; role_changed?: boolean; set_password_email_sent?: boolean }> {
+    if (!SCHOOL_STAFF_ROLES.includes(existing.role)) {
+      throw new ConflictException('User with this email already exists');
+    }
+    const already = await this.prisma.schoolAdmin.findUnique({
+      where: { school_id_user_id: { school_id: schoolId, user_id: existing.id } },
+    });
+    if (already) throw new ConflictException('This person is already a member of this school');
+
+    const label = (r: string) => r.replace('_', ' ').toLowerCase();
+    const roleChanged = existing.role !== requestedRole;
+    if (roleChanged) {
+      const otherSchools = await this.prisma.schoolAdmin.findMany({
+        where: { user_id: existing.id, school_id: { not: schoolId }, school: { deleted_at: null } },
+        select: { school: { select: { name: true } } },
+      });
+      if (otherSchools.length > 0) {
+        throw new ConflictException(
+          `This person is a ${label(existing.role)} at ${otherSchools.map((m) => m.school.name).join(', ')}. ` +
+            `A person has one role across all their schools, so add them as ${label(existing.role)}, ` +
+            'or ask Atom support to change their role.',
+        );
+      }
+    }
+
+    const school = await this.prisma.$transaction(async (tx) => {
+      if (roleChanged) {
+        await tx.user.update({ where: { id: existing.id }, data: { role: requestedRole as any } });
+      }
+      await tx.schoolAdmin.create({
+        data: { school_id: schoolId, user_id: existing.id, is_super_admin: false },
+      });
+      await this.lifecycle.logAddedToSchool(tx, existing.id, schoolId, actorId);
+      return tx.school.findUnique({ where: { id: schoolId }, select: { name: true } });
+    });
+
+    let setPasswordEmailSent: boolean | undefined;
+    if (!existing.password_set_at) {
+      // Never chose a password (e.g. removed before they set one): invite them again
+      setPasswordEmailSent = await this.sendSetPasswordInvite(existing.id, existing.email, existing.first_name, schoolId);
+    } else {
+      const name = school?.name ?? 'a school';
+      await this.emailService
+        .sendEmail({
+          to: existing.email,
+          subject: `You've been added to ${name} on Atom`,
+          text:
+            `Hello ${existing.first_name || ''},\n\n` +
+            `You now have access to ${name} on Atom${roleChanged ? ` as ${label(requestedRole)}` : ''}. ` +
+            'Log in with your existing password and choose the school from the school menu.\n\nAtom',
+        })
+        .catch((err) => console.error('Failed to send added-to-school email:', err));
+    }
+
+    const user = await this.findOne(existing.id, schoolId);
+    return {
+      ...user,
+      linked_existing: true,
+      ...(roleChanged && { role_changed: true }),
+      ...(setPasswordEmailSent !== undefined && { set_password_email_sent: setPasswordEmailSent }),
+    };
+  }
+
   async findAll(tenantId?: string | null): Promise<UserResponse[]> {
-    const where: any = {};
+    const where: any = { deleted_at: null };
 
     // If tenantId is provided (not null), filter by school
     // null means SUPER_ADMIN can see all users
@@ -187,7 +311,7 @@ export class UsersService {
   }
 
   async findOne(id: string, tenantId?: string | null): Promise<UserResponse> {
-    const where: any = { id };
+    const where: any = { id, deleted_at: null };
 
     // If tenantId is provided (not null), verify user belongs to this tenant
     if (tenantId !== undefined && tenantId !== null) {
@@ -202,7 +326,7 @@ export class UsersService {
     }
     // If tenantId is null (SUPER_ADMIN), no tenant check - can access any user
 
-    const user = await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findFirst({
       where,
       select: {
         id: true,
@@ -233,9 +357,10 @@ export class UsersService {
     });
   }
 
+  /** Deleted users are treated as not existing (login, token refresh, password reset, JWT checks). */
   async findByEmail(email: string): Promise<UserWithPassword | null> {
-    return await this.prisma.user.findUnique({
-      where: { email },
+    return await this.prisma.user.findFirst({
+      where: { email, deleted_at: null },
     });
   }
 
@@ -281,6 +406,21 @@ export class UsersService {
 
     if (!targetUser) {
       throw new NotFoundException(`User with ID ${targetUserId} not found`);
+    }
+
+    // Never chose a password (new or restored account): resend the "set your password" invite
+    if (!targetUser.password_set_at) {
+      const sent = await this.sendSetPasswordInvite(
+        targetUser.id,
+        targetUser.email,
+        targetUser.first_name,
+        tenantId,
+      );
+      return {
+        message: sent
+          ? 'A link to set their password has been sent.'
+          : 'Unable to send the set-password email. Try again later.',
+      };
     }
 
     const resetToken = randomUUID();
@@ -361,13 +501,4 @@ export class UsersService {
     });
   }
 
-  async remove(id: string, tenantId?: string | null) {
-    await this.findOne(id, tenantId); // Check if user exists and belongs to tenant
-
-    await this.prisma.user.delete({
-      where: { id },
-    });
-
-    return { message: 'User deleted successfully' };
-  }
 }

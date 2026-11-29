@@ -1,6 +1,6 @@
 # Terms & Conditions — Implementation Plan
 
-> **Progress: 0%** · 0 of 46 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 0%** · 0 of 47 tasks done · auto-updated by `npm run plans:progress`
 
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
@@ -102,9 +102,10 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
 These are promises the documents will make; the app must be able to keep them.
 - [ ] **Access / correction:** admins can already edit student and guardian records. Parents don't use Atom, so their requests go through the school; the DPA says Atom helps the school answer them
 - [ ] **School export:** super admin can export all of a school's data (CSV/ZIP) when a contract ends
-- [ ] **Deletion:** after termination plus the retention period in the DPA (e.g. 90 days), delete the school's data; keep only the acceptance records and invoices the law requires
+- [ ] **Deletion and closure:** a deleted school or user can be restored for **6 months**; after that it is **permanently closed**: it can never be restored, but its records are **kept** (decided 2026-11-29: no erasing). The DPA and Privacy Policy must say this plainly: what is kept, why (records, audit, legal obligations), for how long, and how a school can ask for erasure if it has a legal right to it. Job: chat plan, Phase 2b
 - [ ] **Breach notice:** an internal runbook for telling affected schools and the PDPO without delay
-- [ ] **AI data:** the chat history retention period (Phase 2 of the chat plan) matches what the Privacy Policy says
+- [ ] **AI data:** the Privacy Policy states that assistant chats are kept for **12 months** and then deleted (decided 2026-11-29; job in the chat plan, Phase 3)
+- [ ] **Soft-deleted and closed users and schools:** the Privacy Policy and DPA state that deleted accounts are restorable for 6 months and then closed with their records kept. Check this against the Act's limits on keeping personal data longer than needed (a retention period for closed records may still be required)
 
 ## Phase 8: Testing and rollout
 - [ ] End-to-end: new school sign-up → acceptance stored; new teacher activation → acceptance stored; publish a material version → both are asked again; declining logs out

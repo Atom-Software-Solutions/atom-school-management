@@ -171,8 +171,9 @@ export class AuthService {
     }
 
     // For other roles, get their school_id from SchoolAdmin relationship
+    // Deleted schools are skipped
     const schoolAdmin = await this.prisma.schoolAdmin.findFirst({
-      where: { user_id: userId },
+      where: { user_id: userId, school: { deleted_at: null } },
       select: { school_id: true },
     });
 
@@ -184,7 +185,7 @@ export class AuthService {
     userId: string,
   ): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
-      where: { user_id: userId },
+      where: { user_id: userId, school: { deleted_at: null } },
       include: {
         school: { select: { id: true, name: true, institution_type: true } },
         user: { select: { role: true } },
@@ -208,6 +209,7 @@ export class AuthService {
    */
   async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
     const schools = await this.prisma.school.findMany({
+      where: { deleted_at: null },
       select: { id: true, name: true, institution_type: true },
     });
 
@@ -423,6 +425,7 @@ export class AuthService {
       where: { id: user.id },
       data: {
         password_hash: passwordHash,
+        password_set_at: new Date(),
         password_reset_token: null,
         password_reset_expires: null,
       },
@@ -464,6 +467,7 @@ export class AuthService {
       where: { id: user.id },
       data: {
         password_hash: passwordHash,
+        password_set_at: new Date(),
         password_reset_token: null,
         password_reset_expires: null,
       },

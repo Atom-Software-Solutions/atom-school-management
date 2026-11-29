@@ -15,6 +15,8 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
+import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
+import { DeletionReasonDto } from '../account-lifecycle/dto/lifecycle.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
@@ -35,7 +37,10 @@ function assertAdminOrSelf(req: AuthenticatedRequest, id: string) {
 @UseGuards(JwtAuthGuard, TenantGuard, RolesGuard)
 @Roles(...ADMIN_ROLES)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) { }
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly lifecycle: AccountLifecycleService,
+  ) { }
 
   @Post()
   create(
@@ -98,11 +103,26 @@ export class UsersController {
     return this.usersService.update(id, updateUserDto, tenantId);
   }
 
-  @Delete(':id')
-  remove(
+  /** School admins remove a person from their school only; the account is untouched. */
+  @Delete(':id/membership')
+  removeFromSchool(
     @Param('id') id: string,
     @TenantId() tenantId: string | null | undefined,
+    @Request() req: AuthenticatedRequest,
   ) {
-    return this.usersService.remove(id, tenantId);
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.lifecycle.removeFromSchool({ id: req.user.id, role: req.user.role }, id, tenantId);
+  }
+
+  /** Deleting a whole account is for support (SUPER_ADMIN) only, with a reason. */
+  @Delete(':id')
+  @Roles('SUPER_ADMIN')
+  remove(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: DeletionReasonDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.lifecycle.deleteUser({ id: req.user.id, role: req.user.role }, id, dto.reason);
   }
 }

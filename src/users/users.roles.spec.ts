@@ -14,14 +14,16 @@ function makeService() {
   const prisma: any = {
     user: {
       findUnique: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockResolvedValue({ id: 'new-user' }),
+      create: jest.fn().mockResolvedValue({ id: 'new-user', email: 'new@example.com', first_name: 'New' }),
+      update: jest.fn().mockResolvedValue({}),
     },
+    school: { findUnique: jest.fn().mockResolvedValue({ name: 'Test School' }) },
     schoolAdmin: {
       findUnique: jest.fn().mockResolvedValue({ id: 'membership' }),
       create: jest.fn().mockResolvedValue({}),
     },
   };
-  const service = new UsersService(prisma, {} as any);
+  const service = new UsersService(prisma, { sendSetPasswordEmail: jest.fn() } as any, { logAddedToSchool: jest.fn() } as any);
   return { service, prisma };
 }
 

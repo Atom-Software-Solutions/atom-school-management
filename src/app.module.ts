@@ -7,6 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
+import { AccountLifecycleModule } from './account-lifecycle/account-lifecycle.module';
 import { ClassroomsModule } from './classrooms/classrooms.module';
 import { TenantMiddleware } from './common/middleware/tenant.middleware';
 import { DashboardModule } from './dashboard/dashboard.module';
@@ -35,6 +36,7 @@ import { UsersModule } from './users/users.module';
     DashboardModule,
     BillingModule,
     SubscriptionsModule,
+    AccountLifecycleModule,
   ],
   controllers: [AppController],
   providers: [AppService],

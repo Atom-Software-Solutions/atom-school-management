@@ -1,5 +1,5 @@
 {
-  "version": "1acd313f1c11",
+  "version": "d374a0109333",
   "articles": [
     {
       "id": "00-roles-and-access",
@@ -477,7 +477,7 @@
     },
     {
       "id": "60-add-staff",
-      "title": "How to add a teacher, bursar or admin",
+      "title": "How to add a teacher or bursar",
       "roles": [
         "admin"
       ],
@@ -491,7 +491,7 @@
         "staff account",
         "create user"
       ],
-      "body": "1. Go to **System Users** → **Staff**.\n2. Click **Add staff member**.\n3. Enter **First name**, **Last name**, **Email**, an optional **Phone**, and choose the **Role** (Teacher, Bursar or School Admin).\n4. Click **Add staff member**.\n\nThey get an email with a link to set their own password. If it doesn't arrive, click **Reset link** next to their name to resend it."
+      "body": "1. Go to **System Users** → **Staff**.\n2. Click **Add staff member**.\n3. Enter **First name**, **Last name**, **Email**, an optional **Phone**, and choose the **Role** (Teacher or Bursar).\n4. Click **Add staff member**.\n\nTo add another school admin, use the **School Admins** tab instead (see \"How to add another school admin\").\n\nNew staff get an email with a link to set their own password. If it doesn't arrive, click **Reset link** next to their name to resend it.\nIf the email already has an Atom account (for example they work at another school, or you removed them earlier), they're added to your school and keep their existing password."
     },
     {
       "id": "61-reset-user-password",
@@ -507,6 +507,80 @@
         "locked out user"
       ],
       "body": "1. Go to **System Users** and find the person in the **Staff** (or **School Admins**) tab.\n2. Click **Reset link**, then confirm with **Send reset link**.\n\nThey get an email to choose a new password. You never see or set their password."
+    },
+    {
+      "id": "62-remove-staff",
+      "title": "How to remove a staff member from your school",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "remove staff",
+        "remove teacher",
+        "remove bursar",
+        "staff left",
+        "delete user",
+        "revoke access",
+        "deactivate"
+      ],
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Remove** next to the person.\n3. Confirm with **Remove**.\n\nThey lose access to your school straight away. Their Atom account isn't deleted, and other schools they work at aren't affected.\nYou can't remove yourself, or the school's last admin; add another admin first.\nTo add them back later, see \"How to add back someone you removed\". Deleting an account completely is done by Atom support."
+    },
+    {
+      "id": "63-add-back-staff",
+      "title": "How to add back someone you removed",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "add back",
+        "re-add",
+        "restore staff",
+        "rehire",
+        "returned teacher",
+        "existing account",
+        "already has an account"
+      ],
+      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\n2. Enter their details with the **same email** as before, and choose their **Role**.\n3. Click **Add staff member**.\n\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\nYou can choose a different role than before, unless they still work at another school on Atom: a person has one role across all their schools, so you'll be asked to add them with their current role (Atom support can change it).\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
+    },
+    {
+      "id": "64-account-deleted",
+      "title": "What to do if an account or school was deleted",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/dashboard",
+      "keywords": [
+        "account deleted",
+        "deleted account",
+        "restore account",
+        "reactivate",
+        "can't log in",
+        "school deleted",
+        "recover account"
+      ],
+      "body": "Only Atom support can delete or restore whole accounts and schools.\n1. Contact Atom support (ask here and a support ticket is created for you).\n2. Support checks the request with your school: for a staff account, an admin of your school confirms; for a school, its director or the person who accepted Atom's terms confirms.\n3. Once restored, a person gets an email with a link to set a new password (the old one no longer works). A school's admins get an email saying access is back.\n\nAccounts and schools can be restored for **6 months** after they were deleted. After that they are **permanently closed**: the records are kept, but the account or school can never be used again. Support can help set up a new account, and the same email address can be used for it."
+    },
+    {
+      "id": "65-add-school-admin",
+      "title": "How to add another school admin",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "add admin",
+        "new admin",
+        "school admin",
+        "second admin",
+        "head teacher access",
+        "director access",
+        "full access"
+      ],
+      "body": "1. Go to **System Users** → **School Admins**.\n2. Click **Add school admin**.\n3. Enter **First name**, **Last name**, **Email** and an optional **Phone**.\n4. Click **Add school admin**.\n\nThey get an email with a link to set their password, and have full access to the school.\nIf the email already belongs to a school admin at another school, they're added to yours and keep their password.\nHaving at least two admins means someone can still manage the school if one is away. An admin can't remove themselves, and the last admin can't be removed."
     }
   ]
 }

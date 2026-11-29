@@ -3,6 +3,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -13,6 +14,7 @@ describe('UsersController', () => {
       providers: [
         UsersService,
         { provide: EmailService, useValue: { sendPasswordResetEmail: jest.fn() } },
+        { provide: AccountLifecycleService, useValue: { logAddedToSchool: jest.fn(), removeFromSchool: jest.fn(), deleteUser: jest.fn() } },
         {
           provide: PrismaService,
           useValue: {

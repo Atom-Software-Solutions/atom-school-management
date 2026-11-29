@@ -224,6 +224,10 @@ export class SchoolsService {
     updateSchoolDto: UpdateSchoolDto,
   ) {
     await this.assertIsAdminOfSchool(id, userId);
+    if (updateSchoolDto.isActive !== undefined) {
+      // Activating or deactivating a school is for support (SUPER_ADMIN) only
+      throw new ForbiddenException('Only Atom support can change whether a school is active');
+    }
     return this.update(id, updateSchoolDto);
   }
 

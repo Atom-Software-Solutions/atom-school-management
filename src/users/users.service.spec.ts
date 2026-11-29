@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
+import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -41,6 +42,7 @@ describe('UsersService', () => {
           provide: EmailService,
           useValue: emailService,
         },
+        { provide: AccountLifecycleService, useValue: { logAddedToSchool: jest.fn() } },
       ],
     }).compile();
 
@@ -70,6 +72,7 @@ describe('UsersService', () => {
               password_hash: '$2b$10$Qm3m9l5Axr4D80QwL3rW1OHbUrG2f0gvaP6U7nq1hpyzK0O5s6XkS',
               role: 'SCHOOL_ADMIN',
               school_id: 'school-1',
+              password_set_at: new Date('2026-01-01'), // has chosen a password before
             });
           }
 

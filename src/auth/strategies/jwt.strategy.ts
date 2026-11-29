@@ -43,10 +43,28 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // If not in payload (for backward compatibility), fetch from database
     if (!schoolId && user.role !== 'SUPER_ADMIN') {
       const schoolAdmin = await this.prisma.schoolAdmin.findFirst({
-        where: { user_id: user.id },
+        where: { user_id: user.id, school: { deleted_at: null } },
         select: { school_id: true },
       });
       schoolId = schoolAdmin?.school_id || null;
+    }
+
+    // The school in the token must still be usable, even for a token issued earlier:
+    // - staff must still be a member (they may have been removed from the school);
+    // - the school must not be soft-deleted.
+    // Dropping the school makes TenantGuard reject school-scoped requests.
+    if (schoolId && user.role !== 'SUPER_ADMIN') {
+      const isStaff = ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(user.role);
+      const ok = isStaff
+        ? await this.prisma.schoolAdmin.findFirst({
+            where: { user_id: user.id, school_id: schoolId, school: { deleted_at: null } },
+            select: { id: true },
+          })
+        : await this.prisma.school.findFirst({
+            where: { id: schoolId, deleted_at: null },
+            select: { id: true },
+          });
+      if (!ok) schoolId = null;
     }
 
     // Return user object without sensitive fields

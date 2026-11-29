@@ -5,30 +5,36 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt"]
+  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt"]
 }
 
 model School {
-  id               String          @id @default(uuid())
-  name             String
-  created_at       DateTime        @default(now())
-  updated_at       DateTime        @updatedAt
-  address          String?
-  code             String          @unique
-  currency         String          @default("UGX")
-  email            String
-  is_active        Boolean         @default(true)
-  logo_url         String?
-  phone            String
-  time_zone        String          @default("Africa/Kampala")
-  settings         Json?
-  deleted_at       DateTime?
-  domain           String
-  motto            String?
-  institution_type InstitutionType @default(PRIMARY_SCHOOL)
-  admins           SchoolAdmin[]
-  reportCards      ReportCard[]
-  subscription     SchoolSubscription?
+  id                String              @id @default(uuid())
+  name              String
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
+  address           String?
+  code              String              @unique
+  currency          String              @default("UGX")
+  email             String
+  is_active         Boolean             @default(true)
+  logo_url          String?
+  phone             String
+  time_zone         String              @default("Africa/Kampala")
+  settings          Json?
+  deleted_at        DateTime?
+  deleted_by        String?
+  deletion_reason   String?
+  /// Set 6 months after deletion: permanently closed, can never be restored. All records are kept.
+  closed_at         DateTime?
+  domain            String
+  motto             String?
+  institution_type  InstitutionType     @default(PRIMARY_SCHOOL)
+  admins            SchoolAdmin[]
+  reportCards       ReportCard[]
+  subscription      SchoolSubscription?
+  chatConversations ChatConversation[]
+  supportTickets    SupportTicket[]
 
   @@index([code])
   @@index([deleted_at])
@@ -36,26 +42,42 @@ model School {
 }
 
 model User {
-  id                     String        @id @default(uuid())
-  email                  String        @unique
-  phone                  String?       @unique
+  id                     String             @id @default(uuid())
+  email                  String             @unique
+  phone                  String?            @unique
   password_hash          String
   first_name             String
   last_name              String
   role                   Role
-  is_active              Boolean       @default(true)
+  is_active              Boolean            @default(true)
   last_login             DateTime?
-  created_at             DateTime      @default(now())
-  updated_at             DateTime      @updatedAt
-  email_verified         Boolean       @default(false)
+  created_at             DateTime           @default(now())
+  updated_at             DateTime           @updatedAt
+  email_verified         Boolean            @default(false)
   email_verified_at      DateTime?
-  verification_token     String?       @unique
-  password_reset_token   String?       @unique
+  verification_token     String?            @unique
+  password_reset_token   String?            @unique
   password_reset_expires DateTime?
+  /// When the user last chose their own password. Null = account created for them and no password set yet
+  password_set_at        DateTime?
+  /// Soft delete: set instead of deleting the row; the user can no longer log in
+  deleted_at             DateTime?
+  /// Who soft-deleted the user and why (support only)
+  deleted_by             String?
+  deletion_reason        String?
+  /// Set 6 months after deletion: permanently closed, can never be restored. The record is kept.
+  closed_at              DateTime?
+  /// The account's email when it was closed (email is replaced so the address can be reused)
+  closed_email           String?
   adminOf                SchoolAdmin[]
   sessions               Session[]
+  chatConversations      ChatConversation[]
+  chatFeedback           ChatFeedback[]
+  supportTickets         SupportTicket[]
+  ticketComments         TicketComment[]
 
   @@index([verification_token])
+  @@index([deleted_at])
   @@index([password_reset_token])
   @@schema("user_mgt")
 }
@@ -928,4 +950,178 @@ model SubscriptionAuditLog {
 
   @@index([subscription_id])
   @@schema("subscription_mgt")
+}
+
+// ─── Support & "Ask Atom" assistant (support_mgt) ─────────────────────────────
+// See docs/SYSTEM_CHAT_PLAN.md (Phase 2).
+
+model ChatConversation {
+  id         String          @id @default(uuid())
+  school_id  String
+  user_id    String
+  title      String?
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  school     School          @relation(fields: [school_id], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
+  tickets    SupportTicket[]
+
+  @@index([user_id, updated_at])
+  @@index([school_id])
+  @@schema("support_mgt")
+}
+
+model ChatMessage {
+  id                String           @id @default(uuid())
+  conversation_id   String
+  role              ChatMessageRole
+  content           String           @db.Text
+  /// Route the user was on when they asked (e.g. /billing/invoices)
+  page              String?
+  /// Model that wrote an ASSISTANT message, e.g. claude-haiku-5-5
+  model             String?
+  stop_reason       String?
+  input_tokens      Int?
+  output_tokens     Int?
+  cache_read_tokens Int?
+  /// Audit of tools the assistant ran for this answer: [{ name, input, rows }]
+  tool_calls        Json?
+  created_at        DateTime         @default(now())
+  conversation      ChatConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  feedback          ChatFeedback?
+
+  @@index([conversation_id, created_at])
+  @@schema("support_mgt")
+}
+
+model ChatFeedback {
+  id         String      @id @default(uuid())
+  message_id String      @unique
+  user_id    String
+  helpful    Boolean
+  comment    String?
+  created_at DateTime    @default(now())
+  message    ChatMessage @relation(fields: [message_id], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([helpful, created_at])
+  @@schema("support_mgt")
+}
+
+model SupportTicket {
+  id              String                @id @default(uuid())
+  /// Global, human-friendly ticket number (#1042) shared with the user and support
+  number          Int                   @unique @default(autoincrement())
+  school_id       String?
+  /// Null if the user was later deleted; the ticket is kept
+  user_id         String?
+  conversation_id String?
+  subject         String
+  description     String                @db.Text
+  category        SupportTicketCategory @default(OTHER)
+  status          SupportTicketStatus   @default(OPEN)
+  source          SupportTicketSource   @default(CHAT)
+  /// When the support email was sent; null = not sent yet (retry)
+  emailed_at      DateTime?
+  resolved_at     DateTime?
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+  school          School?               @relation(fields: [school_id], references: [id], onDelete: SetNull)
+  user            User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  conversation    ChatConversation?     @relation(fields: [conversation_id], references: [id], onDelete: SetNull)
+  comments        TicketComment[]
+
+  @@index([school_id, status])
+  @@index([status, created_at])
+  @@index([user_id])
+  @@index([emailed_at])
+  @@schema("support_mgt")
+}
+
+model TicketComment {
+  id         String        @id @default(uuid())
+  ticket_id  String
+  author_id  String?
+  body       String        @db.Text
+  /// Internal notes are visible to support (SUPER_ADMIN) only
+  internal   Boolean       @default(false)
+  created_at DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  author     User?         @relation(fields: [author_id], references: [id], onDelete: SetNull)
+
+  @@index([ticket_id, created_at])
+  @@schema("support_mgt")
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketCategory {
+  HOW_TO
+  BUG
+  ACCOUNT
+  BILLING
+  OTHER
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketSource {
+  CHAT
+  MANUAL
+
+  @@schema("support_mgt")
+}
+
+/// Audit log of removing, deleting, restoring and purging users and schools (chat plan Phase 2b)
+model AccountLifecycleEvent {
+  id            String          @id @default(uuid())
+  entity        LifecycleEntity
+  /// User id or school id
+  entity_id     String
+  /// Set for REMOVED_FROM_SCHOOL / ADDED_TO_SCHOOL
+  school_id     String?
+  action        LifecycleAction
+  actor_id      String?
+  reason        String?
+  ticket_number Int?
+  created_at    DateTime        @default(now())
+
+  @@index([entity, entity_id, created_at])
+  @@index([action, created_at])
+  @@schema("user_mgt")
+}
+
+enum LifecycleEntity {
+  USER
+  SCHOOL
+
+  @@schema("user_mgt")
+}
+
+enum LifecycleAction {
+  REMOVED_FROM_SCHOOL
+  ADDED_TO_SCHOOL
+  DELETED
+  RESTORED
+  /// Deprecated: replaced by CLOSED (records are no longer anonymised)
+  PURGED
+  /// Permanently closed 6 months after deletion; can never be restored
+  CLOSED
+
+  @@schema("user_mgt")
 }

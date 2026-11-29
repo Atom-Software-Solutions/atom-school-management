@@ -1,6 +1,6 @@
 # System Chat ("Ask Atom") — Implementation Plan
 
-> **Progress: 32%** · 17 of 53 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 56%** · 42 of 75 tasks done · auto-updated by `npm run plans:progress`
 
 > An in-app assistant for school staff. It (1) explains how to do things in Atom, (2) answers questions
 > about the school's own data ("Which S2 students owe fees?"), and (3) carries out **read-only** tasks
@@ -18,9 +18,13 @@
 | Model | Claude Haiku 5.5 (`claude-haiku-5-5`) via `@anthropic-ai/sdk` |
 | Limits | None per plan for now; add plan-based limits once Subscriptions are stable. A global abuse guard (rate limit) still applies. |
 | Unanswerable questions | Create a support ticket; tell the user a ticket was shared with support |
-| History | Chats are saved |
+| History | Chats are saved for **12 months**, then deleted (tickets are kept) |
 | Roles | Add `TEACHER` and `BURSAR` to the `Role` enum. Chat is open to `SCHOOL_ADMIN`, `TEACHER`, `BURSAR` (+ `SUPER_ADMIN` for testing) |
 | Frontend | Lives in the separate **Asset-Manager** repo (`Asset-Manager/client/src`), not `atom-school-management/frontend` |
+| Soft delete | Users and schools are soft-deleted (`deleted_at`), so chats and tickets aren't lost when someone is removed |
+| Remove vs delete | School admins **remove** people from their school (membership only). Only support (SUPER_ADMIN) **deletes** an account or a school (Phase 2b) |
+| Restore window | Deleted users and schools can be restored for **6 months**, then they are **permanently closed**: kept in the database, never restorable (2026-11-29: no erasing or anonymising) |
+| Self-service restore | School admins restore someone they removed by adding them back; support handles deleted accounts and schools |
 | Tickets | Saved in the app (DB + ticket pages) **and** emailed to `info.atomsoftware@gmail.com` (set as `SUPPORT_EMAIL` in `.env`) |
 
 ## Open questions
@@ -93,12 +97,72 @@ React chat widget ──POST /assistant/conversations/:id/messages (SSE stream)�
 - Students can only be added by file upload; the "Create Student" tab is commented out
 - Fixed on the way: Student Details showed the add-guardian form and the fee statement to roles the backend blocks (Asset-Manager, `ViewStudent.tsx`)
 
-## Phase 2: Database (Prisma, new `support` schema)
-- [ ] `ChatConversation` — id, schoolId, userId, title, createdAt, updatedAt
-- [ ] `ChatMessage` — id, conversationId, role (`USER` | `ASSISTANT`), content, page (route the user was on), inputTokens, outputTokens, cacheReadTokens, createdAt
-- [ ] `ChatFeedback` — messageId, helpful (bool), comment (optional): used to improve articles
-- [ ] `SupportTicket` — id, number (via existing `NumberingService`), schoolId, userId, conversationId, subject, description, category (`HOW_TO` | `BUG` | `ACCOUNT` | `BILLING` | `OTHER`), status (`OPEN` | `IN_PROGRESS` | `RESOLVED` | `CLOSED`), createdAt, updatedAt
-- [ ] Migration: run `prisma migrate diff` **without** `2>&1`, then grep the SQL for CLI banner text before deploying
+## Phase 2: Database (Prisma, new `support_mgt` schema)
+- [x] `ChatConversation`: id, school_id, user_id, title, created_at, updated_at
+- [x] `ChatMessage`: id, conversation_id, role (`USER` | `ASSISTANT`), content, page, model, stop_reason, input/output/cache-read tokens, **`tool_calls` (JSON audit of tools run, for Phase 3b)**, created_at
+- [x] `ChatFeedback`: one per message: user_id, helpful, optional comment
+- [x] `SupportTicket`: **global `number` (#1, #2…, autoincrement)**, school_id, user_id, conversation_id, subject, description, category (`HOW_TO` | `BUG` | `ACCOUNT` | `BILLING` | `OTHER`), status (`OPEN` | `IN_PROGRESS` | `RESOLVED` | `CLOSED`), source (`CHAT` | `MANUAL`), **`emailed_at`** (null = email not sent yet, so it can be retried), resolved_at. Kept if the user, school or chat is deleted (links set to null)
+- [x] `TicketComment`: ticket_id, author_id, body, `internal` (support-only note)
+- [x] Migration `20261129130000_support_and_chat`: generated with `prisma migrate diff --from-url … --script` (stderr kept out of the file), grepped clean; creates only new objects in `support_mgt`
+- [x] Apply the migration (`npx prisma migrate deploy`, Neon, 2026-11-29; no drift left)
+- [x] Chat retention decided: **12 months** (2026-11-29). The clean-up job is in Phase 3
+- [x] **Soft delete for users** (new `User.deleted_at`, migration `20261129140000_user_soft_delete`): deleting a user now marks them deleted and inactive and revokes their sessions; deleted users can't log in, refresh tokens or reset passwords and are hidden from user lists; re-using their email gives "Contact support to restore it" (4 tests)
+- [x] **Soft delete for schools** (already had `deleted_at`) is now enforced: deleted schools are left out of the login school list, and requests carrying a deleted school are refused even with an old token (`jwt.strategy.ts`)
+- Because rows are no longer hard-deleted, the cascade rules on chats only matter for manual clean-up
+
+**Deviation:** ticket numbers are global instead of using `NumberingService` (which is per school and year): support handles all schools, so one sequence is easier to quote.
+
+## Phase 2b: Removing, deleting and restoring users and schools
+Restore requests reach support as `ACCOUNT` tickets, so this sits with the chat/support work.
+
+**Today (found 2026-11-29):** `DELETE /users/:id` lets any school admin delete the whole account (locking a teacher out of every school they belong to), including themselves or the school's last admin; nothing records who deleted or why; there's no restore. A school admin can also switch their own school inactive via `PATCH /schools/:id` (`isActive`).
+
+**Who can do what**
+| Action | Who | Effect |
+|---|---|---|
+| Remove from school | School admin (their school only) | Deletes the membership only. The account and other schools are untouched |
+| Add back to school | School admin | Self-service restore of someone they removed: "Add staff member" with the same email re-links the existing account instead of failing |
+| Delete account | Support (SUPER_ADMIN) | Soft delete (`deleted_at`): locked out everywhere, sessions ended |
+| Delete school | Support (SUPER_ADMIN) | Soft delete (already exists) |
+| Restore account / school | Support (SUPER_ADMIN), within **6 months** | Clears `deleted_at`, reactivates |
+| Permanent closure | Automatic, after 6 months | `closed_at` set; restore refused for good. **All records kept**; a closed user's email moves to `closed_email` so the address can be reused |
+
+**Backend**
+- [x] `DELETE /users/:id/membership` (school admin, own school): remove the person from the school. Refuse removing **yourself** or the school's **last admin**
+- [x] `DELETE /users/:id` becomes **SUPER_ADMIN only**, with a required `reason`
+- [x] Adding staff with an email that already has an active account **links** that account to the school (and emails them) instead of returning "already exists". A deleted account still returns "Contact support to restore it"
+- [x] School admins can no longer change `isActive` on their school (SUPER_ADMIN only)
+- [x] New fields on `User` and `School`: `deleted_by`, `deletion_reason`; and an `AccountLifecycleEvent` log: entity (user/school), id, action (`REMOVED_FROM_SCHOOL` | `DELETED` | `RESTORED` | `PURGED`), actor, reason, ticket number, created_at
+- [x] `GET /admin/deleted/users` and `GET /admin/deleted/schools` (SUPER_ADMIN): deleted in the last 6 months, with days left to restore
+- [x] `POST /admin/users/:id/restore` and `POST /admin/schools/:id/restore` (SUPER_ADMIN): require a `reason` and optional `ticketNumber`; refuse after 6 months
+  - **User:** clear `deleted_at`, set active, and send a **set-password email** (the old password can't be used). Memberships removed separately are not brought back
+  - **School:** clear `deleted_at`, set active, email its admins that access is back
+- [x] ~~Purge job~~ → **Close job** (decided 2026-11-29: records must not be erased). Daily, with the chat retention job: users and schools deleted more than 6 months ago get `closed_at` and can never be restored; everything else is kept. For users the email moves to `closed_email` (placeholder in `email` so the address can be reused), the password is replaced with a random one, tokens are cleared and sessions end. Logged as `CLOSED`. Migration `20261129160000_account_closed_state` (applied)
+- [x] Closed accounts and schools are left out of the Deleted lists; restore refuses them even if the 6-month date calculation would allow it
+- [x] Tests: last-admin and self-removal blocked; removal leaves other schools intact; only SUPER_ADMIN deletes and restores; restore refused after 6 months; restored user must set a new password
+
+**Support process for a restore request**
+1. The person (or the school) contacts support. In the app the assistant opens an `ACCOUNT` ticket.
+2. Support verifies: for a **user**, an admin of their school confirms; for a **school**, the director or the signatory recorded when the school accepted the terms.
+3. Support opens **Deleted users / Deleted schools**, clicks **Restore**, and enters the reason and ticket number.
+4. The user gets a set-password email; school admins get an "access restored" email. Support replies on the ticket and resolves it.
+5. After 6 months: "This account was permanently deleted and can't be restored." Support can help set up a new account.
+
+**Frontend (Asset-Manager)**
+- [x] System Users → Staff: **Remove from school** (confirm dialog; disabled for yourself and the last admin)
+- [x] Super admin: **Deleted users** and **Deleted schools** pages with days left and **Restore** (reason + ticket number)
+- [x] Help articles: "How to remove a staff member", "How to add back someone you removed", "What to do if your account was deleted"
+
+**Built 2026-11-29** (backend `src/account-lifecycle/`, frontend Asset-Manager `StaffTab.tsx`, `pages/DeletedAccounts.tsx`)
+- Migration `20261129150000_account_lifecycle` (applied): `deleted_by` + `deletion_reason` on `User` and `School`; `AccountLifecycleEvent` log (`REMOVED_FROM_SCHOOL`, `ADDED_TO_SCHOOL`, `DELETED`, `RESTORED`, `CLOSED`; `PURGED` is no longer used)
+- Removing someone also ends their sessions, and the per-request token check now requires staff to **still be a member** of the school in their token (so a removed person's old token stops working at once)
+- `DELETE /schools/:id` now needs a reason and records who deleted it
+- **Daily job runs on Vercel Cron** (`vercel.json`, 02:00 UTC = 05:00 Kampala) calling `GET /api/internal/jobs/daily-cleanup`, protected by `CRON_SECRET`
+- Roles are per account: adding back someone with a different role than their account has is refused with an explanation
+- New help articles 62–64; 60 updated. 102/102 backend tests, 23/23 frontend tests
+- [x] Set `CRON_SECRET` in the Vercel project (done by you, 2026-11-29)
+- [ ] Check the first run in Vercel's Cron logs after the next deploy (response shows `usersClosed`, `schoolsClosed`, `chatsDeleted`)
+- [ ] Manual check in the app: remove a teacher, add them back, delete and restore an account as support
 
 ## Phase 3: Backend (`src/assistant/`, `src/support/`)
 - [ ] `npm install @anthropic-ai/sdk`; add `ANTHROPIC_API_KEY` to `.env` / `.env.example` (server only, never sent to the frontend)
@@ -121,6 +185,7 @@ React chat widget ──POST /assistant/conversations/:id/messages (SSE stream)�
   - `PATCH /support/tickets/:id`: SUPER_ADMIN updates status and adds a reply; the user who opened it gets an email update
   - `TicketComment` model (ticketId, authorId, body, createdAt) for replies
 - [ ] Guards: `JwtAuthGuard` + `TenantGuard`; chat allowed only for staff roles (see open question)
+- [x] **Retention job:** a daily scheduled job (`@nestjs/schedule`) deletes chat conversations (and their messages and feedback) whose last activity is over **12 months** old; tickets keep their own text, with `conversation_id` set to null
 - [ ] Abuse guard: e.g. 30 messages/user/hour and a 1,000-character limit per question (`@nestjs/throttler`)
 - [ ] Unit tests: prompt builder (stable output), tool handling, tenant isolation of conversations, ticket creation
 
@@ -201,6 +266,11 @@ Data question: add tool definitions (~2K) and 1–3 tool calls whose results go 
 - 2026-11-29: Merged `ft-add-school-levels` → `develop` (fast-forward, local); created `ft-system-chat`. Plan written.
 - 2026-11-29: Decided: add TEACHER/BURSAR roles (new Phase 0); frontend is the Asset-Manager repo; tickets saved in-app and emailed to info.atomsoftware@gmail.com.
 - 2026-11-29: Phase 0 backend done (roles, permissions, user creation, tests). Remaining: Asset-Manager UI and running the migration.
+- 2026-11-29: Changed: after 6 months accounts and schools are **closed, not erased** (`closed_at`; records kept). CRON_SECRET set in Vercel.
+- 2026-11-29: Phase 2b built: remove/add back, support delete/restore within 6 months, daily purge (users) and chat retention via Vercel Cron. Migration applied. School purge waits on a decision about which records to keep.
+- 2026-11-29: Decided: school admins only remove from their school; support deletes and restores; 6-month restore window; admins add back people they removed. New Phase 2b.
+- 2026-11-29: Phase 2 done: migrations applied; chats kept 12 months; users and schools soft-deleted. 81/81 tests pass.
+- 2026-11-29: Phase 2 schema and migration written (not applied yet). 77/77 tests pass.
 - 2026-11-29: Decided: OK to send student data to Anthropic once disclosed in the terms (new TERMS_AND_CONDITIONS_PLAN.md); no teacher-to-class assignments; Haiku 5.5 only.
 - 2026-11-29: Scope widened: answer data questions and run read-only tasks (new Phase 3b). Report card, statement, dashboard and billing report services checked: no DB writes.
 - 2026-11-29: Phase 1 drafted: 27 help articles + build script and tests. Waiting on the human check against the live app.
