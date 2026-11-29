@@ -1,5 +1,7 @@
 # System Chat ("Ask Atom") — Implementation Plan
 
+> **Progress: 32%** · 17 of 53 tasks done · auto-updated by `npm run plans:progress`
+
 > An in-app assistant for school staff. It (1) explains how to do things in Atom, (2) answers questions
 > about the school's own data ("Which S2 students owe fees?"), and (3) carries out **read-only** tasks
 > (report card PDFs, CSV exports, summaries). It never changes data. When it can't help, it opens a

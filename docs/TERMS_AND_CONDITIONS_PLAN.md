@@ -1,5 +1,7 @@
 # Terms & Conditions — Implementation Plan
 
+> **Progress: 0%** · 0 of 46 tasks done · auto-updated by `npm run plans:progress`
+
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
 

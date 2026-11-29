@@ -1,6 +1,23 @@
 # Multi-Tenancy Implementation - Completed Fixes
 
+> **Progress: 100%** · 10 of 10 tasks done · auto-updated by `npm run plans:progress`
+
 This document summarizes the multi-tenancy fixes that have been implemented.
+
+
+## Progress tracker
+_Statuses checked against the code on 2026-11-29. Tick items here as work lands._
+
+- [x] JWT token includes `school_id`
+- [x] Tenant middleware
+- [x] Tenant guard and decorator
+- [x] Users service tenant filtering
+- [x] Payment model has `school_id`
+- [x] Global middleware applied
+- [x] Next step 1: database migration
+- [x] Next step 2: other controllers use the tenant guard
+- [x] Next step 3: payment service is tenant-scoped (billing module)
+- [x] Next step 4: tenant isolation tests
 
 ## ✅ Completed Fixes
 

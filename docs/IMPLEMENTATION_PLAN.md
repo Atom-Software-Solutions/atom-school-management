@@ -1,5 +1,7 @@
 # Implementation Plan - SchoolPay+
 
+> **Progress: 38%** · 44 of 115 tasks done · auto-updated by `npm run plans:progress`
+
 Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 
 ## Table of Contents
@@ -20,11 +22,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 3-5 days
 
 **Tasks:**
-- [ ] Update Prisma schema with all models from MODELS.md
-- [ ] Create database migrations
-- [ ] Set up schema organization (user_mgt, payment_mgt)
-- [ ] Add indexes for performance
-- [ ] Seed initial data (super admin user)
+- [x] Update Prisma schema with all models from MODELS.md
+- [x] Create database migrations
+- [x] Set up schema organization (user_mgt, payment_mgt)
+- [x] Add indexes for performance
+- [x] Seed initial data (super admin user)
 
 **Files to Create:**
 - `prisma/schema.prisma`
@@ -43,11 +45,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 3-5 days
 
 **Tasks:**
-- [ ] JWT strategy implementation
-- [ ] Login endpoint
-- [ ] Register endpoint
-- [ ] Password reset flow
-- [ ] Refresh token rotation
+- [x] JWT strategy implementation
+- [x] Login endpoint
+- [x] Register endpoint
+- [x] Password reset flow
+- [x] Refresh token rotation
 - [ ] 2FA setup (optional)
 
 **Files to Create:**
@@ -73,11 +75,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 2-3 days
 
 **Tasks:**
-- [ ] Create TenantMiddleware
-- [ ] Create TenantGuard
-- [ ] Create RoleGuard
-- [ ] Implement RBAC decorators
-- [ ] Add tenant isolation to services
+- [x] Create TenantMiddleware
+- [x] Create TenantGuard
+- [x] Create RoleGuard
+- [x] Implement RBAC decorators
+- [x] Add tenant isolation to services
 
 **Files to Create:**
 - `src/common/middleware/tenant.middleware.ts`
@@ -94,10 +96,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Create schools module
-- [ ] Implement CRUD operations
-- [ ] School settings management
-- [ ] School validation logic
+- [x] Create schools module
+- [x] Implement CRUD operations
+- [x] School settings management
+- [x] School validation logic
 
 **Files to Create:**
 - `src/schools/schools.module.ts`
@@ -124,10 +126,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Update existing users module
-- [ ] Add role-based filtering
-- [ ] User invitation system
-- [ ] Email verification
+- [x] Update existing users module
+- [x] Add role-based filtering
+- [x] User invitation system
+- [x] Email verification
 
 **Files to Update/Create:**
 - `src/users/users.module.ts` ✅
@@ -150,10 +152,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Create students module
-- [ ] Student CRUD operations
-- [ ] Guardian linking system
-- [ ] Student search & filtering
+- [x] Create students module
+- [x] Student CRUD operations
+- [x] Guardian linking system
+- [x] Student search & filtering
 
 **Files to Create:**
 - `src/students/students.module.ts`
@@ -183,10 +185,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Fee categories management
-- [ ] Fee structures creation
-- [ ] Invoice generation
-- [ ] Invoice status tracking
+- [x] Fee categories management
+- [x] Fee structures creation
+- [x] Invoice generation
+- [x] Invoice status tracking
 
 **Files to Create:**
 - `src/fees/fees.module.ts`
@@ -222,7 +224,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 - [ ] Card integration (optional)
 - [ ] Payment verification
 - [ ] Webhook handling
-- [ ] Receipt generation
+- [x] Receipt generation
 
 **Files to Create:**
 - `src/payments/payments.module.ts`
@@ -280,7 +282,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Tasks:**
 - [ ] Notification service
 - [ ] SMS integration
-- [ ] Email integration
+- [x] Email integration
 - [ ] In-app notifications
 - [ ] Template system
 
@@ -322,10 +324,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 7-10 days
 
 **Tasks:**
-- [ ] Financial reports
-- [ ] Student reports
-- [ ] Payment analytics
-- [ ] Export functionality (CSV, PDF)
+- [x] Financial reports
+- [x] Student reports
+- [x] Payment analytics
+- [x] Export functionality (CSV, PDF)
 
 **Files to Create:**
 - `src/reports/reports.module.ts`
@@ -419,7 +421,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 ## Deployment Checklist
 
 ### Pre-Launch
-- [ ] All tests passing
+- [x] All tests passing
 - [ ] Security audit completed
 - [ ] Performance testing done
 - [ ] Database backups configured
@@ -490,17 +492,17 @@ The subscription is a charge from the **platform operator to the school** for us
 - [ ] Define the payment-due grace period, reminder schedule, and what suspended users can still access.
 - [ ] Choose direct MTN and Airtel integrations or a mobile-money aggregator; confirm supported country, collection API, settlement, and webhook requirements.
 - [ ] Select SMS and WhatsApp Business API providers and document whether each school brings its own provider account, sender identity, or both.
-- [ ] Decide whether teachers will be represented as users with a new role or through a separate staff model.
+- [x] Decide whether teachers will be represented as users with a new role or through a separate staff model.
 
 **Exit criteria:** pricing, lifecycle policy, provider choices, and teacher identity are agreed before schema and API contracts are finalized.
 
 ### Phase B: Subscription Data and Trial Lifecycle
 
-- [ ] Add SaaS-specific plan, school subscription, and subscription-payment records in Prisma, owned by a separate subscription-billing module. Link subscriptions to `School`; do not store subscription transactions in student fee `Payment` or `Invoice` records.
-- [ ] Define explicit lifecycle states, such as `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, and `CANCELED`, with allowed state transitions and dates.
-- [ ] Start a trial when a school is created. Make the duration and plan configurable rather than embedding them in school settings or code.
-- [ ] Add super-admin and school-admin APIs to inspect subscription status and history; restrict plan and pricing administration to authorized platform admins.
-- [ ] Add migrations, indexes for expiry/status queries, and tests for school creation, trial boundaries, renewals, and state transitions.
+- [x] Add SaaS-specific plan, school subscription, and subscription-payment records in Prisma, owned by a separate subscription-billing module. Link subscriptions to `School`; do not store subscription transactions in student fee `Payment` or `Invoice` records.
+- [x] Define explicit lifecycle states, such as `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, and `CANCELED`, with allowed state transitions and dates.
+- [x] Start a trial when a school is created. Make the duration and plan configurable rather than embedding them in school settings or code.
+- [x] Add super-admin and school-admin APIs to inspect subscription status and history; restrict plan and pricing administration to authorized platform admins.
+- [x] Add migrations, indexes for expiry/status queries, and tests for school creation, trial boundaries, renewals, and state transitions.
 
 **Exit criteria:** a newly created school receives exactly one trial subscription, and subscription state/history can be queried with tenant isolation.
 

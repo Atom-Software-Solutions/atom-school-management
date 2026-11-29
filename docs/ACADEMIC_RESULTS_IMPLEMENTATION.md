@@ -1,5 +1,24 @@
 # Academic Results & Report Generation - Implementation Guide
 
+> **Progress: 58%** · 7 of 12 tasks done · auto-updated by `npm run plans:progress`
+
+
+## Progress tracker
+_Statuses checked against the code on 2026-11-29. Tick items here as work lands._
+
+- [x] Results data models (subjects, components, assessments, grades, student results, report cards)
+- [x] Subject, assessment and grade management endpoints
+- [x] Grade calculation (percentage and letter grade)
+- [x] Academic summary (overall and subject averages)
+- [x] Report card generation with class rank
+- [x] PDF export of report cards (`pdf-generation.service.ts`)
+- [x] Parent permission checks (parents only see their own children, `results.service.ts`)
+- [ ] Custom grade scales per school
+- [ ] Assessment templates
+- [ ] Bulk grade import from Excel/CSV
+- [ ] Notify parents when report cards are published
+- [ ] Class and school-wide performance analytics
+
 ## Overview
 
 This document describes the implementation of student results and academic report generation features in the Atom School Management system.

@@ -21,7 +21,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "help:build": "ts-node scripts/build-help-index.ts"
+    "help:build": "ts-node scripts/build-help-index.ts",
+    "plans:progress": "node scripts/plan-progress.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

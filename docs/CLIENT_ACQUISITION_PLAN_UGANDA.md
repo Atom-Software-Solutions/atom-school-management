@@ -1,5 +1,7 @@
 # Client Acquisition Plan — Uganda (Claude-Assisted)
 
+> **Progress: 0%** · 0 of 33 tasks done · auto-updated by `npm run plans:progress`
+
 > Goal: find, qualify and sign Ugandan **primary and secondary schools** that still run
 > manual/paper processes and can afford **≥ UGX 500,000 / month**.
 > Builds on: [Go-To-Market Plan for Kampala](./%23%20Go-To-Market%20Plan%20for%20Kampala.txt),
