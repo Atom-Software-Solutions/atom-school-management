@@ -1,0 +1,116 @@
+# Terms & Conditions — Implementation Plan
+
+> Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
+> system, and that each **user** has agreed before their first use. Re-ask when the terms change.
+
+**Status:** Planning · **Last updated:** 2026-11-29 · **Repos:** atom-school-management (backend), Asset-Manager (frontend)
+
+> ⚠️ This plan covers the software. **Atom drafts the documents**; a review by a lawyer familiar with
+> Uganda's **Data Protection and Privacy Act, 2019** and its **2021 Regulations** is still recommended before v1.
+
+## Why now
+- The "Ask Atom" assistant will send student data (names, marks, fee balances) to **Anthropic** (Claude API) to answer questions. Schools must be told and must agree before that's switched on ([SYSTEM_CHAT_PLAN.md](./SYSTEM_CHAT_PLAN.md), Phase 3b).
+- Schools hold personal data about children and parents. Under the Act the **school is the data controller** and **Atom is its data processor**, so we need a written processing agreement with every school.
+- Today nothing records that anyone agreed to anything.
+
+## Decisions (2026-11-29)
+| Topic | Decision |
+|---|---|
+| Who accepts for a school | The School Admin who creates the school, confirming they're authorised to accept for it |
+| Who accepts as a user | Every user (admin, teacher, bursar), at first login or activation |
+| What a "version" is | Each document has numbered versions; acceptance is recorded against an exact version |
+| Changes to terms | **Material** change: everyone must accept again before continuing. **Minor** change: show a notice; no re-acceptance |
+| AI disclosure | Anthropic is listed as a sub-processor; the assistant's data features stay off for a school until it has accepted a version that lists it |
+| Drafting | **Atom drafts the documents** (target date to be set later) |
+| PDPO registration | Not registered yet; **Atom will register soon**. Must be done before v1 goes live (Phase 8) |
+| Existing schools | **1-month grace period**: banner for school admins, then access is blocked until accepted |
+| Parents / guardians | **Never log in** to this app, so no parent-facing terms. Their data is covered by the school's DPA |
+
+## Open questions
+- [ ] Target date for the drafts (skipped for now)
+
+---
+
+## The documents
+| Document | Who agrees | What it covers |
+|---|---|---|
+| **Terms of Service** | School (via its admin) | Subscription, fees, acceptable use, liability, suspension and termination, governing law (Uganda) |
+| **Data Processing Agreement (DPA)** | School | School = controller, Atom = processor; what data, why, security, breach notice, deletion/return at the end, **sub-processor list** |
+| **Privacy Policy** | Shown to everyone | What Atom collects about users, why, how long, rights (access, correction, deletion) and how to use them |
+| **Acceptable Use Policy** | Every user | Keep passwords private, only use data for school work, no sharing exports, report misuse |
+| **Sub-processor list** | Part of the DPA | Neon (database), Vercel (hosting), the email provider, **Anthropic (AI assistant)**; where each processes data |
+
+Schools also promise in the DPA that they have a lawful basis (and parental consent where needed) for the student and guardian data they put into Atom. Parents and guardians never log in to Atom, so they have no account-level terms; the school is responsible for informing them.
+
+---
+
+## Phase 1: Data model (Prisma, new `legal_mgt` schema)
+- [ ] `LegalDocument`: id, type (`TERMS_OF_SERVICE` | `DPA` | `PRIVACY_POLICY` | `ACCEPTABLE_USE`), version (e.g. `2026-12-01`), title, content (Markdown), content hash, `is_material` (does it need re-acceptance), `published_at`, `effective_at`
+- [ ] `SchoolAgreement`: school_id, document_id, accepted_by (user id), signatory name and title ("Director", "Head Teacher"), confirmed authority (bool), accepted_at, IP address, user agent
+- [ ] `UserAgreement`: user_id, document_id, school_id (context it was accepted in), accepted_at, IP address, user agent
+- [ ] Records are **append-only**: never updated or deleted, so they stand as evidence (unique on school/user + document)
+- [ ] Migration: hand-written or `prisma migrate diff` **without** `2>&1`; grep the SQL before deploying
+- [ ] Seed version 1 of each document (placeholder text until the lawyer's version is ready)
+
+## Phase 2: Backend (`src/legal/`)
+- [ ] `GET /legal/documents/current`: public; latest version of each document (for the public pages and the sign-up form)
+- [ ] `GET /legal/status`: for the logged-in user: what they and their school still need to accept
+- [ ] `POST /legal/school-acceptance`: School Admin of that school only; body: document versions, signatory name and title, authority confirmation; records IP and user agent
+- [ ] `POST /legal/user-acceptance`: any logged-in user; body: document versions
+- [ ] Reject an acceptance for anything other than the **current** version (stops replays of old forms)
+- [ ] **`TermsGuard` (global):** if the school or user has an outstanding *material* document, return `403` with code `TERMS_NOT_ACCEPTED` and what's missing. Allowed without acceptance: auth (login, logout, password reset, verification), `/legal/*`, the user's own profile
+- [ ] `LegalService.schoolHasAccepted(schoolId, requirement)`, used by other features (e.g. the assistant checks "DPA version lists Anthropic")
+- [ ] Super admin: `GET /admin/legal/acceptances?schoolId=` and a CSV export (evidence on request)
+- [ ] Tests: guard blocks and allows the right routes; only that school's admin can accept for it; stale versions rejected; records can't be changed
+
+## Phase 3: School-level acceptance (tenant onboarding)
+- [ ] **Create School** page (Asset-Manager `CreateSchool.tsx`): add a final section before **Create School**:
+  - Links to the Terms of Service, DPA (with sub-processor list) and Privacy Policy (open in a new tab)
+  - Signatory **name** and **title**
+  - Checkbox: "I am authorised to accept these terms on behalf of [School Name]"
+  - Checkbox: "I have read and accept the Terms of Service and Data Processing Agreement"
+  - **Create School** stays disabled until both are ticked
+- [ ] Backend: `POST /schools` creates the school and the `SchoolAgreement` rows in **one transaction**, so a school can't exist without them
+- [ ] Email the admin a copy (document versions + time accepted) for their records
+- [ ] **Existing schools (1-month grace period):** when v1 is published, each existing school gets a deadline of publish date + 1 month (`SchoolAgreementDeadline`, or a `terms_deadline` on the school). Until then, school admins see a banner "Please review and accept Atom's terms by [date]" linking to the "Review and accept" screen (same fields as Create School), and everything keeps working. Email the admins at publish, 7 days before and on the deadline
+- [ ] After the deadline, `TermsGuard` blocks the school: admins get the full-page "Review and accept" screen; teachers and bursars see "Your school admin needs to accept Atom's terms before you can continue"
+- [ ] New schools get no grace period: they accept on the Create School page
+- [ ] **AI features gate:** the assistant's data tools turn on only when the school's accepted DPA version lists Anthropic
+
+## Phase 4: User-level acceptance (first login / activation)
+- [ ] **New staff (activation):** on the **Set New Password** page they reach from the welcome email, add a checkbox "I accept the Acceptable Use Policy and have read the Privacy Policy" (with links). Record the `UserAgreement` together with the new password
+- [ ] Existing users get the same 1-month grace period as their school (banner first, then the screen below)
+- [ ] **First login (anyone without a record, including existing users):** after login, a full-page "Before you continue" screen with the documents and an **Accept and continue** button. Declining logs them out
+- [ ] The frontend reads `GET /legal/status` after login and on any `TERMS_NOT_ACCEPTED` response, and shows the right screen instead of the page
+- [ ] Self-registered admins accept the user-level documents on the **Register** page (checkbox), then the school documents on **Create School**
+
+## Phase 5: Changing the terms
+- [ ] Publishing a new version (super admin only, at first via a seed/script; later a small admin page): choose material or minor, set an effective date
+- [ ] **Material:** from the effective date, `TermsGuard` asks again (schools that haven't accepted by then get the same 1-month grace period as v1, counted from the effective date) (school documents → school admin; user documents → each user). Email school admins **at least 30 days before**, with a summary of what changed
+- [ ] **Minor:** dismissible banner "We've updated our Privacy Policy" with a link; no re-acceptance
+- [ ] Show "What changed" on the acceptance screen (summary written when publishing)
+- [ ] Adding a sub-processor (e.g. a new AI provider) counts as **material** for the DPA
+
+## Phase 6: Public pages and footer
+- [ ] Public routes `/terms`, `/privacy`, `/dpa`, `/acceptable-use`, `/subprocessors` rendering the current version (and a list of previous versions)
+- [ ] Links in the login page footer, the app footer and every email
+- [ ] **My agreements** under the user menu: what you (and, for admins, your school) accepted and when, with a download
+
+## Phase 7: Data rights and the end of a contract
+These are promises the documents will make; the app must be able to keep them.
+- [ ] **Access / correction:** admins can already edit student and guardian records. Parents don't use Atom, so their requests go through the school; the DPA says Atom helps the school answer them
+- [ ] **School export:** super admin can export all of a school's data (CSV/ZIP) when a contract ends
+- [ ] **Deletion:** after termination plus the retention period in the DPA (e.g. 90 days), delete the school's data; keep only the acceptance records and invoices the law requires
+- [ ] **Breach notice:** an internal runbook for telling affected schools and the PDPO without delay
+- [ ] **AI data:** the chat history retention period (Phase 2 of the chat plan) matches what the Privacy Policy says
+
+## Phase 8: Testing and rollout
+- [ ] End-to-end: new school sign-up → acceptance stored; new teacher activation → acceptance stored; publish a material version → both are asked again; declining logs out
+- [ ] Check old schools and users get the first-login screen exactly once
+- [ ] Atom finalises the text (lawyer review recommended) before version 1 goes live
+- [ ] **Atom registered with the PDPO** before version 1 goes live (the documents will state the registration)
+- [ ] Roll out: publish v1 → 1-month grace period with banners and reminder emails → schools that haven't accepted are blocked → turn on the assistant's data tools school by school as they accept
+
+## Progress Log
+- 2026-11-29: Decided: Atom drafts the documents (date later); PDPO registration coming soon (required before v1); 1-month grace period for existing schools; parents never log in.
+- 2026-11-29: Plan created. Triggered by the decision to let the chat assistant send school data to Anthropic.
