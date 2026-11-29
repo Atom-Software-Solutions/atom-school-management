@@ -1,3 +1,4 @@
+import { SupportTicketsService } from '../support/support-tickets.service';
 import {
   Body,
   Controller,
@@ -62,7 +63,10 @@ export class AccountLifecycleController {
  */
 @Controller('internal/jobs')
 export class JobsController {
-  constructor(private readonly lifecycle: AccountLifecycleService) {}
+  constructor(
+    private readonly lifecycle: AccountLifecycleService,
+    private readonly tickets: SupportTicketsService,
+  ) {}
 
   @Get('daily-cleanup')
   async dailyCleanup(@Headers('authorization') authorization?: string) {
@@ -72,6 +76,9 @@ export class JobsController {
     if (!secret || got.length !== expected.length || !timingSafeEqual(got, expected)) {
       throw new UnauthorizedException();
     }
-    return this.lifecycle.runDailyCleanup();
+    const cleanup = await this.lifecycle.runDailyCleanup();
+    // Support emails that failed earlier (the tickets are already saved)
+    const ticketEmailsRetried = await this.tickets.retryUnsentEmails();
+    return { ...cleanup, ticketEmailsRetried };
   }
 }

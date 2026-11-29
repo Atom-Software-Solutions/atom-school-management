@@ -1,6 +1,6 @@
 # System Chat ("Ask Atom") — Implementation Plan
 
-> **Progress: 59%** · 50 of 84 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 67%** · 57 of 85 tasks done · auto-updated by `npm run plans:progress`
 
 > An in-app assistant for school staff. It (1) explains how to do things in Atom, (2) answers questions
 > about the school's own data ("Which S2 students owe fees?"), and (3) carries out **read-only** tasks
@@ -177,29 +177,36 @@ A person can have a different role at each school (e.g. teacher at one, admin at
 - [ ] Manual check: one person as teacher at school A and admin at school B; switch schools and confirm the menu and actions change
 
 ## Phase 3: Backend (`src/assistant/`, `src/support/`)
-- [ ] `npm install @anthropic-ai/sdk`; add `ANTHROPIC_API_KEY` to `.env` / `.env.example` (server only, never sent to the frontend)
-- [ ] `AssistantModule`
+- [x] `npm install @anthropic-ai/sdk`; add `ANTHROPIC_API_KEY` to `.env` / `.env.example` (server only, never sent to the frontend)
+- [x] `AssistantModule`
   - `POST /assistant/conversations`: start a conversation
   - `GET /assistant/conversations`: the current user's conversations
   - `GET /assistant/conversations/:id/messages`: history (only your own conversations, within the current tenant)
   - `POST /assistant/conversations/:id/messages`: send a question; **streams** the answer with Server-Sent Events
   - `POST /assistant/messages/:id/feedback`: thumbs up/down
-- [ ] `AssistantService`
+- [x] `AssistantService`
   - System prompt = role + rules + all help articles (stable, `cache_control`), then per-request: user role and current page
   - Call `client.messages.stream({ model: "claude-haiku-5-5", max_tokens: 2048, … })`; send text deltas to the client; save the final message and its token usage
   - Send the last ~20 messages of the conversation as history
   - Tool loop: if the model calls `create_support_ticket`, create the ticket, return `{ ticketNumber }` as the tool result, and let the model finish its reply
   - Handle `stop_reason` (`refusal`, `max_tokens`) and SDK errors (`RateLimitError`, `APIConnectionError`…) with a friendly message, and create a ticket if the API is down
-- [ ] `SupportModule`
+- [x] `SupportModule`
   - `SupportTicketsService.create()`: saves the ticket, then emails `SUPPORT_EMAIL` (`info.atomsoftware@gmail.com`) via `EmailService` with the ticket number, school, user, category, description and the chat transcript. If the email fails, the ticket is still saved (log the error and retry later)
   - `GET /support/tickets`: a school's own tickets (SCHOOL_ADMIN sees all of the school's; others see their own); SUPER_ADMIN sees every school's
   - `GET /support/tickets/:id`, `POST /support/tickets` (manual ticket without chat)
   - `PATCH /support/tickets/:id`: SUPER_ADMIN updates status and adds a reply; the user who opened it gets an email update
   - `TicketComment` model (ticketId, authorId, body, createdAt) for replies
-- [ ] Guards: `JwtAuthGuard` + `TenantGuard`; chat allowed only for staff roles (see open question)
+- [x] Guards: `JwtAuthGuard` + `TenantGuard` + `RolesGuard`; chat only for SCHOOL_ADMIN, TEACHER and BURSAR acting in a school
 - [x] **Retention job:** a daily scheduled job (`@nestjs/schedule`) deletes chat conversations (and their messages and feedback) whose last activity is over **12 months** old; tickets keep their own text, with `conversation_id` set to null
-- [ ] Abuse guard: e.g. 30 messages/user/hour and a 1,000-character limit per question (`@nestjs/throttler`)
-- [ ] Unit tests: prompt builder (stable output), tool handling, tenant isolation of conversations, ticket creation
+- [x] Abuse guard: 30 questions/user/hour (counted in the database, so it works across Vercel instances; no throttler) and a 1,000-character limit per question
+- [x] Unit tests: prompt builder (stable output), tool handling, tenant isolation of conversations, ticket creation (135 backend tests pass)
+- [ ] Live check: `npx tsx scripts/smoke-assistant.ts "question"`. **Blocked:** the Anthropic account has no API credit ("credit balance is too low"); add credit, then run it
+
+**Built (2026-11-29):**
+- `src/assistant/prompt.ts`: system prompt (rules + all articles, cached as one block; role, school and page in a second block), `create_support_ticket` tool (`strict`), input validation, history builder
+- `src/assistant/assistant.service.ts` + controller: conversations and messages are always filtered by your user **and** the school you're acting in. `POST /assistant/conversations/:id/messages` checks access and the limit and saves the question first, then streams SSE events: `text`, `ticket` (number), `done` (message ids), `error`. Tool loop up to 3 turns; at most one ticket per question; school and user for the ticket come from the request, never the model. Token usage and tool calls are saved on the answer
+- Errors: rate limit gives "busy, try again"; any other API failure (outage, bad key, no credit) opens a ticket with the question so nothing is lost. `refusal` and `max_tokens` give a friendly note
+- `src/support/`: ticket create + email to `SUPPORT_EMAIL` (default info.atomsoftware@gmail.com) with the last 20 chat messages; failed emails retried by the daily cleanup job. `GET/POST /support/tickets`, `GET /support/tickets/:id`, `PATCH /support/tickets/:id` (support: status, reply, internal note; the person who opened it is emailed for public replies and status changes)
 
 ### System prompt rules (draft)
 1. You help school staff use Atom School Management. Answer **only** from the help articles below.
@@ -278,6 +285,7 @@ Data question: add tool definitions (~2K) and 1–3 tool calls whose results go 
 - 2026-11-29: Merged `ft-add-school-levels` → `develop` (fast-forward, local); created `ft-system-chat`. Plan written.
 - 2026-11-29: Decided: add TEACHER/BURSAR roles (new Phase 0); frontend is the Asset-Manager repo; tickets saved in-app and emailed to info.atomsoftware@gmail.com.
 - 2026-11-29: Phase 0 backend done (roles, permissions, user creation, tests). Remaining: Asset-Manager UI and running the migration.
+- 2026-11-29: Phase 3 built (assistant + support backend); live check waits for API credit.
 - 2026-11-29: Phase 2c built: roles are per school, with Edit role.
 - 2026-11-29: Changed: after 6 months accounts and schools are **closed, not erased** (`closed_at`; records kept). CRON_SECRET set in Vercel.
 - 2026-11-29: Phase 2b built: remove/add back, support delete/restore within 6 months, daily purge (users) and chat retention via Vercel Cron. Migration applied. School purge waits on a decision about which records to keep.
