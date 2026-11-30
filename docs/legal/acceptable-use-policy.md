@@ -1,10 +1,10 @@
 ---
 type: ACCEPTABLE_USE
-version: 2026-12-01
+version: 2026-11-30
 title: Acceptable Use Policy
 material: true
 ---
-> **DRAFT for review.**
+> **TEST VERSION for development.** Not the final text: items in [square brackets] are still to be completed, and a lawyer's review is recommended before production. Production will publish a new version that everyone accepts again.
 
 # Acceptable Use Policy
 

@@ -1,8 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SCHOOL_DOCUMENTS, USER_DOCUMENTS, type LegalDocumentType } from './legal-documents';
 import {
+  reminderKind,
   isTermsExempt,
   requirements,
   schoolStatus,
@@ -33,6 +35,13 @@ export interface LegalActor {
 export interface AcceptanceMeta {
   ip?: string | null;
   userAgent?: string | null;
+}
+
+export interface SchoolAcceptanceInput {
+  documentIds: string[];
+  signatoryName: string;
+  signatoryTitle: string;
+  confirmedAuthority: boolean;
 }
 
 export interface LegalStatus {
@@ -185,36 +194,60 @@ export class LegalService {
     });
   }
 
-  /** A School Admin accepts the school's documents for the school they're acting in. */
-  async acceptForSchool(
-    actor: LegalActor,
-    body: { documentIds: string[]; signatoryName: string; signatoryTitle: string; confirmedAuthority: boolean },
-    meta: AcceptanceMeta,
-  ) {
-    if (!actor.schoolId) throw new ForbiddenException('Select a school first');
-    if (actor.role !== 'SCHOOL_ADMIN') throw new ForbiddenException("Only the school's admin can accept these terms");
+  /**
+   * Checks a school acceptance before it is recorded. Returns false when no school documents
+   * are published (nothing to accept), true when `body` accepts exactly the current versions.
+   * Throws when documents are published and `body` is missing or stale.
+   */
+  async validateSchoolAcceptance(body: SchoolAcceptanceInput | undefined | null): Promise<boolean> {
+    const reqs = requirements(await this.publishedDocs(), new Date());
+    if (!SCHOOL_DOCUMENTS.some((t) => reqs.has(t))) return false;
+    if (!body) throw new BadRequestException("Please review and accept Atom's terms to create the school");
     if (body.confirmedAuthority !== true) {
       throw new BadRequestException('Please confirm you are authorised to accept these terms for the school');
     }
-    const docs = await this.publishedDocs();
-    const problem = staleAcceptance(SCHOOL_DOCUMENTS, requirements(docs, new Date()), body.documentIds);
+    if (!body.signatoryName?.trim() || !body.signatoryTitle?.trim()) {
+      throw new BadRequestException('Please enter the name and title of the person accepting for the school');
+    }
+    const problem = staleAcceptance(SCHOOL_DOCUMENTS, reqs, body.documentIds);
     if (problem) throw new BadRequestException(problem);
+    return true;
+  }
 
-    await this.prisma.schoolAgreement.createMany({
-      data: body.documentIds.map((document_id) => ({
-        school_id: actor.schoolId!,
+  /** Records a validated school acceptance (inside the caller's transaction when given). */
+  async recordSchoolAcceptance(
+    params: { schoolId: string; actorId: string; body: SchoolAcceptanceInput; meta: AcceptanceMeta },
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    await db.schoolAgreement.createMany({
+      data: params.body.documentIds.map((document_id) => ({
+        school_id: params.schoolId,
         document_id,
-        accepted_by: actor.id,
-        signatory_name: body.signatoryName.trim(),
-        signatory_title: body.signatoryTitle.trim(),
+        accepted_by: params.actorId,
+        signatory_name: params.body.signatoryName.trim(),
+        signatory_title: params.body.signatoryTitle.trim(),
         confirmed_authority: true,
-        ip_address: meta.ip?.slice(0, 100) ?? null,
-        user_agent: meta.userAgent?.slice(0, 500) ?? null,
+        ip_address: params.meta.ip?.slice(0, 100) ?? null,
+        user_agent: params.meta.userAgent?.slice(0, 500) ?? null,
       })),
       skipDuplicates: true,
     });
-    await this.sendCopy(actor, body.documentIds, 'school');
+  }
+
+  /** A School Admin accepts the school's documents for the school they're acting in. */
+  async acceptForSchool(actor: LegalActor, body: SchoolAcceptanceInput, meta: AcceptanceMeta) {
+    if (!actor.schoolId) throw new ForbiddenException('Select a school first');
+    if (actor.role !== 'SCHOOL_ADMIN') throw new ForbiddenException("Only the school's admin can accept these terms");
+    if (!(await this.validateSchoolAcceptance(body))) throw new BadRequestException('There are no terms to accept right now.');
+    await this.recordSchoolAcceptance({ schoolId: actor.schoolId, actorId: actor.id, body, meta });
+    await this.sendCopy(actor, body.documentIds);
     return this.status(actor);
+  }
+
+  /** After Create School: email the admin a copy of what they accepted. */
+  async sendSchoolAcceptanceCopy(actor: { id: string; email?: string; firstName?: string; schoolId: string }, documentIds: string[]) {
+    await this.sendCopy({ ...actor, role: 'SCHOOL_ADMIN', createdAt: new Date() }, documentIds);
   }
 
   /** Any staff user accepts the user-level documents. */
@@ -258,6 +291,70 @@ export class LegalService {
       select: { id: true },
     });
     return !!found;
+  }
+
+  /**
+   * Daily job: email School Admins of schools that still have terms to accept, on the day the
+   * terms take effect, 7 days before the deadline and on the deadline day.
+   */
+  async sendDeadlineReminders(now = new Date()): Promise<number> {
+    const docs = await this.publishedDocs();
+    if (!docs.length) return 0;
+    const reqs = requirements(docs, now);
+    const schools = await this.prisma.school.findMany({
+      where: { deleted_at: null, closed_at: null },
+      select: {
+        id: true,
+        name: true,
+        created_at: true,
+        terms_deadline: true,
+        agreements: { select: { document_id: true } },
+        admins: {
+          where: { role: 'SCHOOL_ADMIN', user: { deleted_at: null, is_active: true } },
+          select: { user: { select: { email: true, first_name: true } } },
+        },
+      },
+    });
+    let sent = 0;
+    for (const school of schools) {
+      const st = schoolStatus({
+        reqs,
+        docs,
+        acceptedIds: new Set(school.agreements.map((a) => a.document_id)),
+        createdAt: school.created_at,
+        deadlineOverride: school.terms_deadline,
+        now,
+      });
+      const first = st.outstanding.find((o) => o.deadline);
+      if (!first || !st.deadline) continue;
+      const kind = reminderKind(now, first.effectiveAt, st.deadline);
+      if (!kind) continue;
+      const titles = st.outstanding.map((o) => o.title).join(' and ');
+      const date = st.deadline.toDateString();
+      const subject = {
+        first: `Please review and accept Atom's updated terms by ${date}`,
+        week: `7 days left to accept Atom's terms for ${school.name}`,
+        final: `Today is the last day to accept Atom's terms for ${school.name}`,
+      }[kind];
+      for (const a of school.admins) {
+        try {
+          await this.email.sendEmail({
+            to: a.user.email,
+            subject,
+            html: `<div style="font-family: Arial, sans-serif; max-width: 600px;">
+              <p>Hello ${a.user.first_name},</p>
+              <p>As a School Admin of <b>${school.name}</b>, please review and accept Atom's <b>${titles}</b> by <b>${date}</b>.</p>
+              <p>Sign in to Atom and use <b>Review and accept</b> on the banner at the top of the page.${kind === 'final' ? ' After today, your school will not be able to use Atom until the terms are accepted. Your data is kept safe.' : ' Everything keeps working until then.'}</p>
+              <p>Questions? Reply to this email or contact info.atomsoftware@gmail.com.</p>
+            </div>`,
+          });
+          sent++;
+        } catch (err) {
+          this.logger.warn(`Could not send the terms reminder to an admin of ${school.id}: ${(err as Error).message}`);
+        }
+      }
+    }
+    return sent;
   }
 
   /** Support: evidence of who accepted what (optionally one school). */
@@ -314,7 +411,7 @@ export class LegalService {
   }
 
   /** Emails the person who accepted a copy for their records (never fails the acceptance). */
-  private async sendCopy(actor: LegalActor, documentIds: string[], kind: 'school') {
+  private async sendCopy(actor: LegalActor, documentIds: string[]) {
     if (!actor.email) return;
     try {
       const docs = (await this.publishedDocs()).filter((d) => documentIds.includes(d.id));
@@ -333,7 +430,7 @@ export class LegalService {
         </div>`,
       });
     } catch (err) {
-      this.logger.warn(`Could not email the ${kind} acceptance copy: ${(err as Error).message}`);
+      this.logger.warn(`Could not email the school acceptance copy: ${(err as Error).message}`);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { EmailModule } from '../email/email.module';
 import { SupportModule } from '../support/support.module';
@@ -5,7 +6,7 @@ import { AccountLifecycleController, JobsController } from './account-lifecycle.
 import { AccountLifecycleService } from './account-lifecycle.service';
 
 @Module({
-  imports: [EmailModule, SupportModule],
+  imports: [EmailModule, SupportModule, LegalModule],
   controllers: [AccountLifecycleController, JobsController],
   providers: [AccountLifecycleService],
   exports: [AccountLifecycleService],

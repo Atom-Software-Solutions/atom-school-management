@@ -1,8 +1,19 @@
-import { addMonths } from '../account-lifecycle/lifecycle.logic';
 import { SCHOOL_DOCUMENTS, USER_DOCUMENTS, type LegalDocumentType } from './legal-documents';
 
-/** Existing schools and users get this long, from a version's effective date, to accept it. */
-export const GRACE_MONTHS = 1;
+/** Default grace, in days, when TERMS_GRACE_DAYS isn't set in .env. */
+export const DEFAULT_GRACE_DAYS = 30;
+
+/**
+ * Days existing schools and users get, from a version's effective date, to accept it.
+ * Set with TERMS_GRACE_DAYS in .env (0 = no grace, useful for testing the block).
+ */
+export function graceDaysFromEnv(value: string | undefined = process.env.TERMS_GRACE_DAYS): number {
+  if (value === undefined || value.trim() === '') return DEFAULT_GRACE_DAYS;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : DEFAULT_GRACE_DAYS;
+}
+
+const addDays = (d: Date, days: number) => new Date(d.getTime() + days * 24 * 60 * 60 * 1000);
 
 export interface PublishedDoc {
   id: string;
@@ -31,6 +42,8 @@ export interface Outstanding {
   version: string;
   title: string;
   changeSummary: string | null;
+  /** When the required version took effect */
+  effectiveAt: Date;
   /** Accept by this date; null = must accept now (no grace) */
   deadline: Date | null;
 }
@@ -67,7 +80,7 @@ export function requirements(docs: PublishedDoc[], now: Date): Map<LegalDocument
 /**
  * What a school or user still has to accept.
  * - Satisfied by accepting the required version or any later one.
- * - Grace: a party that existed before the required version took effect has GRACE_MONTHS from
+ * - Grace: a party that existed before the required version took effect has `graceDays` from
  *   that date (or until `deadlineOverride`, if later: support can extend). A newer party has no
  *   grace: it accepts when it signs up.
  */
@@ -79,8 +92,11 @@ export function partyStatus(params: {
   createdAt: Date;
   deadlineOverride?: Date | null;
   now: Date;
+  /** Defaults to TERMS_GRACE_DAYS from .env */
+  graceDays?: number;
 }): PartyStatus {
   const { types, reqs, docs, acceptedIds, createdAt, deadlineOverride, now } = params;
+  const graceDays = params.graceDays ?? graceDaysFromEnv();
   const outstanding: Outstanding[] = [];
   const notices: PartyStatus['notices'] = [];
 
@@ -93,11 +109,12 @@ export function partyStatus(params: {
     const accepted = later.filter((d) => acceptedIds.has(d.id));
     if (accepted.length === 0) {
       const effective = effectiveDate(req.required);
-      let deadline: Date | null = createdAt < effective ? addMonths(effective, GRACE_MONTHS) : null;
+      let deadline: Date | null = createdAt < effective ? addDays(effective, graceDays) : null;
       if (deadlineOverride && (!deadline || deadlineOverride > deadline)) deadline = deadlineOverride;
       outstanding.push({
         type,
         documentId: req.current.id,
+        effectiveAt: effective,
         version: req.current.version,
         title: req.current.title,
         changeSummary: req.current.change_summary,
@@ -150,5 +167,26 @@ export function staleAcceptance(
   }
   const allowed = new Set(current.map((d) => d.id));
   if (documentIds.some((id) => !allowed.has(id))) return 'Some of these documents are not the current version. Reload the page.';
+  return null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const utcDay = (d: Date) => Math.floor(d.getTime() / DAY_MS);
+
+export type ReminderKind = 'first' | 'week' | 'final';
+
+/**
+ * Which reminder (if any) the daily job sends today for terms in grace: on the day they take
+ * effect, 7 days before the deadline, and on the deadline day. Counted in whole UTC days so a
+ * once-a-day job sends each one once.
+ */
+export function reminderKind(now: Date, effectiveAt: Date, deadline: Date | null): ReminderKind | null {
+  if (!deadline) return null;
+  const today = utcDay(now);
+  const due = utcDay(deadline);
+  if (today > due) return null;
+  if (today === due) return 'final';
+  if (due - today === 7) return 'week';
+  if (today === utcDay(effectiveAt)) return 'first';
   return null;
 }

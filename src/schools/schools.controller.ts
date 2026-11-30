@@ -75,7 +75,10 @@ export class SchoolsController {
     }
 
     const creatorUserId = req.user.id;
-    return this.schoolsService.create(createSchoolDto, creatorUserId);
+    return this.schoolsService.create(createSchoolDto, creatorUserId, {
+      ip: (req as unknown as { ip?: string }).ip ?? null,
+      userAgent: (req.headers as unknown as Record<string, string | undefined>)['user-agent'] ?? null,
+    });
   }
 
   @Get()

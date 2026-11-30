@@ -1,3 +1,4 @@
+import { LegalService } from '../legal/legal.service';
 import { SupportTicketsService } from '../support/support-tickets.service';
 import {
   Body,
@@ -66,6 +67,7 @@ export class JobsController {
   constructor(
     private readonly lifecycle: AccountLifecycleService,
     private readonly tickets: SupportTicketsService,
+    private readonly legal: LegalService,
   ) {}
 
   @Get('daily-cleanup')
@@ -79,6 +81,8 @@ export class JobsController {
     const cleanup = await this.lifecycle.runDailyCleanup();
     // Support emails that failed earlier (the tickets are already saved)
     const ticketEmailsRetried = await this.tickets.retryUnsentEmails();
-    return { ...cleanup, ticketEmailsRetried };
+    // Terms: remind School Admins whose school still has to accept (terms plan, Phase 3)
+    const termsRemindersSent = await this.legal.sendDeadlineReminders();
+    return { ...cleanup, ticketEmailsRetried, termsRemindersSent };
   }
 }

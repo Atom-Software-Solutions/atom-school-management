@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { SchoolAcceptanceDto } from '../../legal/legal.controller';
 import {
   IsEmail,
   IsEnum,
@@ -8,9 +9,18 @@ import {
   IsString,
   Matches,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreateSchoolDto {
+  @ApiPropertyOptional({
+    description: "Acceptance of Atom's Terms of Service and Data Processing Agreement (required once they're published)",
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SchoolAcceptanceDto)
+  terms?: SchoolAcceptanceDto;
+
   @ApiProperty({
     description: 'Unique school code',
     example: 'SCH001',

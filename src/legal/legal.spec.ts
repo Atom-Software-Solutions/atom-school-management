@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { isTermsExempt, requirements, schoolStatus, staleAcceptance, userStatus, type PublishedDoc } from './legal.logic';
+import { isTermsExempt, reminderKind, requirements, schoolStatus, staleAcceptance, userStatus, type PublishedDoc } from './legal.logic';
 import { LegalService, TERMS_NOT_ACCEPTED, type LegalActor } from './legal.service';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -38,7 +38,7 @@ describe('school and user status', () => {
   const reqs = requirements(V1, d('2026-12-10'));
 
   it('existing schools get one month from the effective date, then are blocked', () => {
-    const base = { reqs, docs: V1, acceptedIds: new Set<string>(), createdAt: d('2026-01-01') };
+    const base = { reqs, docs: V1, acceptedIds: new Set<string>(), createdAt: d('2026-01-01'), graceDays: 31 };
     const during = schoolStatus({ ...base, now: d('2026-12-10') });
     expect(during.outstanding.map((o) => o.type).sort()).toEqual(['DPA', 'TERMS_OF_SERVICE']);
     expect(during.blocked).toBe(false);
@@ -88,9 +88,28 @@ describe('school and user status', () => {
       acceptedIds: new Set(['tos1', 'dpa1']),
       createdAt: d('2026-01-01'),
       now: d('2027-03-05'),
+      graceDays: 31,
     });
     expect(s.outstanding).toMatchObject([{ type: 'TERMS_OF_SERVICE', documentId: 'tos2', changeSummary: 'New plans' }]);
     expect(s.deadline).toEqual(d('2027-04-01'));
+  });
+
+  it('grace length comes from TERMS_GRACE_DAYS (0 = blocked straight away)', () => {
+    const { graceDaysFromEnv, DEFAULT_GRACE_DAYS } = jest.requireActual('./legal.logic');
+    // undefined falls back to process.env, so clear any local TERMS_GRACE_DAYS for this check.
+    const saved = process.env.TERMS_GRACE_DAYS;
+    delete process.env.TERMS_GRACE_DAYS;
+    try {
+      expect(graceDaysFromEnv(undefined)).toBe(DEFAULT_GRACE_DAYS);
+    } finally {
+      if (saved !== undefined) process.env.TERMS_GRACE_DAYS = saved;
+    }
+    expect(graceDaysFromEnv('14')).toBe(14);
+    expect(graceDaysFromEnv('0')).toBe(0);
+    expect(graceDaysFromEnv('abc')).toBe(DEFAULT_GRACE_DAYS);
+    const base = { reqs, docs: V1, acceptedIds: new Set<string>(), createdAt: d('2026-01-01'), now: d('2026-12-10') };
+    expect(schoolStatus({ ...base, graceDays: 0 }).blocked).toBe(true);
+    expect(schoolStatus({ ...base, graceDays: 14 }).deadline).toEqual(d('2026-12-15'));
   });
 });
 
@@ -194,5 +213,37 @@ describe('LegalService', () => {
     expect(await service.schoolHasAccepted('s1', 'DPA', 'Anthropic', d('2026-12-10'))).toBe(true);
     expect(prisma.schoolAgreement.findFirst.mock.calls[0][0].where.document_id.in).toEqual(['dpa1']);
     expect(await service.schoolHasAccepted('s1', 'DPA', 'OpenAI', d('2026-12-10'))).toBe(false);
+  });
+});
+
+describe('reminderKind', () => {
+  const eff = d('2026-12-01');
+  const deadline = d('2027-01-01');
+  it('sends on the effective day, 7 days before and on the deadline day only', () => {
+    expect(reminderKind(new Date('2026-12-01T09:00:00Z'), eff, deadline)).toBe('first');
+    expect(reminderKind(d('2026-12-02'), eff, deadline)).toBeNull();
+    expect(reminderKind(new Date('2026-12-25T23:00:00Z'), eff, deadline)).toBe('week');
+    expect(reminderKind(new Date('2027-01-01T00:00:00Z'), eff, deadline)).toBe('final');
+    expect(reminderKind(d('2027-01-02'), eff, deadline)).toBeNull();
+    expect(reminderKind(d('2026-12-10'), eff, null)).toBeNull();
+  });
+});
+
+describe('validateSchoolAcceptance (Create School)', () => {
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(d('2026-12-10')));
+  afterEach(() => jest.useRealTimers());
+  const make = (docs: PublishedDoc[]) =>
+    new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
+  const body = { documentIds: ['tos1', 'dpa1'], signatoryName: 'Jane N', signatoryTitle: 'Director', confirmedAuthority: true };
+
+  it('is not needed before the terms are published', async () => {
+    await expect(make([]).validateSchoolAcceptance(undefined)).resolves.toBe(false);
+  });
+  it('is required once they are, and must be complete and current', async () => {
+    const s = make(V1);
+    await expect(s.validateSchoolAcceptance(undefined)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateSchoolAcceptance({ ...body, signatoryTitle: ' ' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateSchoolAcceptance({ ...body, documentIds: ['tos1'] })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateSchoolAcceptance(body)).resolves.toBe(true);
   });
 });

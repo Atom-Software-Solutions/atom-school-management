@@ -1,11 +1,11 @@
 ---
 type: DPA
-version: 2026-12-01
+version: 2026-11-30
 title: Data Processing Agreement
 material: true
 subprocessors: [Neon, Vercel, Email provider, Anthropic]
 ---
-> **DRAFT for review.** Items in [square brackets] must be completed before publishing. A review by a lawyer familiar with Uganda's Data Protection and Privacy Act, 2019 and the Data Protection and Privacy Regulations, 2021 is recommended.
+> **TEST VERSION for development.** Not the final text: items in [square brackets] are still to be completed, and a lawyer's review is recommended before production. Production will publish a new version that everyone accepts again.
 
 # Data Processing Agreement
 

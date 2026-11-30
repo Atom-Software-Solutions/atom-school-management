@@ -1,6 +1,6 @@
 # Terms & Conditions — Implementation Plan
 
-> **Progress: 34%** · 16 of 47 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 43%** · 21 of 48 tasks done · auto-updated by `npm run plans:progress`
 
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
@@ -82,18 +82,29 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
 - 165 backend tests pass
 
 ## Phase 3: School-level acceptance (tenant onboarding)
-- [ ] **Create School** page (Asset-Manager `CreateSchool.tsx`): add a final section before **Create School**:
+- [x] **Create School** page (Asset-Manager `CreateSchool.tsx`): add a final section before **Create School**:
   - Links to the Terms of Service, DPA (with sub-processor list) and Privacy Policy (open in a new tab)
   - Signatory **name** and **title**
   - Checkbox: "I am authorised to accept these terms on behalf of [School Name]"
   - Checkbox: "I have read and accept the Terms of Service and Data Processing Agreement"
   - **Create School** stays disabled until both are ticked
-- [ ] Backend: `POST /schools` creates the school and the `SchoolAgreement` rows in **one transaction**, so a school can't exist without them
+- [x] Backend: `POST /schools` creates the school and the `SchoolAgreement` rows in **one transaction**, so a school can't exist without them
 - [x] Email the admin a copy (document versions + time accepted) for their records
-- [ ] **Existing schools (1-month grace period):** when v1 is published, each existing school gets a deadline of publish date + 1 month (`SchoolAgreementDeadline`, or a `terms_deadline` on the school). Until then, school admins see a banner "Please review and accept Atom's terms by [date]" linking to the "Review and accept" screen (same fields as Create School), and everything keeps working. Email the admins at publish, 7 days before and on the deadline
-- [ ] After the deadline, `TermsGuard` blocks the school: admins get the full-page "Review and accept" screen; teachers and bursars see "Your school admin needs to accept Atom's terms before you can continue"
-- [ ] New schools get no grace period: they accept on the Create School page
-- [ ] **AI features gate:** the assistant's data tools turn on only when the school's accepted DPA version lists Anthropic
+- [x] **Existing schools (1-month grace period):** when v1 is published, each existing school gets a deadline of publish date + 1 month (`SchoolAgreementDeadline`, or a `terms_deadline` on the school). Until then, school admins see a banner "Please review and accept Atom's terms by [date]" linking to the "Review and accept" screen (same fields as Create School), and everything keeps working. Email the admins at publish, 7 days before and on the deadline
+- [x] After the deadline, `TermsGuard` blocks the school: admins get the full-page "Review and accept" screen; teachers and bursars see "Your school admin needs to accept Atom's terms before you can continue"
+- [x] New schools get no grace period: they accept on the Create School page
+- [ ] *(Check ready: `LegalService.schoolHasAccepted(schoolId, "DPA", "Anthropic")`; wired in with chat Phase 3b)* **AI features gate:** the assistant's data tools turn on only when the school's accepted DPA version lists Anthropic
+
+**Built (2026-11-30):**
+- **Backend:** `POST /schools` takes `terms` (document ids, signatory name and title, authority). Once the school documents are published it's **required**, and the school, its trial and its agreements are created in **one transaction**; the admin gets an email copy. Before publication nothing changes. `LegalService.validateSchoolAcceptance` / `recordSchoolAcceptance` are shared with "Review and accept"
+- **Grace for existing schools needs no stored deadline:** it's worked out from the effective date (Phase 2), so there's no deadline to set when publishing; `terms_deadline` is only for extensions
+- **Reminder emails** to School Admins from the daily job: on the day the terms take effect, 7 days before the deadline, and on the deadline day (`reminderKind`, counted in whole UTC days so each goes once)
+- **Frontend (Asset-Manager):**
+  - `components/legal/SchoolTermsFields.tsx`: document links (full text in a dialog), "What changed", signatory name and title, the two checkboxes. Used on **Create School** (button disabled until complete) and on "Review and accept"
+  - `components/legal/TermsGate.tsx` wraps every page: School Admins see an amber banner with the deadline and **Review and accept** during grace; after it, admins get the full-page "Review and accept", teachers and bursars a "your School Admin needs to accept" message
+  - Any request refused with `TERMS_NOT_ACCEPTED` makes the gate refresh at once (`atom:terms-required` event from the API client)
+- Tests: 168 backend, 31 frontend
+- [ ] Manual check after publishing a test version: Create School with terms; an existing school sees the banner, then the block after the deadline (use `terms_deadline` or a past effective date on a test database)
 
 ## Phase 4: User-level acceptance (first login / activation)
 - [ ] **New staff (activation):** on the **Set New Password** page they reach from the welcome email, add a checkbox "I accept the Acceptable Use Policy and have read the Privacy Policy" (with links). Record the `UserAgreement` together with the new password
@@ -131,6 +142,8 @@ These are promises the documents will make; the app must be able to keep them.
 - [ ] Roll out: publish v1 → 1-month grace period with banners and reminder emails → schools that haven't accepted are blocked → turn on the assistant's data tools school by school as they accept
 
 ## Progress Log
+- 2026-11-30: **Test version 2026-11-30 published** (development database only): Terms of Service and DPA, effective now; existing schools have until about 2026-12-29. User documents (AUP, Privacy Policy) stay drafts until Phase 4 is built. Production will publish a new version. Scripts: `npm run legal:seed`, `npm run legal:publish -- --version <v> --types A,B [--effective <date>]`.
+- 2026-11-30: Phase 3 done: terms on Create School, banner and block screen, reminder emails.
 - 2026-11-30: Phase 2 done: status, acceptance endpoints, the check on every request, evidence export.
 - 2026-11-30: Phase 1 done: data model, append-only triggers, first drafts of the four documents loaded as drafts.
 - 2026-11-29: Decided: Atom drafts the documents (date later); PDPO registration coming soon (required before v1); 1-month grace period for existing schools; parents never log in.
