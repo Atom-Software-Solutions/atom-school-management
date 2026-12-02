@@ -818,6 +818,8 @@ enum SubscriptionStatus {
 enum MobileMoneyProvider {
   MTN
   AIRTEL
+  /// Recorded by support after an offline payment (bank transfer, cash...)
+  MANUAL
 
   @@schema("subscription_mgt")
 }
@@ -900,7 +902,12 @@ model SubscriptionPayment {
   currency             String
   interval_months      Int
   provider             MobileMoneyProvider
-  payer_phone          String
+  /// The mobile-money number charged; null for manual payments
+  payer_phone          String?
+  /// Manual payments: BANK_TRANSFER, CASH, MOBILE_MONEY, CHEQUE or OTHER
+  payment_method       String?
+  /// Manual payments: what support wrote when recording it
+  note                 String?
   status               SubscriptionPaymentStatus @default(PENDING)
   idempotency_key      String
   provider_reference   String?
