@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class SchoolStructureController {
   constructor(private readonly prisma: PrismaService) { }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
   async getStructure(
     @Param('schoolId') schoolId: string,

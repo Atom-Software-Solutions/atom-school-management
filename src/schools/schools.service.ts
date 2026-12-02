@@ -1,3 +1,4 @@
+import { assertActingSchool } from '../common/request-context';
 import {
   ConflictException,
   ForbiddenException,
@@ -8,12 +9,18 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { UpdateSchoolDto } from './dto/update-school.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { LegalService, type AcceptanceMeta } from '../legal/legal.service';
 
 @Injectable()
 export class SchoolsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly subscriptions: SubscriptionsService,
+    private readonly legal: LegalService,
+  ) { }
 
-  async create(createSchoolDto: CreateSchoolDto, creatorUserId?: string) {
+  async create(createSchoolDto: CreateSchoolDto, creatorUserId?: string, meta: AcceptanceMeta = {}) {
     // If request originated from an authenticated user, enforce verification for SCHOOL_ADMINs
     if (creatorUserId) {
       const creator = await this.prisma.user.findUnique({
@@ -48,8 +55,16 @@ export class SchoolsService {
       throw new ConflictException('School with this email already exists');
     }
 
-    // Create the school
-    const school = await this.prisma.school.create({
+    // Once Atom's terms are published, a new school must accept them as it's created
+    const acceptsTerms = await this.legal.validateSchoolAcceptance(createSchoolDto.terms);
+    if (acceptsTerms && !creatorUserId) {
+      throw new ForbiddenException('Sign in to create a school');
+    }
+
+    // Create the school, its one platform trial and (once published) its acceptance of the
+    // terms together, so a school can never exist without them.
+    const school = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.school.create({
       data: {
         code: createSchoolDto.code,
         name: createSchoolDto.name,
@@ -63,6 +78,15 @@ export class SchoolsService {
         time_zone: createSchoolDto.timeZone || 'Africa/Kampala',
         motto: createSchoolDto.motto,
       },
+      });
+      await this.subscriptions.startTrial(created.id, creatorUserId, tx);
+      if (acceptsTerms) {
+        await this.legal.recordSchoolAcceptance(
+          { schoolId: created.id, actorId: creatorUserId!, body: createSchoolDto.terms!, meta },
+          tx,
+        );
+      }
+      return created;
     });
 
     // If created by a user (e.g., SCHOOL_ADMIN self-service), create SchoolAdmin relationship
@@ -75,11 +99,23 @@ export class SchoolsService {
           create: {
             school_id: school.id,
             user_id: creatorUserId,
+            role: 'SCHOOL_ADMIN', // the creator administers the new school
             is_super_admin: true,
           },
           update: {},
         })
         .catch(() => undefined);
+    }
+
+    if (acceptsTerms) {
+      const creator = await this.prisma.user.findUnique({
+        where: { id: creatorUserId! },
+        select: { email: true, first_name: true },
+      });
+      await this.legal.sendSchoolAcceptanceCopy(
+        { id: creatorUserId!, email: creator?.email, firstName: creator?.first_name, schoolId: school.id },
+        createSchoolDto.terms!.documentIds,
+      );
     }
 
     // Return with admins
@@ -153,6 +189,7 @@ export class SchoolsService {
   }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
+    assertActingSchool(schoolId);
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });
@@ -215,6 +252,10 @@ export class SchoolsService {
     updateSchoolDto: UpdateSchoolDto,
   ) {
     await this.assertIsAdminOfSchool(id, userId);
+    if (updateSchoolDto.isActive !== undefined) {
+      // Activating or deactivating a school is for support (SUPER_ADMIN) only
+      throw new ForbiddenException('Only Atom support can change whether a school is active');
+    }
     return this.update(id, updateSchoolDto);
   }
 

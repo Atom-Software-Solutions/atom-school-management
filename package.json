@@ -6,7 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "vercel-build": "npm install && prisma generate && nest build",
+    "vercel-build": "npm install --include=dev && prisma generate && nest build",
     "build": "prisma generate && nest build",
     "postinstall": "prisma generate",
     "dev": "npm run build && npm run start:prod",
@@ -20,9 +20,16 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "help:build": "ts-node scripts/build-help-index.ts",
+    "plans:progress": "node scripts/plan-progress.mjs",
+    "legal:seed": "npx tsx scripts/seed-legal.ts",
+    "legal:publish": "npx tsx scripts/publish-legal.ts",
+    "db:clone-prod": "ts-node scripts/clone-prod-to-test.ts",
+    "prisma:both": "node scripts/prisma-both-dbs.cjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.0.1",

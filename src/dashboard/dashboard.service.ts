@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma, Role } from '@prisma/client';
+import { utcStartOfDay } from '../billing/invoice-generation.logic';
+import { fillSeries, scopeMonths, yearToDateMonths } from './dashboard.logic';
 import { BillingReportsService } from '../billing/billing-reports.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -10,172 +12,244 @@ export class DashboardService {
         private readonly billingReports: BillingReportsService,
     ) { }
 
-    async getSchoolDashboard(schoolId: string) {
-        // Dates for filtering
-        const now = new Date();
-        const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-        const firstDayOfWeek = new Date(now);
-        firstDayOfWeek.setDate(now.getDate() - now.getDay());
-        firstDayOfWeek.setHours(0, 0, 0, 0);
+    // =========================================================================
+    // Scoped dashboard (summary / finance / students). Metric definitions live
+    // in DASHBOARD_IMPROVEMENT_IMPLEMENTATION_PLAN.md.
+    // =========================================================================
 
-        // Students
-        const [studentsTotal, studentsNewThisMonth] = await Promise.all([
-            this.prisma.student.count({ where: { school_id: schoolId, is_active: true } }),
-            this.prisma.student.count({
-                where: {
-                    school_id: schoolId,
-                    is_active: true,
-                    created_at: { gte: firstDayOfMonth }
-                }
-            }),
-        ]);
-
-        // Teachers
-        const [teachersTotal, teachersNewThisWeek] = await Promise.all([
-            this.prisma.user.count({
-                where: {
-                    role: Role.SCHOOL_ADMIN,
-                    is_active: true,
-                    adminOf: { some: { school_id: schoolId } }
-                }
-            }),
-            this.prisma.user.count({
-                where: {
-                    role: Role.SCHOOL_ADMIN,
-                    is_active: true,
-                    adminOf: { some: { school_id: schoolId } },
-                    created_at: { gte: firstDayOfWeek }
-                }
-            }),
-        ]);
-
-        // Guardians
-        const guardiansTotal = await this.prisma.guardian.count({ where: { school_id: schoolId } });
-
-        // Guardian Messages (sent this month, failed this month)
-        const [messagesSentThisMonth, failedMessagesThisMonth] = await Promise.all([
-            this.prisma.guardianMessage.count({
-                where: {
-                    school_id: schoolId,
-                    status: 'sent',
-                    created_at: { gte: firstDayOfMonth }
-                }
-            }),
-            this.prisma.guardianMessage.count({
-                where: {
-                    school_id: schoolId,
-                    status: 'failed',
-                    created_at: { gte: firstDayOfMonth }
-                }
-            }),
-        ]);
-
-        // Academics
-        // Get current academic year (latest started, not ended)
-        const currentAcademicYear = await this.prisma.academicYear.findFirst({
-            where: {
-                school_id: schoolId,
-                start_date: { lte: now },
-                end_date: { gte: now }
-            },
-            orderBy: { start_date: 'desc' }
+    /**
+     * Resolve and validate the reporting scope. The year must belong to the
+     * school and the term to that year's term template. Default year: the
+     * active one, else the one covering today, else the most recent by start.
+     */
+    async resolveScope(schoolId: string, yearId?: string, termId?: string): Promise<DashboardScope> {
+        const years = await this.prisma.academicYear.findMany({
+            where: { school_id: schoolId },
+            select: { id: true, name: true, status: true, start_date: true, end_date: true, term_template_id: true },
+            orderBy: { start_date: 'desc' },
         });
+        const now = new Date();
+        const activeYear = years.find((y) => y.status?.toLowerCase() === 'active') ?? null;
 
-        // Get current term (latest term_template_item in current academic year)
-        let currentTerm: string | null = null;
-        let currentTermId: string | null = null;
-        if (currentAcademicYear) {
-            const term = await this.prisma.termTemplateItem.findFirst({
-                where: {
-                    term_template_id: currentAcademicYear.term_template_id,
-                    start_date: { lte: now },
-                    end_date: { gte: now }
-                },
-                orderBy: { ordinal: 'desc' }
-            });
-            currentTerm = term?.name ?? null;
-            currentTermId = term?.id ?? null;
+        let year: (typeof years)[number] | null;
+        if (yearId) {
+            year = years.find((y) => y.id === yearId) ?? null;
+            if (!year) throw new BadRequestException('Academic year does not belong to this school');
+        } else {
+            year = activeYear ?? years.find((y) => y.start_date <= now && y.end_date >= now) ?? years[0] ?? null;
         }
 
-        const [subjects, classes, assessments, grades, reportCardsGenerated] = await Promise.all([
-            this.prisma.subject.count({ where: { school_id: schoolId, is_active: true } }),
-            this.prisma.classroomDefinition.count({ where: { school_id: schoolId, is_archived: false } }),
-            this.prisma.assessment.count({
-                where: {
-                    component: {
-                        subject: {
-                            school_id: schoolId,
-                        },
-                    },
-                    ...(currentAcademicYear && { academic_year_id: currentAcademicYear.id })
-                }
+        let term: DashboardScope['term'] = null;
+        if (termId) {
+            if (!year) throw new BadRequestException('A term needs an academic year');
+            const t = await this.prisma.termTemplateItem.findFirst({
+                where: { id: termId, term_template_id: year.term_template_id },
+                select: { id: true, name: true, start_date: true, end_date: true },
+            });
+            if (!t) throw new BadRequestException('Term does not belong to the selected academic year');
+            term = t;
+        }
+
+        return {
+            year: year && { id: year.id, name: year.name, status: year.status, start_date: year.start_date, end_date: year.end_date },
+            term,
+            has_active_year: !!activeYear,
+            has_any_year: years.length > 0,
+        };
+    }
+
+    /** Cards and actionable alerts. */
+    async getSummary(schoolId: string, yearId?: string, termId?: string) {
+        const scope = await this.resolveScope(schoolId, yearId, termId);
+        const now = new Date();
+        const since30 = new Date(utcStartOfDay(now).getTime() - 29 * DAY_MS);
+        const activeEnrollment = scope.year
+            ? { academic_year_id: scope.year.id, status: 'active', deleted_at: null }
+            : null;
+
+        const [students, enrolled, classes, guardians, admins, sent, failed, finance] = await Promise.all([
+            this.prisma.student.count({ where: { school_id: schoolId, is_active: true, deleted_at: null } }),
+            activeEnrollment
+                ? this.prisma.student.count({
+                    where: { school_id: schoolId, is_active: true, deleted_at: null, enrollments: { some: activeEnrollment } },
+                })
+                : Promise.resolve(null),
+            activeEnrollment
+                ? this.prisma.classroomDefinition.count({
+                    where: { school_id: schoolId, is_archived: false, enrollments: { some: activeEnrollment } },
+                })
+                : Promise.resolve(null),
+            this.prisma.guardian.count({ where: { school_id: schoolId } }),
+            this.prisma.user.count({
+                where: { is_active: true, deleted_at: null, adminOf: { some: { school_id: schoolId, role: Role.SCHOOL_ADMIN } } },
             }),
-            this.prisma.grade.count({
-                where: {
-                    school_id: schoolId,
-                    ...(currentAcademicYear && { assessment: { academic_year_id: currentAcademicYear.id } })
-                }
-            }),
-            this.prisma.reportCard.count({
-                where: {
-                    school_id: schoolId,
-                    ...(currentAcademicYear && { academic_year_id: currentAcademicYear.id })
-                }
+            this.prisma.guardianMessage.count({ where: { school_id: schoolId, status: 'sent', created_at: { gte: since30 } } }),
+            this.prisma.guardianMessage.count({ where: { school_id: schoolId, status: 'failed', created_at: { gte: since30 } } }),
+            scope.year
+                ? this.billingReports.summary(schoolId, { academicYearId: scope.year.id, termId: scope.term?.id })
+                : Promise.resolve(null),
+        ]);
+
+        const alerts: DashboardAlert[] = [];
+        const scopeLabel = scope.term ? `${scope.term.name}, ${scope.year!.name}` : scope.year?.name ?? '';
+        const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+        if (!scope.has_any_year) {
+            alerts.push({ type: 'no_academic_year', severity: 'warning', title: 'No academic years', message: 'Set up an academic year to enroll students and bill fees.', link: '/academic-structure' });
+        } else if (!scope.has_active_year) {
+            alerts.push({ type: 'no_active_year', severity: 'warning', title: 'No active academic year', message: `Showing ${scope.year?.name}. Mark the current year as active.`, link: '/academic-structure' });
+        }
+        if (finance && finance.overdue.count > 0) {
+            alerts.push({ type: 'overdue_invoices', severity: 'critical', title: 'Overdue invoices', count: finance.overdue.count, amount: finance.overdue.amount, currency: finance.currency, message: `${plural(finance.overdue.count, 'invoice')} past due (${scopeLabel}).`, link: '/billing/invoices' });
+        }
+        if (finance && finance.due_next_14_days.count > 0) {
+            alerts.push({ type: 'due_soon', severity: 'info', title: 'Due in the next 14 days', count: finance.due_next_14_days.count, amount: finance.due_next_14_days.amount, currency: finance.currency, message: `${plural(finance.due_next_14_days.count, 'invoice')} fall due soon (${scopeLabel}).`, link: '/billing/invoices' });
+        }
+        if (finance && finance.draft_count > 0) {
+            alerts.push({ type: 'draft_invoices', severity: 'info', title: 'Draft invoices not issued', count: finance.draft_count, message: `${plural(finance.draft_count, 'draft invoice')} waiting to be issued (${scopeLabel}).`, link: '/billing/invoices' });
+        }
+        if (failed > 0) {
+            alerts.push({ type: 'failed_messages', severity: 'warning', title: 'Guardian messages failed', count: failed, message: `${plural(failed, 'message')} failed to send in the last 30 days.`, link: '/guardians' });
+        }
+
+        return {
+            generated_at: now.toISOString(),
+            scope,
+            students: { active_records: students, enrolled_in_year: enrolled, classes_with_enrollment: classes },
+            guardians: { total: guardians },
+            school_admins: admins,
+            messages_last_30_days: { sent, failed, since: since30.toISOString() },
+            finance,
+            alerts,
+        };
+    }
+
+    /** Chart 3 (billed vs collected by month) and chart 4 (invoice statuses). */
+    async getFinanceCharts(schoolId: string, yearId?: string, termId?: string) {
+        const scope = await this.resolveScope(schoolId, yearId, termId);
+        const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { currency: true } });
+        const currency = school?.currency ?? 'UGX';
+        if (!scope.year) return { generated_at: new Date().toISOString(), scope, currency, monthly: [], statuses: [] };
+
+        const y = scope.year.id;
+        const t = scope.term?.id ?? null;
+        const [billedRows, collectedRows, statusRows] = await Promise.all([
+            // Billed: in-scope issued/partially paid/paid invoices by issue month.
+            this.prisma.$queryRaw<Array<{ month: string; value: string }>>`
+                SELECT to_char(date_trunc('month', i.issue_date), 'YYYY-MM') AS month, SUM(i.total_amount)::text AS value
+                FROM payment_mgt."Invoice" i
+                WHERE i.school_id = ${schoolId} AND i.academic_year_id = ${y}
+                  AND (${t}::text IS NULL OR i.term_template_item_id = ${t})
+                  AND i.status::text IN ('ISSUED', 'PARTIALLY_PAID', 'PAID') AND i.issue_date IS NOT NULL
+                GROUP BY 1`,
+            // Collected: completed payments against those same invoices, by received month.
+            // Σ equals Σ amount_paid in BillingReportsService.summary.
+            this.prisma.$queryRaw<Array<{ month: string; value: string }>>`
+                SELECT to_char(date_trunc('month', COALESCE(p.received_at, p.created_at)), 'YYYY-MM') AS month, SUM(p.amount)::text AS value
+                FROM payment_mgt."Payment" p
+                JOIN payment_mgt."Invoice" i ON i.id = p.invoice_id
+                WHERE i.school_id = ${schoolId} AND i.academic_year_id = ${y}
+                  AND (${t}::text IS NULL OR i.term_template_item_id = ${t})
+                  AND i.status::text IN ('ISSUED', 'PARTIALLY_PAID', 'PAID') AND p.status = 'COMPLETED'
+                GROUP BY 1`,
+            this.prisma.invoice.groupBy({
+                by: ['status'],
+                where: { school_id: schoolId, academic_year_id: y, ...(t && { term_template_item_id: t }) },
+                _count: true,
             }),
         ]);
 
-        // Finance: current term if one is running, else the current academic year.
-        const finance = currentAcademicYear
-            ? {
-                scope: currentTermId ? 'term' : 'year',
-                ...(await this.billingReports.summary(schoolId, {
-                    academicYearId: currentAcademicYear.id,
-                    termId: currentTermId ?? undefined,
-                })),
-            }
-            : null;
-        // Alerts (static for now)
-        const alerts = [
-            {
-                type: "maintenance",
-                message: "Scheduled maintenance for server cluster B at 2:00 AM."
-            },
-            {
-                type: "message_failed",
-                message: `${failedMessagesThisMonth} guardian messages failed to send this month.`
-            },
-            {
-                type: "sent_messages",
-                message: `${messagesSentThisMonth} guardian messages sent this month.`
-            }
-        ];
+        const start = scope.term?.start_date ?? scope.year.start_date;
+        const end = scope.term?.end_date ?? scope.year.end_date;
+        const keys = scopeMonths(start, end, new Date(), [...billedRows, ...collectedRows].map((r) => r.month));
+        const billed = fillSeries(keys, billedRows, '0');
+        const collected = new Map(fillSeries(keys, collectedRows, '0').map((r) => [r.month, r.value]));
+        const counts = new Map<string, number>(statusRows.map((s) => [s.status as string, s._count]));
 
         return {
-            students: {
-                total: studentsTotal,
-                new_this_month: studentsNewThisMonth,
-                // attendance_rate: ... // Not implemented, needs attendance model
-            },
-            teachers: {
-                total: teachersTotal,
-                new_this_week: teachersNewThisWeek
-            },
-            guardians: {
-                total: guardiansTotal,
-                messages_sent_this_month: messagesSentThisMonth,
-                failed_messages_this_month: failedMessagesThisMonth
-            },
-            academics: {
-                current_year: currentAcademicYear?.name ?? null,
-                current_term: currentTerm,
-                subjects,
-                classes,
-                assessments,
-                grades,
-                report_cards_generated: reportCardsGenerated
-            },
-            finance,
-            alerts
+            generated_at: new Date().toISOString(),
+            scope,
+            currency,
+            monthly: billed.map((b) => ({
+                month: b.month,
+                billed: new Prisma.Decimal(b.value).toFixed(2),
+                collected: new Prisma.Decimal(collected.get(b.month) ?? '0').toFixed(2),
+            })),
+            // All statuses, drafts and cancelled included; the UI caption says so.
+            statuses: INVOICE_STATUS_ORDER.map((status) => ({ status, count: counts.get(status) ?? 0 })),
         };
     }
+
+    /** Chart 1 (registrations, calendar year to date) and chart 2 (enrollment by class). */
+    async getStudentCharts(schoolId: string, yearId?: string, termId?: string) {
+        const scope = await this.resolveScope(schoolId, yearId, termId);
+        const now = new Date();
+        const window = yearToDateMonths(now);
+
+        const [regRows, byClass] = await Promise.all([
+            this.prisma.$queryRaw<Array<{ month: string; value: number }>>`
+                SELECT to_char(date_trunc('month', s.created_at), 'YYYY-MM') AS month, COUNT(*)::int AS value
+                FROM student_mgt."Student" s
+                WHERE s.school_id = ${schoolId} AND s.is_active = true AND s.deleted_at IS NULL
+                  AND s.created_at >= ${window.from} AND s.created_at < ${window.toExclusive}
+                GROUP BY 1`,
+            scope.year
+                ? this.prisma.studentEnrollment.groupBy({
+                    by: ['classroom_definition_id'],
+                    where: {
+                        academic_year_id: scope.year.id,
+                        status: 'active',
+                        deleted_at: null,
+                        student: { school_id: schoolId, is_active: true, deleted_at: null },
+                    },
+                    _count: { student_id: true },
+                })
+                : Promise.resolve([] as Array<{ classroom_definition_id: string; _count: { student_id: number } }>),
+        ]);
+
+        const classes = byClass.length
+            ? await this.prisma.classroomDefinition.findMany({
+                where: { school_id: schoolId, id: { in: byClass.map((c) => c.classroom_definition_id) } },
+                select: { id: true, name: true, ordinal: true },
+            })
+            : [];
+        const classById = new Map(classes.map((c) => [c.id, c]));
+
+        return {
+            generated_at: now.toISOString(),
+            scope,
+            registrations: {
+                from: window.from.toISOString(),
+                to_exclusive: window.toExclusive.toISOString(),
+                months: fillSeries(window.keys, regRows, 0).map((r) => ({ month: r.month, count: r.value })),
+            },
+            enrollment_by_class: byClass
+                .filter((c) => classById.has(c.classroom_definition_id))
+                .map((c) => {
+                    const cls = classById.get(c.classroom_definition_id)!;
+                    return { classroom_id: cls.id, name: cls.name, ordinal: cls.ordinal, students: c._count.student_id };
+                })
+                .sort((a, b) => a.ordinal - b.ordinal || a.name.localeCompare(b.name)),
+        };
+    }
+}
+
+const DAY_MS = 86_400_000;
+const INVOICE_STATUS_ORDER = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'] as const;
+
+export interface DashboardScope {
+    year: { id: string; name: string; status: string; start_date: Date; end_date: Date } | null;
+    term: { id: string; name: string; start_date: Date | null; end_date: Date | null } | null;
+    has_active_year: boolean;
+    has_any_year: boolean;
+}
+
+export interface DashboardAlert {
+    type: string;
+    severity: 'critical' | 'warning' | 'info';
+    title: string;
+    message: string;
+    link: string;
+    count?: number;
+    amount?: string;
+    currency?: string;
 }

@@ -183,6 +183,49 @@ export class EmailService {
   /**
    * Send password reset email
    */
+  /**
+   * Invitation to choose a password for an account created by someone else (or restored),
+   * where the user hasn't set a password yet. Not a "reset": there is nothing to reset.
+   */
+  async sendSetPasswordEmail(
+    to: string,
+    firstName: string,
+    token: string,
+    options: { schoolName?: string | null; reason?: 'new' | 'restored'; expiresInHours?: number } = {},
+  ): Promise<void> {
+    const url = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000')}/forgot-password?token=${token}`;
+    const restored = options.reason === 'restored';
+    const hours = options.expiresInHours ?? 72;
+    const subject = restored ? 'Your Atom account has been restored: set a new password' : 'Set your password for Atom';
+    const intro = restored
+      ? 'Your Atom account has been restored. For your security, your old password no longer works, so please choose a new one.'
+      : `An account has been created for you on Atom${options.schoolName ? ` for <strong>${options.schoolName}</strong>` : ''}. To start using it, choose your password.`;
+    const html = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h1 style="color: #333;">${restored ? 'Set a new password' : 'Set your password'}</h1>
+        <p style="color: #666; font-size: 16px;">Hello ${firstName},</p>
+        <p style="color: #666; font-size: 16px;">${intro}</p>
+        <div style="text-align: center; margin: 30px 0;">
+          <a href="${url}" style="display: inline-block; padding: 12px 30px; background-color: #4CAF50; color: white; text-decoration: none; border-radius: 5px;">
+            Set password
+          </a>
+        </div>
+        <p style="color: #666; font-size: 14px;">
+          Or copy and paste this link into your browser:
+        </p>
+        <p style="color: #666; font-size: 12px; word-break: break-all;">
+          ${url}
+        </p>
+        <p style="color: #999; font-size: 12px; margin-top: 30px;">
+          This link will expire in ${hours} hours. If it expires, ask your school admin to send a new one.
+          If you weren't expecting this email, you can ignore it.
+        </p>
+      </div>
+    `;
+
+    await this.sendEmail({ to, subject, html });
+  }
+
   async sendPasswordResetEmail(
     to: string,
     firstName: string,

@@ -9,6 +9,7 @@ import {
   UseGuards,
   Request,
   ForbiddenException,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,6 +19,8 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { SchoolsService } from './schools.service';
+import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
+import { DeletionReasonDto } from '../account-lifecycle/dto/lifecycle.dto';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { UpdateSchoolDto } from './dto/update-school.dto';
 import { UpdateSettingsDto } from './dto/update-settings.dto';
@@ -28,7 +31,10 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 @ApiTags('schools')
 @Controller('schools')
 export class SchoolsController {
-  constructor(private readonly schoolsService: SchoolsService) { }
+  constructor(
+    private readonly schoolsService: SchoolsService,
+    private readonly lifecycle: AccountLifecycleService,
+  ) { }
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -69,7 +75,10 @@ export class SchoolsController {
     }
 
     const creatorUserId = req.user.id;
-    return this.schoolsService.create(createSchoolDto, creatorUserId);
+    return this.schoolsService.create(createSchoolDto, creatorUserId, {
+      ip: (req as unknown as { ip?: string }).ip ?? null,
+      userAgent: (req.headers as unknown as Record<string, string | undefined>)['user-agent'] ?? null,
+    });
   }
 
   @Get()
@@ -108,7 +117,7 @@ export class SchoolsController {
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.findOne(id);
     }
-    if (userRole === 'SCHOOL_ADMIN') {
+    if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.findIfAdmin(id, req.user.id);
     }
     throw new ForbiddenException(
@@ -148,7 +157,7 @@ export class SchoolsController {
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.getSettings(id);
     }
-    if (userRole === 'SCHOOL_ADMIN') {
+    if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.getSettingsIfAdmin(id, req.user.id);
     }
     throw new ForbiddenException(
@@ -183,7 +192,13 @@ export class SchoolsController {
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SUPER_ADMIN')
-  remove(@Param('id') id: string) {
-    return this.schoolsService.remove(id);
+  remove(
+    @Param('id') id: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: DeletionReasonDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    // Soft delete with who/why; restorable for 6 months
+    return this.lifecycle.deleteSchool({ id: req.user.id, role: req.user.role }, id, dto.reason);
   }
 }

@@ -23,6 +23,7 @@ export class ClassroomDefinitionsController {
 
   constructor(private readonly classroomsService: ClassroomsService) {}
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
   list(
     @Param('schoolId') schoolId: string,

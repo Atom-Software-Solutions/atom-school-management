@@ -29,7 +29,7 @@ import { InvoicesService } from './invoices.service';
 @ApiBearerAuth()
 @Controller('schools/:schoolId/invoices')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class InvoicesController {
   constructor(
     private readonly service: InvoicesService,

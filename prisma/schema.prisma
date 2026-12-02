@@ -5,29 +5,39 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt"]
+  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt", "legal_mgt"]
 }
 
 model School {
-  id               String          @id @default(uuid())
-  name             String
-  created_at       DateTime        @default(now())
-  updated_at       DateTime        @updatedAt
-  address          String?
-  code             String          @unique
-  currency         String          @default("UGX")
-  email            String
-  is_active        Boolean         @default(true)
-  logo_url         String?
-  phone            String
-  time_zone        String          @default("Africa/Kampala")
-  settings         Json?
-  deleted_at       DateTime?
-  domain           String
-  motto            String?
-  institution_type InstitutionType @default(PRIMARY_SCHOOL)
-  admins           SchoolAdmin[]
-  reportCards      ReportCard[]
+  id                String              @id @default(uuid())
+  name              String
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
+  address           String?
+  code              String              @unique
+  currency          String              @default("UGX")
+  email             String
+  is_active         Boolean             @default(true)
+  logo_url          String?
+  phone             String
+  time_zone         String              @default("Africa/Kampala")
+  settings          Json?
+  deleted_at        DateTime?
+  deleted_by        String?
+  deletion_reason   String?
+  /// Set 6 months after deletion: permanently closed, can never be restored. All records are kept.
+  closed_at         DateTime?
+  domain            String
+  motto             String?
+  institution_type  InstitutionType     @default(PRIMARY_SCHOOL)
+  admins            SchoolAdmin[]
+  reportCards       ReportCard[]
+  subscription      SchoolSubscription?
+  chatConversations ChatConversation[]
+  supportTickets    SupportTicket[]
+  agreements        SchoolAgreement[]
+  /// Existing schools: accept the current terms by this date (1-month grace); null = no grace running
+  terms_deadline    DateTime?
 
   @@index([code])
   @@index([deleted_at])
@@ -35,34 +45,56 @@ model School {
 }
 
 model User {
-  id                     String        @id @default(uuid())
-  email                  String        @unique
-  phone                  String?       @unique
+  id                     String             @id @default(uuid())
+  email                  String             @unique
+  phone                  String?            @unique
   password_hash          String
   first_name             String
   last_name              String
   role                   Role
-  is_active              Boolean       @default(true)
+  is_active              Boolean            @default(true)
   last_login             DateTime?
-  created_at             DateTime      @default(now())
-  updated_at             DateTime      @updatedAt
-  email_verified         Boolean       @default(false)
+  created_at             DateTime           @default(now())
+  updated_at             DateTime           @updatedAt
+  email_verified         Boolean            @default(false)
   email_verified_at      DateTime?
-  verification_token     String?       @unique
-  password_reset_token   String?       @unique
+  verification_token     String?            @unique
+  password_reset_token   String?            @unique
   password_reset_expires DateTime?
+  /// When the user last chose their own password. Null = account created for them and no password set yet
+  password_set_at        DateTime?
+  /// Soft delete: set instead of deleting the row; the user can no longer log in
+  deleted_at             DateTime?
+  /// Who soft-deleted the user and why (support only)
+  deleted_by             String?
+  deletion_reason        String?
+  /// Set 6 months after deletion: permanently closed, can never be restored. The record is kept.
+  closed_at              DateTime?
+  /// The account's email when it was closed (email is replaced so the address can be reused)
+  closed_email           String?
   adminOf                SchoolAdmin[]
   sessions               Session[]
+  chatConversations      ChatConversation[]
+  chatFeedback           ChatFeedback[]
+  supportTickets         SupportTicket[]
+  ticketComments         TicketComment[]
+  agreements             UserAgreement[]
+  schoolAgreementsSigned SchoolAgreement[]  @relation("SchoolAgreementSignedBy")
 
   @@index([verification_token])
+  @@index([deleted_at])
   @@index([password_reset_token])
   @@schema("user_mgt")
 }
 
+/// School membership: one row per person per school, with their role at that school.
+/// (Named SchoolAdmin for history; it holds teachers and bursars too.)
 model SchoolAdmin {
   id             String   @id @default(uuid())
   school_id      String
   user_id        String
+  /// Role at THIS school (TEACHER, BURSAR or SCHOOL_ADMIN). A person can have a different role at each school.
+  role           Role     @default(TEACHER)
   is_super_admin Boolean  @default(false)
   created_at     DateTime @default(now())
   school         School   @relation(fields: [school_id], references: [id], onDelete: Cascade)
@@ -70,6 +102,7 @@ model SchoolAdmin {
 
   @@unique([school_id, user_id])
   @@index([school_id])
+  @@index([school_id, role])
   @@index([user_id])
   @@schema("user_mgt")
 }
@@ -728,6 +761,8 @@ model PaymentTransaction {
 enum Role {
   SUPER_ADMIN
   SCHOOL_ADMIN
+  TEACHER
+  BURSAR
   PARENT
   STUDENT
 
@@ -763,4 +798,419 @@ enum AssessmentType {
   QUIZ
 
   @@schema("results_mgt")
+}
+
+// =============================================================================
+// SaaS subscription (school -> platform). Separate from school fees in
+// payment_mgt; see SAAS_SUBSCRIPTION_AND_MESSAGING_IMPLEMENTATION_PLAN.md.
+// =============================================================================
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELED
+
+  @@schema("subscription_mgt")
+}
+
+enum MobileMoneyProvider {
+  MTN
+  AIRTEL
+
+  @@schema("subscription_mgt")
+}
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+
+  @@schema("subscription_mgt")
+}
+
+/// Platform-wide subscription settings. Exactly one row, id = "default".
+model SubscriptionSettings {
+  id                 String   @id @default("default")
+  trial_days         Int      @default(30)
+  grace_days         Int      @default(7)
+  updated_by_user_id String?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  @@schema("subscription_mgt")
+}
+
+model SubscriptionPlan {
+  id              String   @id @default(uuid())
+  code            String   @unique
+  name            String
+  description     String?
+  price           Decimal  @db.Decimal(14, 2)
+  currency        String   @default("UGX")
+  /// Length of one paid period in months (1 = monthly, 4 = per term, 12 = yearly).
+  interval_months Int
+  is_active       Boolean  @default(true)
+  sort_order      Int      @default(0)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  subscriptions SchoolSubscription[]
+  payments      SubscriptionPayment[]
+
+  @@index([is_active])
+  @@schema("subscription_mgt")
+}
+
+/// One row per school: its trial and paid-period state.
+model SchoolSubscription {
+  id                   String             @id @default(uuid())
+  school_id            String             @unique
+  status               SubscriptionStatus @default(TRIALING)
+  plan_id              String?
+  trial_started_at     DateTime
+  trial_ends_at        DateTime
+  current_period_start DateTime?
+  current_period_end   DateTime?
+  canceled_at          DateTime?
+  created_at           DateTime           @default(now())
+  updated_at           DateTime           @updatedAt
+
+  school   School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  plan     SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  payments SubscriptionPayment[]
+  audit    SubscriptionAuditLog[]
+
+  @@index([status])
+  @@index([trial_ends_at])
+  @@index([current_period_end])
+  @@schema("subscription_mgt")
+}
+
+/// A collection attempt for one subscription period. Amount, currency and
+/// interval are snapshots of the plan at the time of the attempt.
+model SubscriptionPayment {
+  id                   String                    @id @default(uuid())
+  subscription_id      String
+  school_id            String
+  plan_id              String
+  amount               Decimal                   @db.Decimal(14, 2)
+  currency             String
+  interval_months      Int
+  provider             MobileMoneyProvider
+  payer_phone          String
+  status               SubscriptionPaymentStatus @default(PENDING)
+  idempotency_key      String
+  provider_reference   String?
+  provider_status      String?
+  failure_reason       String?
+  requested_by_user_id String?
+  period_start         DateTime?
+  period_end           DateTime?
+  initiated_at         DateTime                  @default(now())
+  confirmed_at         DateTime?
+  created_at           DateTime                  @default(now())
+  updated_at           DateTime                  @updatedAt
+
+  subscription SchoolSubscription          @relation(fields: [subscription_id], references: [id], onDelete: Restrict)
+  plan         SubscriptionPlan            @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  events       SubscriptionProviderEvent[]
+
+  @@unique([school_id, idempotency_key])
+  @@unique([provider, provider_reference])
+  @@index([school_id])
+  @@index([status])
+  @@schema("subscription_mgt")
+}
+
+/// Raw provider callbacks, stored before processing so duplicates and
+/// out-of-order events can be detected and replayed.
+model SubscriptionProviderEvent {
+  id                 String              @id @default(uuid())
+  provider           MobileMoneyProvider
+  dedupe_key         String              @unique
+  provider_reference String?
+  event_type         String?
+  payload            Json
+  signature_valid    Boolean
+  payment_id         String?
+  processed_at       DateTime?
+  processing_error   String?
+  received_at        DateTime            @default(now())
+
+  payment SubscriptionPayment? @relation(fields: [payment_id], references: [id], onDelete: SetNull)
+
+  @@index([provider, provider_reference])
+  @@schema("subscription_mgt")
+}
+
+/// Who changed what on a school's subscription (trial start, extension,
+/// status change, payment applied).
+model SubscriptionAuditLog {
+  id              String   @id @default(uuid())
+  subscription_id String
+  action          String
+  actor_user_id   String?
+  details         Json?
+  created_at      DateTime @default(now())
+
+  subscription SchoolSubscription @relation(fields: [subscription_id], references: [id], onDelete: Cascade)
+
+  @@index([subscription_id])
+  @@schema("subscription_mgt")
+}
+
+// ─── Support & "Ask Atom" assistant (support_mgt) ─────────────────────────────
+// See docs/SYSTEM_CHAT_PLAN.md (Phase 2).
+
+model ChatConversation {
+  id         String          @id @default(uuid())
+  school_id  String
+  user_id    String
+  title      String?
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  school     School          @relation(fields: [school_id], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
+  tickets    SupportTicket[]
+
+  @@index([user_id, updated_at])
+  @@index([school_id])
+  @@schema("support_mgt")
+}
+
+model ChatMessage {
+  id                String           @id @default(uuid())
+  conversation_id   String
+  role              ChatMessageRole
+  content           String           @db.Text
+  /// Route the user was on when they asked (e.g. /billing/invoices)
+  page              String?
+  /// Model that wrote an ASSISTANT message, e.g. claude-haiku-5-5
+  model             String?
+  stop_reason       String?
+  input_tokens      Int?
+  output_tokens     Int?
+  cache_read_tokens Int?
+  /// Audit of tools the assistant ran for this answer: [{ name, input, rows }]
+  tool_calls        Json?
+  created_at        DateTime         @default(now())
+  conversation      ChatConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+  feedback          ChatFeedback?
+
+  @@index([conversation_id, created_at])
+  @@schema("support_mgt")
+}
+
+model ChatFeedback {
+  id         String      @id @default(uuid())
+  message_id String      @unique
+  user_id    String
+  helpful    Boolean
+  comment    String?
+  created_at DateTime    @default(now())
+  message    ChatMessage @relation(fields: [message_id], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([helpful, created_at])
+  @@schema("support_mgt")
+}
+
+model SupportTicket {
+  id              String                @id @default(uuid())
+  /// Global, human-friendly ticket number (#1042) shared with the user and support
+  number          Int                   @unique @default(autoincrement())
+  school_id       String?
+  /// Null if the user was later deleted; the ticket is kept
+  user_id         String?
+  conversation_id String?
+  subject         String
+  description     String                @db.Text
+  category        SupportTicketCategory @default(OTHER)
+  status          SupportTicketStatus   @default(OPEN)
+  source          SupportTicketSource   @default(CHAT)
+  /// When the support email was sent; null = not sent yet (retry)
+  emailed_at      DateTime?
+  resolved_at     DateTime?
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+  school          School?               @relation(fields: [school_id], references: [id], onDelete: SetNull)
+  user            User?                 @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  conversation    ChatConversation?     @relation(fields: [conversation_id], references: [id], onDelete: SetNull)
+  comments        TicketComment[]
+
+  @@index([school_id, status])
+  @@index([status, created_at])
+  @@index([user_id])
+  @@index([emailed_at])
+  @@schema("support_mgt")
+}
+
+model TicketComment {
+  id         String        @id @default(uuid())
+  ticket_id  String
+  author_id  String?
+  body       String        @db.Text
+  /// Internal notes are visible to support (SUPER_ADMIN) only
+  internal   Boolean       @default(false)
+  created_at DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticket_id], references: [id], onDelete: Cascade)
+  author     User?         @relation(fields: [author_id], references: [id], onDelete: SetNull)
+
+  @@index([ticket_id, created_at])
+  @@schema("support_mgt")
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketCategory {
+  HOW_TO
+  BUG
+  ACCOUNT
+  BILLING
+  OTHER
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+
+  @@schema("support_mgt")
+}
+
+enum SupportTicketSource {
+  CHAT
+  MANUAL
+
+  @@schema("support_mgt")
+}
+
+/// Audit log of removing, deleting, restoring and purging users and schools (chat plan Phase 2b)
+model AccountLifecycleEvent {
+  id            String          @id @default(uuid())
+  entity        LifecycleEntity
+  /// User id or school id
+  entity_id     String
+  /// Set for REMOVED_FROM_SCHOOL / ADDED_TO_SCHOOL
+  school_id     String?
+  action        LifecycleAction
+  actor_id      String?
+  reason        String?
+  ticket_number Int?
+  created_at    DateTime        @default(now())
+
+  @@index([entity, entity_id, created_at])
+  @@index([action, created_at])
+  @@schema("user_mgt")
+}
+
+enum LifecycleEntity {
+  USER
+  SCHOOL
+
+  @@schema("user_mgt")
+}
+
+enum LifecycleAction {
+  REMOVED_FROM_SCHOOL
+  ADDED_TO_SCHOOL
+  DELETED
+  RESTORED
+  /// Deprecated: replaced by CLOSED (records are no longer anonymised)
+  PURGED
+  /// Permanently closed 6 months after deletion; can never be restored
+  CLOSED
+  /// A member's role at a school was changed
+  ROLE_CHANGED
+
+  @@schema("user_mgt")
+}
+
+/// Terms & conditions (TERMS_AND_CONDITIONS_PLAN.md). Each document has numbered versions;
+/// acceptance is recorded against an exact version. Agreements are append-only evidence.
+model LegalDocument {
+  id               String            @id @default(uuid())
+  type             LegalDocumentType
+  /// e.g. "2026-12-01"
+  version          String
+  title            String
+  /// Markdown
+  content          String            @db.Text
+  /// sha256 of content, so a record proves exactly which text was accepted
+  content_hash     String
+  /// Material changes need everyone to accept again; minor ones only show a notice
+  is_material      Boolean           @default(true)
+  /// "What changed" shown on the acceptance screen
+  change_summary   String?           @db.Text
+  /// DPA: sub-processors this version lists, e.g. ["Neon", "Vercel", "Anthropic"]
+  subprocessors    String[]          @default([])
+  /// Null = draft (not shown or required yet)
+  published_at     DateTime?
+  effective_at     DateTime?
+  created_at       DateTime          @default(now())
+  schoolAgreements SchoolAgreement[]
+  userAgreements   UserAgreement[]
+
+  @@unique([type, version])
+  @@index([type, published_at])
+  @@schema("legal_mgt")
+}
+
+model SchoolAgreement {
+  id                  String        @id @default(uuid())
+  school_id           String
+  document_id         String
+  /// Null only if that user was later closed; the name and title below still record who signed
+  accepted_by         String?
+  signatory_name      String
+  signatory_title     String
+  confirmed_authority Boolean
+  accepted_at         DateTime      @default(now())
+  ip_address          String?
+  user_agent          String?
+  school              School        @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  document            LegalDocument @relation(fields: [document_id], references: [id], onDelete: Restrict)
+  acceptedBy          User?         @relation("SchoolAgreementSignedBy", fields: [accepted_by], references: [id], onDelete: SetNull)
+
+  @@unique([school_id, document_id])
+  @@index([document_id])
+  @@schema("legal_mgt")
+}
+
+model UserAgreement {
+  id          String        @id @default(uuid())
+  user_id     String
+  document_id String
+  /// School the user was acting in when they accepted (null for support or before a school exists)
+  school_id   String?
+  accepted_at DateTime      @default(now())
+  ip_address  String?
+  user_agent  String?
+  user        User          @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  document    LegalDocument @relation(fields: [document_id], references: [id], onDelete: Restrict)
+
+  @@unique([user_id, document_id])
+  @@index([document_id])
+  @@schema("legal_mgt")
+}
+
+enum LegalDocumentType {
+  TERMS_OF_SERVICE
+  DPA
+  PRIVACY_POLICY
+  ACCEPTABLE_USE
+
+  @@schema("legal_mgt")
 }

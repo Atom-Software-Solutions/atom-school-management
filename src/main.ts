@@ -1,3 +1,4 @@
+import { ErrorReporterService } from './common/errors/error-reporter.service';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -76,7 +77,9 @@ async function bootstrap() {
   await ensureSuperAdmin(prismaService);
 
   // Enable global exception filters (Prisma-specific first, then general HTTP formatter)
-  app.useGlobalFilters(new PrismaExceptionFilter(), new HttpExceptionFilter());
+  // Unexpected errors are reported to support and shown to users only as a reference
+  const errorReporter = app.get(ErrorReporterService);
+  app.useGlobalFilters(new PrismaExceptionFilter(errorReporter), new HttpExceptionFilter(errorReporter));
 
   // Enable global validation
   app.useGlobalPipes(

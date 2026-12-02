@@ -1,5 +1,7 @@
 # Implementation Plan - SchoolPay+
 
+> **Progress: 38%** · 44 of 115 tasks done · auto-updated by `npm run plans:progress`
+
 Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 
 ## Table of Contents
@@ -9,6 +11,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 - [Phase 4: Notifications](#phase-4-notifications)
 - [Phase 5: Reporting](#phase-5-reporting)
 - [Phase 6: Integrations](#phase-6-integrations)
+- [SaaS Subscriptions and School Messaging](#saas-subscriptions-and-school-messaging)
 - [Testing Strategy](#testing-strategy)
 
 ---
@@ -19,11 +22,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 3-5 days
 
 **Tasks:**
-- [ ] Update Prisma schema with all models from MODELS.md
-- [ ] Create database migrations
-- [ ] Set up schema organization (user_mgt, payment_mgt)
-- [ ] Add indexes for performance
-- [ ] Seed initial data (super admin user)
+- [x] Update Prisma schema with all models from MODELS.md
+- [x] Create database migrations
+- [x] Set up schema organization (user_mgt, payment_mgt)
+- [x] Add indexes for performance
+- [x] Seed initial data (super admin user)
 
 **Files to Create:**
 - `prisma/schema.prisma`
@@ -42,11 +45,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 3-5 days
 
 **Tasks:**
-- [ ] JWT strategy implementation
-- [ ] Login endpoint
-- [ ] Register endpoint
-- [ ] Password reset flow
-- [ ] Refresh token rotation
+- [x] JWT strategy implementation
+- [x] Login endpoint
+- [x] Register endpoint
+- [x] Password reset flow
+- [x] Refresh token rotation
 - [ ] 2FA setup (optional)
 
 **Files to Create:**
@@ -72,11 +75,11 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 2-3 days
 
 **Tasks:**
-- [ ] Create TenantMiddleware
-- [ ] Create TenantGuard
-- [ ] Create RoleGuard
-- [ ] Implement RBAC decorators
-- [ ] Add tenant isolation to services
+- [x] Create TenantMiddleware
+- [x] Create TenantGuard
+- [x] Create RoleGuard
+- [x] Implement RBAC decorators
+- [x] Add tenant isolation to services
 
 **Files to Create:**
 - `src/common/middleware/tenant.middleware.ts`
@@ -93,10 +96,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Create schools module
-- [ ] Implement CRUD operations
-- [ ] School settings management
-- [ ] School validation logic
+- [x] Create schools module
+- [x] Implement CRUD operations
+- [x] School settings management
+- [x] School validation logic
 
 **Files to Create:**
 - `src/schools/schools.module.ts`
@@ -123,10 +126,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Update existing users module
-- [ ] Add role-based filtering
-- [ ] User invitation system
-- [ ] Email verification
+- [x] Update existing users module
+- [x] Add role-based filtering
+- [x] User invitation system
+- [x] Email verification
 
 **Files to Update/Create:**
 - `src/users/users.module.ts` ✅
@@ -149,10 +152,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Create students module
-- [ ] Student CRUD operations
-- [ ] Guardian linking system
-- [ ] Student search & filtering
+- [x] Create students module
+- [x] Student CRUD operations
+- [x] Guardian linking system
+- [x] Student search & filtering
 
 **Files to Create:**
 - `src/students/students.module.ts`
@@ -182,10 +185,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 5-7 days
 
 **Tasks:**
-- [ ] Fee categories management
-- [ ] Fee structures creation
-- [ ] Invoice generation
-- [ ] Invoice status tracking
+- [x] Fee categories management
+- [x] Fee structures creation
+- [x] Invoice generation
+- [x] Invoice status tracking
 
 **Files to Create:**
 - `src/fees/fees.module.ts`
@@ -221,7 +224,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 - [ ] Card integration (optional)
 - [ ] Payment verification
 - [ ] Webhook handling
-- [ ] Receipt generation
+- [x] Receipt generation
 
 **Files to Create:**
 - `src/payments/payments.module.ts`
@@ -279,7 +282,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Tasks:**
 - [ ] Notification service
 - [ ] SMS integration
-- [ ] Email integration
+- [x] Email integration
 - [ ] In-app notifications
 - [ ] Template system
 
@@ -321,10 +324,10 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 **Duration:** 7-10 days
 
 **Tasks:**
-- [ ] Financial reports
-- [ ] Student reports
-- [ ] Payment analytics
-- [ ] Export functionality (CSV, PDF)
+- [x] Financial reports
+- [x] Student reports
+- [x] Payment analytics
+- [x] Export functionality (CSV, PDF)
 
 **Files to Create:**
 - `src/reports/reports.module.ts`
@@ -418,7 +421,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 ## Deployment Checklist
 
 ### Pre-Launch
-- [ ] All tests passing
+- [x] All tests passing
 - [ ] Security audit completed
 - [ ] Performance testing done
 - [ ] Database backups configured
@@ -461,4 +464,96 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 8. Basic Reporting (Phase 5.1)
 
 **MVP Target: 6-8 weeks**
+
+---
+
+## SaaS Subscriptions and School Messaging
+
+This plan covers two product capabilities noted in the environment-file comments: charging schools for use of the app (with a trial and access restrictions for nonpayment), and letting each school send SMS, email, and WhatsApp messages using its own provider accounts.
+
+### Billing Boundary: Platform Subscription vs. School Fees
+
+The subscription is a charge from the **platform operator to the school** for using the app. School fees are charges from a **school to its students or guardians**. These are separate billing domains and must remain separate in the database, APIs, user flows, reports, and payment reconciliation.
+
+- [ ] Implement subscription billing in its own module and dedicated data models; do not reuse or change the meaning of the existing school-fee `Payment`, `Invoice`, fee structures, or student billing services.
+- [ ] Keep subscription payment references, provider callbacks, status transitions, and reports separate from student fee payments. Shared low-level gateway utilities are acceptable only if they preserve separate records and business rules.
+- [ ] Make the payer and beneficiary explicit in UI and receipts: the school pays the platform for app access; a student/guardian pays the school for school fees.
+
+### Current Codebase Context
+
+- The existing `BillingModule`, `Payment`, and `Invoice` models support school fee collection from students and guardians. Keep this workflow distinct from SaaS subscription billing so the payer, payment status, and reporting cannot be confused.
+- `School` records already have a `settings` JSON field, but provider credentials should not be stored there. Store secrets separately, encrypted at rest, and never return them from settings APIs.
+- `GuardianMessage` records messages, and `GuardianMessagesService` currently sends email only. SMS and WhatsApp are accepted as message types but do not yet have provider delivery implementations.
+- The current `Role` enum has no teacher role. Decide how teachers are represented and authorized before implementing teacher recipients.
+
+### Phase A: Confirm Product and Provider Decisions
+
+- [ ] Set trial duration, subscription plans/prices, billing interval, currency, and whether a trial requires a payment method.
+- [ ] Define the payment-due grace period, reminder schedule, and what suspended users can still access.
+- [ ] Choose direct MTN and Airtel integrations or a mobile-money aggregator; confirm supported country, collection API, settlement, and webhook requirements.
+- [ ] Select SMS and WhatsApp Business API providers and document whether each school brings its own provider account, sender identity, or both.
+- [x] Decide whether teachers will be represented as users with a new role or through a separate staff model.
+
+**Exit criteria:** pricing, lifecycle policy, provider choices, and teacher identity are agreed before schema and API contracts are finalized.
+
+### Phase B: Subscription Data and Trial Lifecycle
+
+- [x] Add SaaS-specific plan, school subscription, and subscription-payment records in Prisma, owned by a separate subscription-billing module. Link subscriptions to `School`; do not store subscription transactions in student fee `Payment` or `Invoice` records.
+- [x] Define explicit lifecycle states, such as `TRIALING`, `ACTIVE`, `PAST_DUE`, `SUSPENDED`, and `CANCELED`, with allowed state transitions and dates.
+- [x] Start a trial when a school is created. Make the duration and plan configurable rather than embedding them in school settings or code.
+- [x] Add super-admin and school-admin APIs to inspect subscription status and history; restrict plan and pricing administration to authorized platform admins.
+- [x] Add migrations, indexes for expiry/status queries, and tests for school creation, trial boundaries, renewals, and state transitions.
+
+**Exit criteria:** a newly created school receives exactly one trial subscription, and subscription state/history can be queried with tenant isolation.
+
+### Phase C: MTN/Airtel Subscription Payments
+
+- [ ] Implement a subscription payment service and a gateway interface with MTN and Airtel (or aggregator) adapters.
+- [ ] Add an authenticated flow to select a plan, submit the paying mobile-money number, initiate a collection request, and display pending/confirmed/failed status.
+- [ ] Verify provider callbacks server-side; make callback processing idempotent and safe for duplicate, delayed, or out-of-order events.
+- [ ] Activate or extend a subscription only after verified provider confirmation. Record provider references and reconciliation outcomes.
+- [ ] Add payment-attempt history and safe retry behavior. Keep provider credentials in deployment secrets; keep per-school payment configuration only if the selected commercial model requires it.
+- [ ] Test provider sandbox flows, invalid signatures, duplicate callbacks, timeouts, payment failures, and successful renewal.
+
+**Exit criteria:** a confirmed mobile-money payment activates or renews the correct school subscription exactly once, with an auditable payment record.
+
+### Phase D: Expiry Enforcement and Recovery
+
+- [ ] Implement a centralized subscription access policy/guard for protected school operations; do not scatter expiry checks across controllers.
+- [ ] Exempt login, subscription status, payment/retry, and support/recovery routes so an expired school can regain service.
+- [ ] Add a scheduled job to mark subscriptions past due or suspended and send expiry/payment reminders. Make the job safe to run repeatedly.
+- [ ] Define the restriction mode from Phase A (for example, read-only during grace, then block normal school operations) without using `School.is_active` as a substitute for subscription status.
+- [ ] Provide clear API/UI responses that explain the restriction and how to restore service.
+- [ ] Test active/trial access, grace-period behavior, suspension, recovery after payment, and exemptions for every user role.
+
+**Exit criteria:** expired or unpaid subscriptions are restricted according to policy, paid accounts recover reliably, and tenant data remains intact.
+
+### Phase E: School-Owned SMS, Email, and WhatsApp
+
+- [ ] Define a per-school channel configuration model for provider, sender/account identifiers, status, and encrypted credentials. Keep non-secret UI preferences separate from credentials.
+- [ ] Add admin-only endpoints to configure, verify, enable/disable, and rotate channel credentials. Mask credentials on reads and prevent cross-school access.
+- [ ] Create a shared delivery interface with channel adapters for SMS, email, and the official WhatsApp Business API.
+- [ ] Expand message records/delivery logs to support students, guardians, and teachers; record provider reference, queued/sent/failed status, timestamps, and safe error details.
+- [ ] Connect the existing guardian-message flows to the adapters and add staff/teacher recipient selection after Phase A resolves the teacher model.
+- [ ] Add queued delivery, bounded retries for transient errors, and per-school usage/error visibility. Respect provider opt-in, WhatsApp template, and messaging rules.
+- [ ] Test successful delivery, missing/invalid school credentials, provider outages, retry behavior, and strict school-to-school isolation.
+
+**Exit criteria:** authorized school admins can send through each configured channel to supported recipients, with delivery status and no credential exposure.
+
+### Phase F: Frontend, Operations, and Rollout
+
+- [ ] Add school-admin screens for trial/subscription status, payment initiation, payment history, and recovery.
+- [ ] Add super-admin screens for plans, school subscriptions, and payment/reconciliation status.
+- [ ] Add school-admin screens to configure/test messaging channels and view delivery history.
+- [ ] Document required platform environment variables in `.env.example`; do not put real secrets or per-school credentials in `.env.example` or committed files.
+- [ ] Add operational alerts for payment callback failures, subscription jobs, and message delivery failures.
+- [ ] Roll out behind feature flags, validate with sandbox/test schools, then enable production providers incrementally.
+
+### End-to-End Acceptance Checks
+
+- A new school receives the configured trial and can use the app during it.
+- A confirmed MTN/Airtel payment activates or renews the subscription; duplicate provider callbacks do not double-charge or double-extend it.
+- An unpaid/expired subscription follows the agreed grace and suspension policy, while payment recovery remains available.
+- A school can configure and use its own SMS, email, and WhatsApp accounts; one school cannot read or use another school's credentials or delivery records.
+- Delivery failures are visible and do not appear as successful sends; retries do not create duplicate sends where provider idempotency is available.
 

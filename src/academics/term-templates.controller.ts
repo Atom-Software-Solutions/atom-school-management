@@ -22,6 +22,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 export class TermTemplatesController {
   constructor(private readonly academics: AcademicsService) {}
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
   list(
     @Param('schoolId') schoolId: string,
@@ -52,6 +53,7 @@ export class TermTemplatesController {
     return this.academics.updateTermTemplate(id, adminUserId, dto);
   }
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id')
   get(
     @Param('schoolId') schoolId: string,

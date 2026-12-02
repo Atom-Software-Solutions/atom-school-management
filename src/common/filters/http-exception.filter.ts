@@ -6,10 +6,14 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { GENERIC_ERROR_MESSAGE } from '../errors/database-error.interceptor';
+import type { ErrorReporterService } from '../errors/error-reporter.service';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  constructor(private readonly reporter?: ErrorReporterService) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -23,14 +27,19 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = exception.getStatus();
       resBody = exception.getResponse();
     } else {
+      // Unexpected error: its message may contain SQL or data, so never send it to the user
+      const path = String(request?.originalUrl ?? request?.url ?? '').split('?')[0];
+      const reference = this.reporter?.report(exception, { method: request?.method, path });
       resBody = {
-        message: (exception as any)?.message || 'Internal server error',
+        message: reference ? `${GENERIC_ERROR_MESSAGE} Reference: ${reference}` : GENERIC_ERROR_MESSAGE,
       };
     }
 
     let message = 'An error occurred';
     let errors: any = undefined;
     let param: any = undefined;
+    let reason: string | undefined = undefined;
+    let details: any = undefined;
 
     function extractValidationErrors(
       arr: any[],
@@ -97,6 +106,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = resBody.error;
       }
       if (resBody.param) param = resBody.param;
+      if (typeof resBody.code === 'string') reason = resBody.code;
+      if (resBody.details && typeof resBody.details === 'object') details = resBody.details;
     }
 
     const type = this.mapType(status, exception);
@@ -110,6 +121,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     };
 
     if (param) payload.error.param = param;
+    if (reason) payload.error.reason = reason;
+    if (details) payload.error.details = details;
     if (errors) payload.error.errors = errors;
 
     if (status >= 500) {

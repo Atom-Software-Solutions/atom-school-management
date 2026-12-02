@@ -17,6 +17,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 export class ClassroomOfferingsUpdateController {
   // Deprecated endpoints: classroom-offerings removed. Respond with guidance.
 
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id')
   getOne(@Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');

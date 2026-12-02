@@ -15,7 +15,7 @@ import {
   ListInvoicesQueryDto,
   UpdateDraftInvoiceDto,
 } from './dto/invoice.dto';
-import { computeTotals, GenLine, GenTotals, isOverdue, resolveDueDate, selectLines } from './invoice-generation.logic';
+import { computeTotals, GenLine, GenTotals, isOverdue, resolveDueDate, selectLines, utcStartOfDay } from './invoice-generation.logic';
 import { NumberingService } from './numbering.service';
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
@@ -305,7 +305,7 @@ export class InvoicesService {
     const page = q.page ?? 1;
     const pageSize = q.pageSize ?? 25;
     const search = q.search?.trim();
-    const startOfToday = new Date(new Date().setHours(0, 0, 0, 0));
+    const startOfToday = utcStartOfDay(new Date());
 
     const where: Prisma.InvoiceWhereInput = {
       school_id: schoolId,

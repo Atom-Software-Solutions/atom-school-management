@@ -7,6 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { GENERIC_ERROR_MESSAGE } from '../errors/database-error.interceptor';
+import type { ErrorReporterService } from '../errors/error-reporter.service';
 
 const logger = new Logger('PrismaExceptionFilter');
 
@@ -17,6 +19,23 @@ function isPrismaError(error: any): error is { code: string; meta?: any } {
 
 @Catch()
 export class PrismaExceptionFilter implements ExceptionFilter {
+  constructor(private readonly reporter?: ErrorReporterService) {}
+
+  /** Unexpected error: email support, return a generic 500 with a reference. */
+  private unexpected(exception: unknown, request: any, response: Response) {
+    const path = String(request?.originalUrl ?? request?.url ?? '').split('?')[0];
+    const reference = this.reporter?.report(exception, { method: request?.method, path });
+    if (!this.reporter) logger.error('Unhandled exception', exception as any);
+    return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+      error: {
+        code: HttpStatus.INTERNAL_SERVER_ERROR,
+        type: 'internal_server_error',
+        message: reference ? `${GENERIC_ERROR_MESSAGE} Reference: ${reference}` : GENERIC_ERROR_MESSAGE,
+        ...(reference ? { reference } : {}),
+      },
+    });
+  }
+
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
@@ -93,30 +112,13 @@ export class PrismaExceptionFilter implements ExceptionFilter {
           return response.status(status).json(payload);
         }
 
-        default: {
-          status = HttpStatus.BAD_REQUEST;
-          type = 'invalid_request_error';
-          message = 'Database operation failed';
-          const payload = { error: { code: status, type, message } };
-          logger.warn(
-            `${request.method} ${request.url} -> ${status}: ${code} - ${message}`,
-          );
-          return response.status(status).json(payload);
-        }
+        default:
+          return this.unexpected(exception, request, response);
       }
     }
 
-    // For any other unhandled exceptions, log and return 500 in the same structured shape
-    logger.error(
-      'Unhandled exception in PrismaExceptionFilter',
-      exception as any,
-    );
-    return response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-      error: {
-        code: HttpStatus.INTERNAL_SERVER_ERROR,
-        type: 'internal_server_error',
-        message: 'Internal server error',
-      },
-    });
+    // Any other unhandled exception (including Prisma errors without a code, e.g. connection
+    // or validation errors): never echo its message
+    return this.unexpected(exception, request, response);
   }
 }

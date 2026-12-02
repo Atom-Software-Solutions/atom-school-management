@@ -11,7 +11,7 @@ import { FeeAssignmentsService } from './fee-assignments.service';
 @ApiBearerAuth()
 @Controller('schools/:schoolId')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class FeeAssignmentsController {
   constructor(
     private readonly service: FeeAssignmentsService,

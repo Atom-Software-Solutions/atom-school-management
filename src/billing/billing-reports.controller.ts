@@ -28,7 +28,7 @@ class StatementQuery {
 @ApiBearerAuth()
 @Controller('schools/:schoolId')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class BillingReportsController {
   constructor(
     private readonly reports: BillingReportsService,

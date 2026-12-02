@@ -1,3 +1,5 @@
+import { safeErrorMessage } from '../common/errors/db-errors';
+import { assertActingSchool } from '../common/request-context';
 import {
   BadRequestException,
   ForbiddenException,
@@ -28,6 +30,7 @@ export class ResultsService {
   ) { }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
+    assertActingSchool(schoolId);
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });
@@ -46,8 +49,8 @@ export class ResultsService {
       throw new NotFoundException('Student not found');
     }
 
-    // School admins must be admins of the student's school
-    if (user.role === 'SCHOOL_ADMIN') {
+    // School staff must be members of the student's school
+    if (user.role === 'SCHOOL_ADMIN' || user.role === 'TEACHER') {
       await this.assertIsAdminOfSchool(student.school_id, user.id);
       return student;
     }
@@ -897,7 +900,7 @@ export class ResultsService {
       message = error?.message || 'Access forbidden';
       statusCode = 403; // Forbidden
     } else if (error?.message) {
-      message = error.message;
+      message = safeErrorMessage(error, 'Could not save this score');
       statusCode = 500; // Internal Server Error (generic database error)
     } else {
       message = 'Unknown error occurred';
@@ -1428,7 +1431,7 @@ export class ResultsService {
         this.logger.error(`Failed to generate report card for student ${studentId}: ${errorMessage}`);
         errors.push({
           studentId,
-          error: errorMessage,
+          error: safeErrorMessage(error, 'Could not generate the report card'),
         });
       }
     }

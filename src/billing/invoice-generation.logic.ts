@@ -129,8 +129,12 @@ export function isOverdue(
 ): boolean {
   if (inv.status !== 'ISSUED' && inv.status !== 'PARTIALLY_PAID') return false;
   if (!inv.total_amount.minus(inv.amount_paid).gt(ZERO)) return false;
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return inv.due_date.getTime() < startOfToday.getTime();
+  return inv.due_date.getTime() < utcStartOfDay(now).getTime();
+}
+
+/** Midnight UTC of `d`'s UTC calendar date. All billing/dashboard date rules use UTC. */
+export function utcStartOfDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 
 export function formatDocumentNumber(schoolCode: string, prefix: 'INV' | 'RCT', year: number, value: number): string {

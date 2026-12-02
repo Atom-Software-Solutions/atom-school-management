@@ -171,8 +171,9 @@ export class AuthService {
     }
 
     // For other roles, get their school_id from SchoolAdmin relationship
+    // Deleted schools are skipped
     const schoolAdmin = await this.prisma.schoolAdmin.findFirst({
-      where: { user_id: userId },
+      where: { user_id: userId, school: { deleted_at: null } },
       select: { school_id: true },
     });
 
@@ -182,16 +183,25 @@ export class AuthService {
   // Return all schools the user has an admin relationship with.
   async getUserMemberships(
     userId: string,
-  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
+  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
-      where: { user_id: userId },
-      include: { school: { select: { id: true, name: true, institution_type: true } } },
+      where: { user_id: userId, school: { deleted_at: null } },
+      include: {
+        school: { select: { id: true, name: true, institution_type: true } },
+      },
+      orderBy: { created_at: 'asc' },
     });
+
+    // 'admin' kept for SCHOOL_ADMIN for frontend compatibility
+    const label = (role: string) =>
+      role === 'TEACHER' ? 'teacher' : role === 'BURSAR' ? 'bursar' : 'admin';
 
     return rels.map((r) => ({
       schoolId: r.school.id,
       schoolName: r.school.name,
-      role: r.is_super_admin ? 'super_admin' : 'admin',
+      role: r.is_super_admin ? 'super_admin' : label(r.role),
+      /** The person's role at this school: TEACHER, BURSAR or SCHOOL_ADMIN */
+      schoolRole: r.role,
       institutionType: r.school.institution_type,
     }));
   }
@@ -201,6 +211,7 @@ export class AuthService {
    */
   async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
     const schools = await this.prisma.school.findMany({
+      where: { deleted_at: null },
       select: { id: true, name: true, institution_type: true },
     });
 
@@ -416,6 +427,7 @@ export class AuthService {
       where: { id: user.id },
       data: {
         password_hash: passwordHash,
+        password_set_at: new Date(),
         password_reset_token: null,
         password_reset_expires: null,
       },
@@ -457,6 +469,7 @@ export class AuthService {
       where: { id: user.id },
       data: {
         password_hash: passwordHash,
+        password_set_at: new Date(),
         password_reset_token: null,
         password_reset_expires: null,
       },

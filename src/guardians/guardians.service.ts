@@ -1,3 +1,4 @@
+import { assertActingSchool } from '../common/request-context';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -6,6 +7,7 @@ export class GuardiansService {
     constructor(private readonly prisma: PrismaService) { }
 
     private async assertIsAdminOfSchool(schoolId: string, userId: string) {
+        assertActingSchool(schoolId);
         const rel = await this.prisma.schoolAdmin.findUnique({
             where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
         });

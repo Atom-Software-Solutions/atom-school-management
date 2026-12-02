@@ -1,0 +1,6 @@
+# Local secrets: Vercel gets env vars from the project settings, never from these files.
+.env
+.env.*
+!.env.example
+node_modules
+dist

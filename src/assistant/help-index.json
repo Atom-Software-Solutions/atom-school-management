@@ -1,0 +1,605 @@
+{
+  "version": "fcd069bc4400",
+  "articles": [
+    {
+      "id": "00-roles-and-access",
+      "title": "What each staff role can do",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/dashboard",
+      "keywords": [
+        "role",
+        "permission",
+        "access",
+        "teacher",
+        "bursar",
+        "admin",
+        "cannot see",
+        "missing menu",
+        "no access"
+      ],
+      "body": "Atom has three staff roles. Your role is set **per school**: you can be a teacher at one school and an admin at another. The menu only shows the pages your role at the selected school can use.\n\n| Area | School Admin | Teacher | Bursar |\n|---|---|---|---|\n| Dashboard | Yes | Yes | Yes (with fees) |\n| View students, guardians, classes, academic structure | Yes | Yes | Yes |\n| Add or change students, guardians, classes, academic years | Yes | No | No |\n| Subjects, assessments, grading, results, report cards | Yes | Yes | No |\n| Fees, invoices, payments, fee reports | Yes | No | Yes |\n| System Users (add staff, reset passwords) | Yes | No | No |\n\nIf you open a page your role can't use, you'll see \"You don't have access to this page\".\nYour role at the selected school is shown under your email in the user menu. Ask your School Admin if you need more access."
+    },
+    {
+      "id": "01-log-in",
+      "title": "How to log in",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/login",
+      "keywords": [
+        "sign in",
+        "login",
+        "log in",
+        "cannot log in"
+      ],
+      "body": "1. Go to the **Login** page.\n2. Enter your **Email Address** and **Password**.\n3. Click the sign-in button.\n\nIf you have access to more than one school, choose the school you want to work in.\nForgot your password? See \"How to reset a forgotten password\".\nNew staff: your School Admin adds you, and you'll get an email with a link to set your password first."
+    },
+    {
+      "id": "02-forgot-password",
+      "title": "How to reset a forgotten password",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/forgot-password",
+      "keywords": [
+        "forgot password",
+        "reset password",
+        "password link",
+        "locked out",
+        "expired link"
+      ],
+      "body": "1. On the **Login** page, click **Forgot password?**.\n2. Enter the email address on your account and click **Send Reset Link**.\n3. Open the email and click the link.\n4. Enter a **New Password** (at least 8 characters) and **Confirm New Password**.\n5. Click **Reset Password**, then sign in.\n\nIf the page says **Reset link expired**, click **Request a new link** and start again.\nDidn't get the email? Check spam, or ask your School Admin to send a reset link from **System Users**."
+    },
+    {
+      "id": "03-change-password",
+      "title": "How to change your password",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/reset-password",
+      "keywords": [
+        "change password",
+        "new password",
+        "update password"
+      ],
+      "body": "1. Click your name in the top-right corner.\n2. Choose **Reset Password**.\n3. Enter your current password, then a new one of at least 8 characters.\n4. Click **Change Password**."
+    },
+    {
+      "id": "04-switch-school",
+      "title": "How to switch between schools",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/dashboard",
+      "keywords": [
+        "switch school",
+        "change school",
+        "tenant",
+        "another school",
+        "multiple schools"
+      ],
+      "body": "If you work in more than one school, the school name in the top bar is a menu.\n1. Click the school name in the top bar.\n2. Under **Switch Tenant**, pick the school.\n\nEverything you see then belongs to that school, and the menu matches your role there (it can be different at each school). If you only belong to one school, the name is shown but can't be changed."
+    },
+    {
+      "id": "05-create-school",
+      "title": "How to create your school (first-time setup)",
+      "roles": [
+        "admin"
+      ],
+      "route": "/schools-create",
+      "keywords": [
+        "create school",
+        "new school",
+        "register school",
+        "setup",
+        "get started",
+        "verify email"
+      ],
+      "body": "1. Register an account, then open the verification email and click the link. You must verify your email before creating a school.\n2. After logging in, go to **Create School**.\n3. Fill in **School Code**, **Domain**, **School Name**, **Contact Email**, **Institution Type** (Primary School, Secondary School or University), **Time Zone** (e.g. Africa/Kampala), **Phone** and **Address**.\n4. Click **Create School**. You become the School Admin.\n\nDidn't get the verification email? Click **Resend verification** on the Create School page.\nSuggested next steps: set up academic years, then classes, then add students."
+    },
+    {
+      "id": "06-dashboard",
+      "title": "What the dashboard shows",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/dashboard",
+      "keywords": [
+        "dashboard",
+        "overview",
+        "summary",
+        "statistics",
+        "needs attention"
+      ],
+      "body": "The **Dashboard** gives an overview of your school for the selected academic year: student numbers, a **Needs attention** list generated from your school's data, and (for admins and bursars) a fees summary with a link to **Fees overview**.\nThe figures refresh automatically; \"Refreshing…\" shows while new numbers load."
+    },
+    {
+      "id": "10-academic-years",
+      "title": "How to create and activate an academic year",
+      "roles": [
+        "admin"
+      ],
+      "route": "/academic-structure",
+      "keywords": [
+        "academic year",
+        "school year",
+        "new year",
+        "activate year",
+        "terms",
+        "term template",
+        "calendar"
+      ],
+      "body": "1. Go to **Academic Structure** and open the **Academic Years** tab.\n2. Under **Create New Year**, enter the **Year Name** (e.g. 2025), **Start Date** and **End Date**, and choose a **Term Template** (this sets the terms).\n3. Click **Create Year**. It is created as *Planned*.\n4. When the year starts, click **Activate** on that year.\n\nThe **Term Templates** tab lists the term layouts available (e.g. a 3-term template). Creating a new term template isn't available in the app yet; ask support if you need a different term structure."
+    },
+    {
+      "id": "11-classes",
+      "title": "How to create, edit or delete a class",
+      "roles": [
+        "admin"
+      ],
+      "route": "/classes",
+      "keywords": [
+        "class",
+        "classroom",
+        "stream",
+        "create class",
+        "add class",
+        "P1",
+        "S1",
+        "senior",
+        "level",
+        "ordinal"
+      ],
+      "body": "1. Go to **Classes**.\n2. In **Create New Classroom**, enter the **Classroom Name** (e.g. Senior 1), the **Level** (secondary schools choose O-Level or A-Level; other schools type it, e.g. Primary) and the **Ordinal** (its order, e.g. 1 for the first class).\n3. Click **Create**.\n\nTo change a class, click the pencil icon next to it, edit, then click **Update**. To remove it, click the bin icon.\nTeachers and bursars can view classes but not change them."
+    },
+    {
+      "id": "20-import-students",
+      "title": "How to add students (import from Excel or CSV)",
+      "roles": [
+        "admin"
+      ],
+      "route": "/students",
+      "keywords": [
+        "add student",
+        "new student",
+        "import",
+        "upload",
+        "excel",
+        "csv",
+        "template",
+        "bulk add",
+        "register student"
+      ],
+      "body": "Students are added by uploading a file.\n1. Go to **Students** and open the **Student Uploads** tab.\n2. Click **Download Template** and fill it in, one student per row.\n3. Drag the file onto the upload area (or click **browse**). Excel (.xlsx, .xls) and CSV files are accepted.\n4. Click **Upload**.\n\nIf rows have problems, **Validation errors** are listed. Fix them in the file and upload again.\nAfter importing, enrol the students in a class (see \"How to enrol students in a class\")."
+    },
+    {
+      "id": "21-find-student",
+      "title": "How to find a student and view their details",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/students",
+      "keywords": [
+        "find student",
+        "search student",
+        "student details",
+        "student profile",
+        "student number",
+        "reg no",
+        "export students"
+      ],
+      "body": "**Search the list:** go to **Students** → **Student Directory** and type a name, reg no or student no in the search box. Click the eye icon to view a student. Click **Export** to download the list.\n\n**Open full details:** go to the **Student Details** tab, enter the **Student No or Reg No** and click **Submit**. You'll see the student's information, their guardians and (for admins and bursars) their fee statement."
+    },
+    {
+      "id": "22-enrol-students",
+      "title": "How to enrol students in a class",
+      "roles": [
+        "admin"
+      ],
+      "route": "/students",
+      "keywords": [
+        "enrol",
+        "enroll",
+        "enrollment",
+        "assign class",
+        "put in class",
+        "bulk enroll",
+        "promote"
+      ],
+      "body": "1. Go to **Students** → **Student Directory**.\n2. Tick the students you want to enrol.\n3. In the blue bar that appears, set the **Start Date** and click **Bulk Enroll**.\n4. Choose the **Academic Year** and **Classroom**.\n5. Click **Confirm Enrollment**.\n\nTo see who is in a class, open the **Student Enrollments** tab, choose the **Academic Year** and **Classroom**, then click **Load Enrolled Students**."
+    },
+    {
+      "id": "30-add-guardian",
+      "title": "How to add a guardian (parent) to a student",
+      "roles": [
+        "admin"
+      ],
+      "route": "/students",
+      "keywords": [
+        "guardian",
+        "parent",
+        "add parent",
+        "mother",
+        "father",
+        "link guardian",
+        "contact"
+      ],
+      "body": "1. Go to **Students** → **Student Details**.\n2. Enter the student's **Student No or Reg No** and click **Submit**.\n3. In the **Guardians** section, fill in **First Name**, **Last Name**, **Email**, **Phone** and **Relation** (Mother, Father, Guardian or Other).\n4. Click **Submit**."
+    },
+    {
+      "id": "31-manage-guardians",
+      "title": "How to edit, delete or set a primary guardian",
+      "roles": [
+        "admin"
+      ],
+      "route": "/guardians",
+      "keywords": [
+        "edit guardian",
+        "delete guardian",
+        "primary guardian",
+        "main contact",
+        "update parent"
+      ],
+      "body": "1. Go to **Guardians** → **Guardians List**. Use the search box to find them by name, email, phone or student.\n2. Click the pencil icon to edit, or the bin icon to delete.\n3. To make a guardian the main contact for a student, click **Set Primary** next to that student's name.\n\nTeachers and bursars can view the list but not change it."
+    },
+    {
+      "id": "32-message-guardians",
+      "title": "How to send a message to a guardian",
+      "roles": [
+        "admin"
+      ],
+      "route": "/guardians",
+      "keywords": [
+        "message parent",
+        "send message",
+        "notify guardian",
+        "sms",
+        "email parent",
+        "communicate"
+      ],
+      "body": "1. Go to **Guardians** → **Guardian Messages**.\n2. Under **Send Message to Primary Guardian**, choose the **Student**, the **Type** and the **Category**.\n3. Enter a **Subject** and the **Message**.\n4. Send it. It goes to the student's primary guardian."
+    },
+    {
+      "id": "40-create-subject",
+      "title": "How to create a subject",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/subjects",
+      "keywords": [
+        "subject",
+        "add subject",
+        "new subject",
+        "course",
+        "component",
+        "paper",
+        "practical"
+      ],
+      "body": "1. Go to **Subjects** (page title \"Subjects & Assessments\") → **Create Subject**.\n2. Choose the **Level** (O-Level or A-Level), and enter the **Subject Name** (e.g. Mathematics), **Subject Code** (e.g. MATH) and an optional **Description**.\n3. Under **Assessment Components**, add at least one: enter its **Name** (e.g. Paper 1), an optional **Code**, and the **Type** (Written, Practical, Oral, Coursework, Project or Performance), then click **Add Component**.\n4. Click **Create Subject**.\n\nTo change a subject later, edit it from **Subjects List** and click **Update Subject**."
+    },
+    {
+      "id": "41-create-assessment",
+      "title": "How to create an assessment (test or exam)",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/subjects",
+      "keywords": [
+        "assessment",
+        "exam",
+        "test",
+        "CAT",
+        "continuous assessment",
+        "mid term",
+        "end of term",
+        "create exam",
+        "weight",
+        "max score"
+      ],
+      "body": "1. Go to **Subjects** → **Create Assessment**.\n2. Choose the **Subject**, its **Component**, the classroom and the type: **Continuous Assessment**, **Mid Term** or **End of Term**.\n3. Enter the **Weight** (e.g. 0.4 for 40%), **Max Score** (e.g. 100) and **Assessment Date**.\n4. Click **Create Assessment**.\n\nTo see existing assessments, open **View Assessments** and choose the academic year, term and classroom."
+    },
+    {
+      "id": "42-enter-marks",
+      "title": "How to enter marks (grade an assessment)",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/subjects",
+      "keywords": [
+        "marks",
+        "scores",
+        "grades",
+        "enter marks",
+        "grade",
+        "record marks",
+        "results entry"
+      ],
+      "body": "1. Go to **Subjects** → **Grade Assessment**.\n2. Choose the **Academic Year**, **Term**, **Classroom** and **Assessment**, then click **Load**.\n3. Enter each student's **Score**.\n4. Click **Submit Grades**."
+    },
+    {
+      "id": "43-view-results",
+      "title": "How to view results",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/results",
+      "keywords": [
+        "results",
+        "view marks",
+        "performance",
+        "class results",
+        "student results",
+        "positions"
+      ],
+      "body": "Go to **Results** (page title \"Assessments & Grades\") and pick a view:\n- **By Assessment**: choose the academic year, term, classroom and assessment.\n- **By Classroom**: choose the academic year, term and classroom.\n- **By Student**: enter the student number or reg no and click **Submit**."
+    },
+    {
+      "id": "44-report-cards",
+      "title": "How to generate a report card",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/results",
+      "keywords": [
+        "report card",
+        "report",
+        "end of term report",
+        "print report",
+        "generate report",
+        "pdf"
+      ],
+      "body": "1. Go to **Results** → **By Student**.\n2. Enter the student number or reg no and click **Submit**.\n3. Click **Generate Report Card**.\n\nThe **Report Template 1** and **Report Template 2** tabs show sample layouts of the two report card designs.\nEnter marks for the term first (see \"How to enter marks\")."
+    },
+    {
+      "id": "50-fee-setup",
+      "title": "How to set up fees (categories and fee structures)",
+      "roles": [
+        "admin",
+        "bursar"
+      ],
+      "route": "/billing/setup",
+      "keywords": [
+        "fees",
+        "fee structure",
+        "school fees",
+        "tuition",
+        "fee category",
+        "set fees",
+        "amount",
+        "term fees",
+        "copy fees"
+      ],
+      "body": "**Categories (types of fees):** go to **Fee Setup** → **Categories**. Click **Add defaults** for a standard list, or **New category** to enter a **Name** (e.g. Tuition), **Code** and **Description**, then click **Save**.\n\n**Fees per class and term:** open **Fee Structures** and click **New fee**. Enter a **Name** (e.g. P5 Tuition – Term 1), the **Amount**, an optional **Due date**, and tick **Mandatory** if every student in scope pays it. Click **Save**.\n\nTo reuse last term's fees, click **Copy from…** then **Copy fees**. Fees that already exist are skipped, so it's safe to repeat."
+    },
+    {
+      "id": "51-fee-overrides",
+      "title": "How to give a student a different fee or a waiver (bursary)",
+      "roles": [
+        "admin",
+        "bursar"
+      ],
+      "route": "/billing/setup",
+      "keywords": [
+        "waiver",
+        "bursary",
+        "discount",
+        "scholarship",
+        "staff child",
+        "custom amount",
+        "optional fee",
+        "assign fee"
+      ],
+      "body": "1. Go to **Fee Setup** → **Fee Structures** and open the fee.\n2. Click **Student overrides & waivers** (or **Assign students** for an optional fee).\n3. Search for the student, select them and click **Assign selected**.\n4. Click the edit icon next to the student. Enter a **Custom amount** and/or a **Waived amount** with a **Waiver reason** (e.g. Staff child, bursary). Waivers are recorded against your account.\n5. Click **Done**."
+    },
+    {
+      "id": "52-invoices",
+      "title": "How to generate and issue invoices",
+      "roles": [
+        "admin",
+        "bursar"
+      ],
+      "route": "/billing/invoices",
+      "keywords": [
+        "invoice",
+        "bill",
+        "generate invoices",
+        "issue invoice",
+        "term invoice",
+        "draft",
+        "print invoice",
+        "cancel invoice"
+      ],
+      "body": "1. Go to **Invoices** and click **Generate invoices**.\n2. Click **Preview** to see which invoices **Will create** and which are **Skipped**.\n3. Click **Create drafts**, then **Issue all** (or **Keep as drafts** to review them first).\n\nOpen an invoice to **Edit** a draft (for example to add an opening balance), **Issue** it, **Print** it, or **Cancel invoice** (with a reason; the number isn't reused)."
+    },
+    {
+      "id": "53-record-payment",
+      "title": "How to record a fee payment and print a receipt",
+      "roles": [
+        "admin",
+        "bursar"
+      ],
+      "route": "/billing/invoices",
+      "keywords": [
+        "payment",
+        "pay fees",
+        "record payment",
+        "receipt",
+        "mobile money",
+        "cash",
+        "bank deposit",
+        "cheque",
+        "reverse payment"
+      ],
+      "body": "1. Go to **Invoices** and open the student's invoice.\n2. Click **Record payment**.\n3. Enter the **Amount**, choose the method (Cash, Bank deposit, Mobile money or Cheque), the **Reference** (slip or transaction id; required unless it's cash), **Date received**, and optionally **Paid by** and **Payer phone**.\n4. Click **Record payment**, then **View receipt** to print it.\n\nOverpayments aren't accepted. To undo a payment, click **Reverse** on it and give a reason; it stays on record as reversed.\nAll payments are listed under **Payments**, where you can filter by date and search."
+    },
+    {
+      "id": "54-fee-reports",
+      "title": "How to see fee balances and download fee reports",
+      "roles": [
+        "admin",
+        "bursar"
+      ],
+      "route": "/billing",
+      "keywords": [
+        "fee balance",
+        "outstanding",
+        "defaulters",
+        "arrears",
+        "fees report",
+        "collected",
+        "overdue",
+        "statement",
+        "csv",
+        "export"
+      ],
+      "body": "- **Fees Overview** shows what has been billed, collected and is still outstanding, **By class**, plus overdue invoices. Click **Invoices CSV** or **Payments CSV** to download.\n- For a single student's balance, go to **Students** → **Student Details**, enter their number and click **Submit**. The fee statement is shown below their details."
+    },
+    {
+      "id": "60-add-staff",
+      "title": "How to add a teacher or bursar",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "add teacher",
+        "add bursar",
+        "add staff",
+        "new user",
+        "invite",
+        "staff account",
+        "create user"
+      ],
+      "body": "1. Go to **System Users** → **Staff**.\n2. Click **Add staff member**.\n3. Enter **First name**, **Last name**, **Email**, an optional **Phone**, and choose the **Role** (Teacher or Bursar).\n4. Click **Add staff member**.\n\nTo add another school admin, use the **School Admins** tab instead (see \"How to add another school admin\").\n\nNew staff get an email with a link to set their own password. If it doesn't arrive, click **Reset link** next to their name to resend it.\nIf the email already has an Atom account (for example they work at another school, or you removed them earlier), they're added to your school and keep their existing password."
+    },
+    {
+      "id": "61-reset-user-password",
+      "title": "How to reset a staff member's password",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "reset user password",
+        "staff forgot password",
+        "resend link",
+        "locked out user"
+      ],
+      "body": "1. Go to **System Users** and find the person in the **Staff** (or **School Admins**) tab.\n2. Click **Reset link**, then confirm with **Send reset link**.\n\nThey get an email to choose a new password. You never see or set their password."
+    },
+    {
+      "id": "62-remove-staff",
+      "title": "How to remove a staff member from your school",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "remove staff",
+        "remove teacher",
+        "remove bursar",
+        "staff left",
+        "delete user",
+        "revoke access",
+        "deactivate"
+      ],
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Remove** next to the person.\n3. Confirm with **Remove**.\n\nThey lose access to your school straight away. Their Atom account isn't deleted, and other schools they work at aren't affected.\nYou can't remove yourself, or the school's last admin; add another admin first.\nTo add them back later, see \"How to add back someone you removed\". Deleting an account completely is done by Atom support."
+    },
+    {
+      "id": "63-add-back-staff",
+      "title": "How to add back someone you removed",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "add back",
+        "re-add",
+        "restore staff",
+        "rehire",
+        "returned teacher",
+        "existing account",
+        "already has an account"
+      ],
+      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\n2. Enter their details with the **same email** as before, and choose their **Role**.\n3. Click **Add staff member**.\n\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\nYou can choose any role: a person's role is set per school, so it doesn't change what they can do at other schools they work at.\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
+    },
+    {
+      "id": "64-account-deleted",
+      "title": "What to do if an account or school was deleted",
+      "roles": [
+        "admin",
+        "teacher",
+        "bursar"
+      ],
+      "route": "/dashboard",
+      "keywords": [
+        "account deleted",
+        "deleted account",
+        "restore account",
+        "reactivate",
+        "can't log in",
+        "school deleted",
+        "recover account"
+      ],
+      "body": "Only Atom support can delete or restore whole accounts and schools.\n1. Contact Atom support (ask here and a support ticket is created for you).\n2. Support checks the request with your school: for a staff account, an admin of your school confirms; for a school, its director or the person who accepted Atom's terms confirms.\n3. Once restored, a person gets an email with a link to set a new password (the old one no longer works). A school's admins get an email saying access is back.\n\nAccounts and schools can be restored for **6 months** after they were deleted. After that they are **permanently closed**: the records are kept, but the account or school can never be used again. Support can help set up a new account, and the same email address can be used for it."
+    },
+    {
+      "id": "65-add-school-admin",
+      "title": "How to add another school admin",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "add admin",
+        "new admin",
+        "school admin",
+        "second admin",
+        "head teacher access",
+        "director access",
+        "full access"
+      ],
+      "body": "1. Go to **System Users** → **School Admins**.\n2. Click **Add school admin**.\n3. Enter **First name**, **Last name**, **Email** and an optional **Phone**.\n4. Click **Add school admin**.\n\nThey get an email with a link to set their password, and have full access to the school.\nIf the email already belongs to a school admin at another school, they're added to yours and keep their password.\nHaving at least two admins means someone can still manage the school if one is away. An admin can't remove themselves, and the last admin can't be removed."
+    },
+    {
+      "id": "66-edit-role",
+      "title": "How to change a staff member's role",
+      "roles": [
+        "admin"
+      ],
+      "route": "/system-users",
+      "keywords": [
+        "change role",
+        "edit role",
+        "promote",
+        "demote",
+        "make admin",
+        "teacher to bursar",
+        "switch role",
+        "permissions"
+      ],
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Edit role** next to the person.\n3. Choose their **Role at this school** (Teacher, Bursar or School Admin).\n4. Click **Save role**.\n\nThe change applies straight away, and only at your school: if they work at other schools, they keep their role there.\nYou can't change your own role, and you can't change the last admin's role; make someone else an admin first."
+    }
+  ]
+}
