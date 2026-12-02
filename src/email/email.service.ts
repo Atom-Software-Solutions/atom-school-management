@@ -80,10 +80,7 @@ export class EmailService {
   async sendEmail(sendEmailDto: SendEmailDto): Promise<void> {
     const { to, subject, html, text, from } = sendEmailDto;
 
-    const emailFrom =
-      from ||
-      this.configService.get<string>('EMAIL_FROM') ||
-      this.configService.get<string>('EMAIL_USER', '');
+    const { from: emailFrom, replyTo } = this.senderFor(from);
 
     const maxAttempts = EmailService.RETRY_DELAYS_MS.length + 1;
 
@@ -91,14 +88,20 @@ export class EmailService {
       try {
         const info = await this.transporter.sendMail({
           from: emailFrom,
+          ...(replyTo ? { replyTo } : {}),
           to,
           subject,
           html,
           text,
         });
 
+        // Accepted by our SMTP server is not the same as delivered: a recipient server can still
+        // reject it later (the bounce goes to the sending mailbox). Log what was refused up front.
+        if (info.rejected?.length) {
+          this.logger.warn(`SMTP server rejected recipient(s) ${info.rejected.join(', ')}: ${info.response}`);
+        }
         this.logger.log(
-          `Email sent successfully: ${info.messageId}` +
+          `Email sent successfully: ${info.messageId} to ${to}` +
             (attempt > 1 ? ` (attempt ${attempt})` : ''),
         );
         return;
@@ -120,6 +123,24 @@ export class EmailService {
         throw error;
       }
     }
+  }
+
+  /**
+   * Who an email is from. Strict providers (Proton, Outlook, corporate filters) check that the
+   * From domain matches the server that sent it (SPF/DKIM/DMARC). We send through EMAIL_USER's
+   * mailbox (e.g. Gmail), so From must be that address; a different EMAIL_FROM domain without
+   * its own SPF/DKIM for that server gets mail rejected or filed as spam. EMAIL_FROM is used as
+   * Reply-To instead, so replies still reach it. Set EMAIL_FROM_NAME for the display name.
+   */
+  private senderFor(explicitFrom?: string): { from: string; replyTo?: string } {
+    if (explicitFrom) return { from: explicitFrom };
+    const user = this.configService.get<string>('EMAIL_USER', '');
+    const configuredFrom = this.configService.get<string>('EMAIL_FROM') || '';
+    const name = this.configService.get<string>('EMAIL_FROM_NAME') || 'Atom';
+    if (!user) return { from: configuredFrom };
+    const domain = (addr: string) => addr.replace(/.*<|>.*/g, '').split('@')[1]?.toLowerCase().trim();
+    const replyTo = configuredFrom && domain(configuredFrom) !== domain(user) ? configuredFrom : undefined;
+    return { from: `"${name.replace(/"/g, '')}" <${user}>`, replyTo };
   }
 
   /** Delays between retries; attempts = delays + 1. */
@@ -193,7 +214,7 @@ export class EmailService {
     token: string,
     options: { schoolName?: string | null; reason?: 'new' | 'restored'; expiresInHours?: number } = {},
   ): Promise<void> {
-    const url = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000')}/forgot-password?token=${token}`;
+    const url = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000')}/forgot-password?token=${token}&invite=1`;
     const restored = options.reason === 'restored';
     const hours = options.expiresInHours ?? 72;
     const subject = restored ? 'Your Atom account has been restored: set a new password' : 'Set your password for Atom';
