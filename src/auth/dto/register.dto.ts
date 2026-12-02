@@ -5,6 +5,9 @@ import {
   IsOptional,
   MinLength,
   Matches,
+  IsArray,
+  ArrayMaxSize,
+  IsUUID,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -67,4 +70,14 @@ export class RegisterDto {
   @IsString()
   @IsOptional()
   schoolId?: string;
+
+  @ApiPropertyOptional({
+    description: "IDs of the current Acceptable Use Policy and Privacy Policy the user accepts (GET /legal/documents/current)",
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  legalDocumentIds?: string[];
 }
