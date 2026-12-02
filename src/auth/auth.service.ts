@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -109,7 +110,7 @@ export class AuthService {
       },
     });
 
-    return { success: 'success' };
+    return { status: 'success' };
   }
 
   async login(
@@ -499,14 +500,16 @@ export class AuthService {
       throw new BadRequestException('Email is already verified');
     }
 
-    // Generate a new verification token
-    const verificationToken = randomUUID();
-
-    // Update user with new verification token
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { verification_token: verificationToken },
-    });
+    // Reuse the existing token so links in earlier emails keep working; a new
+    // token on every resend made people click a dead link and stay unverified.
+    let verificationToken = user.verification_token;
+    if (!verificationToken) {
+      verificationToken = randomUUID();
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { verification_token: verificationToken },
+      });
+    }
 
     // Send verification email
     try {
@@ -520,7 +523,9 @@ export class AuthService {
         'Failed to send verification email:',
         error instanceof Error ? error.message : String(error),
       );
-      throw new Error('Failed to send verification email');
+      throw new ServiceUnavailableException(
+        "We couldn't send the verification email right now. Please try again in a few minutes.",
+      );
     }
 
     return {

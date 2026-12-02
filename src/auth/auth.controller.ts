@@ -198,11 +198,11 @@ export class AuthController {
   async verifyEmail(@Query('token') token: string, @Res() res: Response) {
     const result = await this.authService.verifyEmail(token);
 
-    const baseUrl = process.env.FRONTEND_URL;
+    const baseUrl = (process.env.FRONTEND_URL ?? '').replace(/\/+$/, '');
 
     switch (result.status) {
       case 'success':
-        return res.redirect(`${baseUrl}/schools/create`);
+        return res.redirect(`${baseUrl}/verify-email?status=success`);
 
       case 'already_verified':
         return res.redirect(`${baseUrl}/verify-email?status=already_verified`);
