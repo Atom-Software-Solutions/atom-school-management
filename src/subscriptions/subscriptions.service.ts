@@ -1,8 +1,22 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma, SubscriptionStatus } from '@prisma/client';
+import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto } from './dto/subscription.dto';
-import { addDays, describe, effectiveStatus, trialWindow } from './subscription.logic';
+import { CreatePlanDto, ExtendTrialDto, RecordManualPaymentDto, UpdatePlanDto, UpdateSubscriptionSettingsDto } from './dto/subscription.dto';
+import {
+  addDays,
+  allowedWhileReadOnly,
+  describe,
+  effectiveStatus,
+  enforcementEnabled,
+  entitlementEnd,
+  paidPeriod,
+  subscriptionReminder,
+  SUBSCRIPTION_READ_ONLY,
+  trialWindow,
+  type AccessLevel,
+  type SubscriptionReminderKind,
+} from './subscription.logic';
 
 type Tx = Prisma.TransactionClient;
 const SETTINGS_ID = 'default';
@@ -16,7 +30,15 @@ const planOut = (p: { price: Prisma.Decimal } & Record<string, unknown>) => ({ .
  */
 @Injectable()
 export class SubscriptionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SubscriptionsService.name);
+  /** schoolId -> access, for the check on every request. Cleared here when a payment or extension changes it. */
+  private readonly accessCache = new Map<string, { access: AccessLevel; status: string; graceEndsAt: string; until: number }>();
+  private static readonly ACCESS_CACHE_MS = 60_000;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly email?: EmailService,
+  ) {}
 
   // --- settings --------------------------------------------------------------
 
@@ -82,8 +104,211 @@ export class SubscriptionsService {
           details: { days: dto.days, reason: dto.reason, from: sub.trial_ends_at.toISOString(), to: updated.trial_ends_at.toISOString() },
         },
       });
+      this.accessCache.delete(schoolId);
       return this.present(updated, (await this.getSettings(tx)).grace_days);
     });
+  }
+
+  // --- manual payment ----------------------------------------------------------
+
+  /**
+   * Support records a payment received outside the app (bank transfer, cash...). It buys
+   * `periods` × the plan's interval, starting when the current trial or paid period ends (or now,
+   * if that has passed), and makes the subscription ACTIVE. The same reference can't be recorded twice.
+   */
+  async recordManualPayment(schoolId: string, dto: RecordManualPaymentDto, actorId: string) {
+    const reference = dto.reference.trim();
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const sub = await tx.schoolSubscription.findUnique({ where: { school_id: schoolId } });
+        if (!sub) throw new NotFoundException('This school has no subscription');
+        if (sub.status === 'CANCELED') throw new BadRequestException('This subscription is canceled');
+        const plan = await tx.subscriptionPlan.findUnique({ where: { id: dto.planId } });
+        if (!plan) throw new NotFoundException('Plan not found');
+        const duplicate = await tx.subscriptionPayment.findFirst({
+          where: { provider: 'MANUAL', provider_reference: reference },
+          select: { school_id: true },
+        });
+        if (duplicate) throw new ConflictException(`A payment with reference "${reference}" has already been recorded`);
+
+        const now = new Date();
+        const periods = dto.periods ?? 1;
+        const { period_start, period_end } = paidPeriod(sub, now, plan.interval_months, periods);
+        const amount = dto.amount ? new Prisma.Decimal(dto.amount) : plan.price.mul(periods);
+
+        const payment = await tx.subscriptionPayment.create({
+          data: {
+            subscription_id: sub.id,
+            school_id: schoolId,
+            plan_id: plan.id,
+            amount,
+            currency: plan.currency,
+            interval_months: plan.interval_months * periods,
+            provider: 'MANUAL',
+            payer_phone: null,
+            payment_method: dto.method,
+            note: dto.note.trim(),
+            status: 'SUCCEEDED',
+            idempotency_key: `manual:${reference}`,
+            provider_reference: reference,
+            requested_by_user_id: actorId,
+            period_start,
+            period_end,
+            confirmed_at: now,
+          },
+        });
+        // A period still running keeps its start; otherwise the new period starts the paid stretch
+        const stillPaid = sub.current_period_end && sub.current_period_end > now;
+        const updated = await tx.schoolSubscription.update({
+          where: { id: sub.id },
+          data: {
+            status: 'ACTIVE',
+            plan_id: plan.id,
+            current_period_start: stillPaid ? sub.current_period_start : period_start,
+            current_period_end: period_end,
+          },
+        });
+        await tx.subscriptionAuditLog.create({
+          data: {
+            subscription_id: sub.id,
+            action: 'MANUAL_PAYMENT_RECORDED',
+            actor_user_id: actorId,
+            details: {
+              payment_id: payment.id, plan: plan.code, periods, amount: amount.toFixed(2), currency: plan.currency,
+              method: dto.method, reference, note: dto.note.trim(),
+              from: entitlementEnd(sub).toISOString(), to: period_end.toISOString(),
+            },
+          },
+        });
+        return { updated, payment, graceDays: (await this.getSettings(tx)).grace_days };
+      });
+      this.accessCache.delete(schoolId);
+      return {
+        ...this.present(result.updated, result.graceDays),
+        payment: { id: result.payment.id, amount: result.payment.amount.toFixed(2), currency: result.payment.currency, period_start: result.payment.period_start, period_end: result.payment.period_end },
+      };
+    } catch (e) {
+      // Two people recording the same slip at once
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+        throw new ConflictException(`A payment with reference "${reference}" has already been recorded`);
+      }
+      throw e;
+    }
+  }
+
+  // --- enforcement (Phase 4) -------------------------------------------------
+
+  /** FULL or READ_ONLY for a school, cached briefly because it's checked on every request. */
+  async accessFor(schoolId: string, now = new Date()) {
+    const hit = this.accessCache.get(schoolId);
+    if (hit && hit.until > now.getTime()) return hit;
+    const [sub, settings] = await Promise.all([
+      this.prisma.schoolSubscription.findUnique({
+        where: { school_id: schoolId },
+        select: { status: true, trial_ends_at: true, current_period_end: true },
+      }),
+      this.getSettings(),
+    ]);
+    // No subscription row (shouldn't happen: one is created with the school): don't block
+    const d = sub ? describe(sub, now, settings.grace_days) : null;
+    const entry = {
+      access: d?.access ?? ('FULL' as AccessLevel),
+      status: d?.effective_status ?? 'NONE',
+      graceEndsAt: d?.grace_ends_at ?? '',
+      until: now.getTime() + SubscriptionsService.ACCESS_CACHE_MS,
+    };
+    this.accessCache.set(schoolId, entry);
+    return entry;
+  }
+
+  /**
+   * Called on every authenticated request (JwtStrategy). Once a school's grace period has ended it
+   * is read-only: anything that changes data is refused with 403 SUBSCRIPTION_READ_ONLY, except
+   * the recovery paths (sign-in, terms, subscription and payment, Ask Atom, support).
+   * Does nothing unless SUBSCRIPTION_ENFORCEMENT is on. Support (SUPER_ADMIN) is never blocked.
+   */
+  async assertWritable(params: { schoolId: string | null; accountRole: string; method: string; path: string }) {
+    if (!enforcementEnabled() || !params.schoolId || params.accountRole === 'SUPER_ADMIN') return;
+    if (allowedWhileReadOnly(params.method, params.path)) return;
+    const a = await this.accessFor(params.schoolId);
+    if (a.access !== 'READ_ONLY') return;
+    throw new ForbiddenException({
+      code: SUBSCRIPTION_READ_ONLY,
+      message:
+        a.status === 'CANCELED'
+          ? "Your school's Atom subscription has been canceled. You can still view your data. Contact support to reactivate it."
+          : "Your school's Atom subscription has ended, so Atom is read-only. You can still view everything; a School Admin can renew the subscription to make changes again.",
+      details: { status: a.status, graceEndsAt: a.graceEndsAt },
+    });
+  }
+
+  /**
+   * Daily (cron): bring stored statuses up to date with the dates, and email School Admins
+   * 7 days and 1 day before the trial or paid period ends, when it ends, and when the school turns
+   * read-only. Repeat-safe: each reminder is recorded in the audit log and never sent twice.
+   */
+  async runDaily(now = new Date()) {
+    const { grace_days } = await this.getSettings();
+    const subs = await this.prisma.schoolSubscription.findMany({
+      where: { status: { not: 'CANCELED' }, school: { deleted_at: null, closed_at: null } },
+      select: {
+        id: true, school_id: true, status: true, trial_ends_at: true, current_period_end: true,
+        school: {
+          select: {
+            name: true,
+            admins: {
+              where: { role: 'SCHOOL_ADMIN', user: { deleted_at: null, is_active: true } },
+              select: { user: { select: { email: true, first_name: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    let statusesUpdated = 0;
+    let remindersSent = 0;
+    for (const sub of subs) {
+      const eff = effectiveStatus(sub, now, grace_days);
+      if (eff !== sub.status) {
+        await this.prisma.$transaction([
+          this.prisma.schoolSubscription.update({ where: { id: sub.id }, data: { status: eff } }),
+          this.prisma.subscriptionAuditLog.create({
+            data: { subscription_id: sub.id, action: 'STATUS_CHANGED', details: { from: sub.status, to: eff } },
+          }),
+        ]);
+        this.accessCache.delete(sub.school_id);
+        statusesUpdated++;
+      }
+
+      const reminder = subscriptionReminder(sub, now, grace_days);
+      if (!reminder || !this.email) continue;
+      const already = await this.prisma.subscriptionAuditLog.findFirst({
+        where: { subscription_id: sub.id, action: 'REMINDER_SENT', details: { path: ['key'], equals: reminder.key } },
+        select: { id: true },
+      });
+      if (already) continue;
+
+      const end = entitlementEnd(sub);
+      const trial = !sub.current_period_end;
+      let sent = 0;
+      for (const a of sub.school.admins) {
+        try {
+          await this.email.sendEmail({
+            to: a.user.email,
+            ...reminderEmail(reminder.kind, { school: sub.school.name, firstName: a.user.first_name, end, graceEnds: addDays(end, grace_days), trial }),
+          });
+          sent++;
+        } catch (err) {
+          this.logger.warn(`Could not send the ${reminder.kind} subscription reminder for ${sub.school_id}: ${(err as Error).message}`);
+        }
+      }
+      // Recorded even when some sends failed, so admins aren't emailed again tomorrow for today's reminder
+      await this.prisma.subscriptionAuditLog.create({
+        data: { subscription_id: sub.id, action: 'REMINDER_SENT', details: { key: reminder.key, kind: reminder.kind, sent } },
+      });
+      remindersSent += sent;
+    }
+    return { subscriptionStatusesUpdated: statusesUpdated, subscriptionRemindersSent: remindersSent };
   }
 
   // --- school view -----------------------------------------------------------
@@ -106,11 +331,13 @@ export class SubscriptionsService {
       plan: sub.plan ? planOut(sub.plan) : null,
       payments: sub.payments.map((p) => ({
         id: p.id, plan_name: p.plan.name, amount: p.amount.toFixed(2), currency: p.currency, provider: p.provider,
-        payer_phone: maskPhone(p.payer_phone), status: p.status, period_start: p.period_start, period_end: p.period_end,
+        payer_phone: p.payer_phone ? maskPhone(p.payer_phone) : null, payment_method: p.payment_method, status: p.status, period_start: p.period_start, period_end: p.period_end,
         initiated_at: p.initiated_at, confirmed_at: p.confirmed_at, failure_reason: p.failure_reason,
       })),
       available_plans: plans.map(planOut),
       grace_days: settings.grace_days,
+      // Whether read-only is actually applied (SUBSCRIPTION_ENFORCEMENT); the app words its banner accordingly
+      enforced: enforcementEnabled(),
     };
   }
 
@@ -204,3 +431,36 @@ export function maskPhone(phone: string): string {
 
 // Re-exported for callers that only need the rule.
 export { effectiveStatus };
+
+/** Subject and body of each subscription reminder. */
+function reminderEmail(
+  kind: SubscriptionReminderKind,
+  v: { school: string; firstName: string; end: Date; graceEnds: Date; trial: boolean },
+): { subject: string; html: string } {
+  const what = v.trial ? 'free trial' : 'subscription';
+  const date = (d: Date) => d.toDateString();
+  const app = process.env.FRONTEND_URL ?? '';
+  const renew = `Sign in to Atom${app ? ` (<a href="${app}">${app}</a>)` : ''} to see your plan and renew, or reply to this email and we'll help.`;
+  const body = {
+    ENDS_IN_7_DAYS: {
+      subject: `Your Atom ${what} for ${v.school} ends in 7 days`,
+      text: `<p>Your Atom ${what} for <b>${v.school}</b> ends on <b>${date(v.end)}</b>.</p><p>To keep using Atom without interruption, renew before then.</p>`,
+    },
+    ENDS_TOMORROW: {
+      subject: `Your Atom ${what} for ${v.school} ends tomorrow`,
+      text: `<p>Your Atom ${what} for <b>${v.school}</b> ends tomorrow, <b>${date(v.end)}</b>.</p>`,
+    },
+    ENDED: {
+      subject: `Your Atom ${what} for ${v.school} has ended`,
+      text: `<p>Your Atom ${what} for <b>${v.school}</b> ended today. Everything keeps working until <b>${date(v.graceEnds)}</b>; after that Atom becomes read-only (you can still view your data) until the subscription is renewed.</p>`,
+    },
+    READ_ONLY: {
+      subject: `Atom is now read-only for ${v.school}`,
+      text: `<p>The grace period for <b>${v.school}</b> has ended, so Atom is now read-only: everyone can still view your school's data, but nothing can be added or changed until the subscription is renewed. Your data is safe and nothing has been deleted.</p>`,
+    },
+  }[kind];
+  return {
+    subject: body.subject,
+    html: `<div style="font-family: Arial, sans-serif; max-width: 600px;"><p>Hello ${v.firstName},</p>${body.text}<p>${renew}</p></div>`,
+  };
+}

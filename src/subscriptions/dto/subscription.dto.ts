@@ -59,3 +59,32 @@ export class ExtendTrialDto {
   @IsString() @IsNotEmpty() @MaxLength(500)
   reason!: string;
 }
+
+export const MANUAL_PAYMENT_METHODS = ['BANK_TRANSFER', 'CASH', 'MOBILE_MONEY', 'CHEQUE', 'OTHER'] as const;
+
+/** Support records a payment received outside the app. */
+export class RecordManualPaymentDto {
+  @ApiProperty({ description: 'The plan paid for (its price and interval are snapshotted on the payment)' })
+  @IsString() @IsNotEmpty()
+  planId!: string;
+
+  @ApiPropertyOptional({ example: 1, description: 'How many billing periods this pays for (default 1)' })
+  @IsOptional() @IsInt() @Min(1) @Max(12)
+  periods?: number;
+
+  @ApiProperty({ example: 'BANK_TRANSFER', enum: MANUAL_PAYMENT_METHODS })
+  @IsIn(MANUAL_PAYMENT_METHODS as unknown as string[])
+  method!: (typeof MANUAL_PAYMENT_METHODS)[number];
+
+  @ApiProperty({ example: 'Stanbic slip 004512', description: 'Receipt, bank or transaction reference. Recording the same reference twice is refused.' })
+  @IsString() @IsNotEmpty() @MaxLength(120)
+  reference!: string;
+
+  @ApiPropertyOptional({ example: '750000.00', description: 'Amount received; defaults to the plan price × periods' })
+  @IsOptional() @Matches(/^\d{1,12}(\.\d{1,2})?$/, { message: 'amount must be a number with up to 2 decimals' })
+  amount?: string;
+
+  @ApiProperty({ example: 'Paid by the bursar at the office; confirmed with finance' })
+  @IsString() @IsNotEmpty() @MaxLength(500)
+  note!: string;
+}

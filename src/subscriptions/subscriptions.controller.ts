@@ -4,7 +4,7 @@ import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto } from './dto/subscription.dto';
+import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto } from './dto/subscription.dto';
 import { SubscriptionsService } from './subscriptions.service';
 
 /** What a school sees about its own platform subscription. */
@@ -89,5 +89,12 @@ export class PlatformSubscriptionsController {
   extendTrial(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: ExtendTrialDto, @Request() req) {
     assertIsSuperAdmin(req.user);
     return this.subs.extendTrial(schoolId, dto, req.user.id);
+  }
+
+  /** A payment received outside the app (bank transfer, cash...): activates or extends the subscription. Audited. */
+  @Post('subscriptions/:schoolId/manual-payment')
+  recordManualPayment(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: RecordManualPaymentDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.recordManualPayment(schoolId, dto, req.user.id);
   }
 }
