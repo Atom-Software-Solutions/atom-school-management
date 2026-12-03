@@ -156,6 +156,37 @@ export class CreditsService {
     });
   }
 
+  /**
+   * Brings this month's allowance up to `target` (after a first payment or an upgrade mid-month):
+   * adds only the difference from what the school already got this month. Never lowers it.
+   */
+  async raiseMonthlyAllowance(schoolId: string, target: number, reason: string, actorId?: string, now = new Date()) {
+    return this.locked(schoolId, async (tx) => {
+      await this.ensureAllowance(tx, schoolId, now);
+      const got = await this.allowanceGrantedThisMonth(tx, schoolId, now);
+      const add = target - got;
+      if (add <= 0) return { added: 0 };
+      await tx.creditLedgerEntry.create({
+        data: { school_id: schoolId, amount: add, kind: 'ADJUSTMENT', bucket: 'ALLOWANCE', actor_user_id: actorId, reason },
+      });
+      return { added: add };
+    });
+  }
+
+  /** This month's allowance: the monthly grant plus any mid-month raise (allowance-bucket adjustments). */
+  private async allowanceGrantedThisMonth(tx: Tx, schoolId: string, now: Date) {
+    const { start } = usageMonth(now);
+    const r = await tx.creditLedgerEntry.aggregate({
+      where: {
+        school_id: schoolId,
+        bucket: 'ALLOWANCE',
+        OR: [{ kind: 'MONTHLY_ALLOWANCE', period_key: monthKey(now) }, { kind: 'ADJUSTMENT', created_at: { gte: start } }],
+      },
+      _sum: { amount: true },
+    });
+    return r._sum.amount ?? 0;
+  }
+
   /** Support correction, added to (or taken from) the never-expiring bucket. A reason is required. */
   async adjust(schoolId: string, amount: number, reason: string, actorId: string) {
     if (!Number.isInteger(amount) || amount === 0) throw new BadRequestException('Amount must be a non-zero whole number');
@@ -184,7 +215,7 @@ export class CreditsService {
 
   private async summaryIn(tx: Tx, schoolId: string, now: Date) {
     const { start, resetsAt } = usageMonth(now);
-    const [balances, byKind, month, history] = await Promise.all([
+    const [balances, byKind, month, history, allowanceThisMonth] = await Promise.all([
       this.balances(tx, schoolId),
       tx.creditLedgerEntry.groupBy({ by: ['kind'], where: { school_id: schoolId, kind: { in: ['RESERVE', 'RELEASE'] } }, _sum: { amount: true } }),
       tx.creditLedgerEntry.groupBy({ by: ['kind'], where: { school_id: schoolId, created_at: { gte: start }, kind: { in: ['MONTHLY_ALLOWANCE', 'SPEND'] } }, _sum: { amount: true } }),
@@ -194,6 +225,7 @@ export class CreditsService {
         take: 50,
         select: { id: true, amount: true, kind: true, bucket: true, reference: true, reason: true, created_at: true },
       }),
+      this.allowanceGrantedThisMonth(tx, schoolId, now),
     ]);
     const sum = (rows: { kind: string; _sum: { amount: number | null } }[], kind: string) => rows.find((r) => r.kind === kind)?._sum.amount ?? 0;
     const allowance = Math.max(0, balances.ALLOWANCE);
@@ -202,7 +234,7 @@ export class CreditsService {
       balance: { allowance, topup, total: allowance + topup },
       // Held for sends that haven't finished: already taken from the balance above
       held: -(sum(byKind, 'RESERVE') + sum(byKind, 'RELEASE')),
-      this_month: { allowance: sum(month, 'MONTHLY_ALLOWANCE'), used: -sum(month, 'SPEND'), resets_at: resetsAt },
+      this_month: { allowance: allowanceThisMonth, used: -sum(month, 'SPEND'), resets_at: resetsAt },
       history,
     };
   }

@@ -870,8 +870,9 @@ model SubscriptionPlan {
   created_at              DateTime @default(now())
   updated_at              DateTime @updatedAt
 
-  subscriptions SchoolSubscription[]
-  payments      SubscriptionPayment[]
+  subscriptions           SchoolSubscription[]
+  scheduled_subscriptions SchoolSubscription[]  @relation("ScheduledPlan")
+  payments                SubscriptionPayment[]
 
   @@index([is_active])
   @@schema("subscription_mgt")
@@ -883,6 +884,10 @@ model SchoolSubscription {
   school_id            String             @unique
   status               SubscriptionStatus @default(TRIALING)
   plan_id              String?
+  /// A downgrade (or a renewal on a cheaper plan) waiting for the current paid period to end
+  scheduled_plan_id    String?
+  /// When the scheduled plan takes over (the end of the current paid period)
+  scheduled_from       DateTime?
   trial_started_at     DateTime
   trial_ends_at        DateTime
   current_period_start DateTime?
@@ -891,14 +896,16 @@ model SchoolSubscription {
   created_at           DateTime           @default(now())
   updated_at           DateTime           @updatedAt
 
-  school   School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
-  plan     SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  payments SubscriptionPayment[]
-  audit    SubscriptionAuditLog[]
+  school         School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  plan           SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  scheduled_plan SubscriptionPlan?      @relation("ScheduledPlan", fields: [scheduled_plan_id], references: [id], onDelete: Restrict)
+  payments       SubscriptionPayment[]
+  audit          SubscriptionAuditLog[]
 
   @@index([status])
   @@index([trial_ends_at])
   @@index([current_period_end])
+  @@index([scheduled_from])
   @@schema("subscription_mgt")
 }
 

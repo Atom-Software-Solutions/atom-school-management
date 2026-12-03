@@ -4,7 +4,7 @@ import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto, AdjustCreditsDto } from './dto/subscription.dto';
+import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto, AdjustCreditsDto, ChangePlanDto } from './dto/subscription.dto';
 import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
@@ -14,7 +14,7 @@ import { UsageWarningsService } from './usage-warnings.service';
 @ApiTags('subscription')
 @Controller('schools/:schoolId/subscription')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class SchoolSubscriptionController {
   constructor(private readonly subs: SubscriptionsService, private readonly access: SchoolAccessService) {}
 
@@ -126,6 +126,20 @@ export class PlatformSubscriptionsController {
   recordManualPayment(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: RecordManualPaymentDto, @Request() req) {
     assertIsSuperAdmin(req.user);
     return this.subs.recordManualPayment(schoolId, dto, req.user.id);
+  }
+
+  /** What a plan change would cost and when it would start. */
+  @Get('subscriptions/:schoolId/plan-change-quote')
+  quotePlanChange(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Query('planId') planId: string, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.quotePlanChange(schoolId, planId);
+  }
+
+  /** Upgrade now (difference recorded as a payment), downgrade at renewal, or cancel a waiting downgrade. Audited. */
+  @Post('subscriptions/:schoolId/change-plan')
+  changePlan(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: ChangePlanDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.changePlan(schoolId, dto, req.user.id);
   }
 
   /** Support adds (or removes) never-expiring message credits, with a reason. */

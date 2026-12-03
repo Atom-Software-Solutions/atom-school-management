@@ -122,3 +122,26 @@ export class AdjustCreditsDto {
   @IsString() @IsNotEmpty() @MaxLength(500)
   reason!: string;
 }
+
+/** Support changes a paying school's plan. An upgrade with something to pay needs the payment details. */
+export class ChangePlanDto {
+  @ApiProperty()
+  @IsString() @IsNotEmpty()
+  planId!: string;
+
+  @ApiPropertyOptional({ enum: MANUAL_PAYMENT_METHODS, description: 'Upgrade: how the difference was paid' })
+  @IsOptional() @IsIn(MANUAL_PAYMENT_METHODS as unknown as string[])
+  method?: (typeof MANUAL_PAYMENT_METHODS)[number];
+
+  @ApiPropertyOptional({ description: 'Upgrade: receipt, bank or transaction reference' })
+  @IsOptional() @IsString() @IsNotEmpty() @MaxLength(120)
+  reference?: string;
+
+  @ApiPropertyOptional({ example: '125000.00', description: 'Upgrade: amount received; defaults to the quoted difference' })
+  @IsOptional() @Matches(/^\d{1,12}(\.\d{1,2})?$/, { message: 'amount must be a number with up to 2 decimals' })
+  amount?: string;
+
+  @ApiProperty({ example: 'School asked to move to Premium; paid the difference by bank transfer' })
+  @IsString() @IsNotEmpty() @MaxLength(500)
+  note!: string;
+}

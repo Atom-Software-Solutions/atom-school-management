@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { planInEffect } from './plan-change.logic';
 import { Entitlements, resolveEntitlements, TRIAL_PLAN_CODE, usageMonth } from './entitlements.logic';
 
 const PLAN_LIMITS = {
@@ -22,11 +23,11 @@ export class EntitlementsService {
     const [sub, trialPlan] = await Promise.all([
       this.prisma.schoolSubscription.findUnique({
         where: { school_id: schoolId },
-        select: { current_period_end: true, plan: { select: PLAN_LIMITS } },
+        select: { current_period_end: true, scheduled_from: true, plan: { select: PLAN_LIMITS }, scheduled_plan: { select: PLAN_LIMITS } },
       }),
       this.prisma.subscriptionPlan.findUnique({ where: { code: TRIAL_PLAN_CODE }, select: PLAN_LIMITS }),
     ]);
-    return resolveEntitlements(sub, trialPlan);
+    return resolveEntitlements(sub && { current_period_end: sub.current_period_end, plan: planInEffect(sub, new Date()) }, trialPlan);
   }
 
   /** Ask Atom questions the whole school has asked this calendar month. */
