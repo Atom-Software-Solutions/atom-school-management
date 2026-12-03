@@ -1,3 +1,4 @@
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   ForbiddenException,
@@ -63,6 +64,7 @@ export class AssistantService {
     private readonly prisma: PrismaService,
     private readonly tickets: SupportTicketsService,
     private readonly config: ConfigService,
+    private readonly entitlements: EntitlementsService,
   ) {}
 
   /** Created on first use so the app still starts without a key (chat then opens a ticket). */
@@ -165,6 +167,8 @@ export class AssistantService {
     assertChatUser(user);
     const conv = await this.ownConversation(user, conversationId);
     await this.assertWithinLimit(user.id);
+    // The school's monthly allowance, shared by all its staff (the hourly limit above stays per person)
+    await this.entitlements.assertChatQuestionAllowed(user.schoolId);
 
     const earlier = await this.prisma.chatMessage.findMany({
       where: { conversation_id: conversationId },

@@ -31,6 +31,30 @@ export class CreatePlanDto {
   @ApiPropertyOptional()
   @IsOptional() @IsInt() @Min(0)
   sort_order?: number;
+
+  @ApiPropertyOptional({ example: 3000, description: 'Message credits added each month' })
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000)
+  monthly_message_credits?: number;
+
+  @ApiPropertyOptional({ example: 1500, nullable: true, description: 'Ask Atom questions per month for the whole school; null = no cap' })
+  @IsOptional() @IsInt() @Min(0) @Max(1_000_000)
+  monthly_chat_questions?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Student cap; null = unlimited' })
+  @IsOptional() @IsInt() @Min(1)
+  max_students?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional() @IsBoolean()
+  feature_whatsapp?: boolean;
+
+  @ApiPropertyOptional({ description: 'Ask Atom can answer from school data' })
+  @IsOptional() @IsBoolean()
+  feature_assistant_data?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional() @IsBoolean()
+  priority_support?: boolean;
 }
 
 /** Code is immutable once created; deactivate instead of deleting. */

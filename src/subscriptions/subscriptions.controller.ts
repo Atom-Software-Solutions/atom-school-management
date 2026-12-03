@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
 import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto } from './dto/subscription.dto';
+import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
 
 /** What a school sees about its own platform subscription. */
@@ -19,6 +20,21 @@ export class SchoolSubscriptionController {
   async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.subs.getForSchool(schoolId);
+  }
+}
+
+/** The school's plan limits and this month's usage (Ask Atom questions; message credits come next). */
+@ApiTags('subscription')
+@Controller('schools/:schoolId/usage')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
+export class SchoolUsageController {
+  constructor(private readonly entitlements: EntitlementsService, private readonly access: SchoolAccessService) {}
+
+  @Get()
+  async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    await this.access.assertCanRead(schoolId, req.user);
+    return this.entitlements.usage(schoolId);
   }
 }
 

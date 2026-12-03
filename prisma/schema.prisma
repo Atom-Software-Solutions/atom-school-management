@@ -846,18 +846,28 @@ model SubscriptionSettings {
 }
 
 model SubscriptionPlan {
-  id              String   @id @default(uuid())
-  code            String   @unique
-  name            String
-  description     String?
-  price           Decimal  @db.Decimal(14, 2)
-  currency        String   @default("UGX")
+  id                      String   @id @default(uuid())
+  code                    String   @unique
+  name                    String
+  description             String?
+  price                   Decimal  @db.Decimal(14, 2)
+  currency                String   @default("UGX")
   /// Length of one paid period in months (1 = monthly, 4 = per term, 12 = yearly).
-  interval_months Int
-  is_active       Boolean  @default(true)
-  sort_order      Int      @default(0)
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+  interval_months         Int
+  /// Message credits added each month of the subscription (SMS 1 per part, WhatsApp 2; email free)
+  monthly_message_credits Int      @default(0)
+  /// Ask Atom questions per calendar month for the whole school; null = no cap
+  monthly_chat_questions  Int?
+  /// Student cap; null = unlimited
+  max_students            Int?
+  feature_whatsapp        Boolean  @default(false)
+  /// Ask Atom can answer from the school's own data (chat plan Phase 3b)
+  feature_assistant_data  Boolean  @default(false)
+  priority_support        Boolean  @default(false)
+  is_active               Boolean  @default(true)
+  sort_order              Int      @default(0)
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
 
   subscriptions SchoolSubscription[]
   payments      SubscriptionPayment[]
