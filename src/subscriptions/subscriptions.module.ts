@@ -5,12 +5,13 @@ import { PlatformSubscriptionsController, SchoolSubscriptionController, SchoolUs
 import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
+import { UsageWarningsService } from './usage-warnings.service';
 
 /** SaaS subscription (school -> platform). Independent of BillingModule (school fees). */
 @Module({
   imports: [EmailModule],
   controllers: [SchoolSubscriptionController, SchoolUsageController, PlatformSubscriptionsController],
-  providers: [SubscriptionsService, EntitlementsService, CreditsService, SchoolAccessService],
-  exports: [SubscriptionsService, EntitlementsService, CreditsService],
+  providers: [SubscriptionsService, EntitlementsService, CreditsService, UsageWarningsService, SchoolAccessService],
+  exports: [SubscriptionsService, EntitlementsService, CreditsService, UsageWarningsService],
 })
 export class SubscriptionsModule {}

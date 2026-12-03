@@ -1,3 +1,4 @@
+import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
 import { CreditsService } from '../subscriptions/credits.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { LegalService } from '../legal/legal.service';
@@ -72,6 +73,7 @@ export class JobsController {
     private readonly legal: LegalService,
     private readonly subscriptions: SubscriptionsService,
     private readonly credits: CreditsService,
+    private readonly usageWarnings: UsageWarningsService,
   ) {}
 
   @Get('daily-cleanup')
@@ -91,6 +93,8 @@ export class JobsController {
     const subscriptions = await this.subscriptions.runDaily();
     // Message credits: each school's allowance for the month (once; unused allowance doesn't roll over)
     const credits = await this.credits.runMonthly();
-    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions, ...credits };
+    // Usage: email School Admins at 80% / 100% of the month's credits or Ask Atom questions (once each)
+    const warnings = await this.usageWarnings.runDaily();
+    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings };
   }
 }

@@ -8,6 +8,7 @@ import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSetting
 import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
+import { UsageWarningsService } from './usage-warnings.service';
 
 /** What a school sees about its own platform subscription. */
 @ApiTags('subscription')
@@ -33,13 +34,15 @@ export class SchoolUsageController {
   constructor(
     private readonly entitlements: EntitlementsService,
     private readonly creditsService: CreditsService,
+    private readonly warnings: UsageWarningsService,
     private readonly access: SchoolAccessService,
   ) {}
 
   @Get('usage')
   async usage(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
     await this.access.assertCanRead(schoolId, req.user);
-    return this.entitlements.usage(schoolId);
+    const [usage, current] = await Promise.all([this.entitlements.usage(schoolId), this.warnings.current(schoolId)]);
+    return { ...usage, warnings: current.warnings, has_topup: current.hasTopup };
   }
 
   @Get('credits')
