@@ -33,6 +33,7 @@ model School {
   admins            SchoolAdmin[]
   reportCards       ReportCard[]
   subscription      SchoolSubscription?
+  credit_entries    CreditLedgerEntry[]
   chatConversations ChatConversation[]
   supportTickets    SupportTicket[]
   agreements        SchoolAgreement[]
@@ -1230,4 +1231,59 @@ enum LegalDocumentType {
   ACCEPTABLE_USE
 
   @@schema("legal_mgt")
+}
+
+// ==========================================
+// MESSAGE CREDITS (Phase 4b)
+// ==========================================
+
+enum CreditEntryKind {
+  /// The month's plan allowance (+)
+  MONTHLY_ALLOWANCE
+  /// Last month's unused allowance removed (-); allowance does not roll over
+  ALLOWANCE_EXPIRED
+  /// Credits bought (+); never expire
+  TOPUP
+  /// Held when a send starts (-)
+  RESERVE
+  /// Held credits given back: the send failed or used less (+)
+  RELEASE
+  /// Held credits actually used; written with a matching RELEASE so the balance only moves once
+  SPEND
+  /// Support correction (+/-), always with a reason
+  ADJUSTMENT
+
+  @@schema("subscription_mgt")
+}
+
+enum CreditBucket {
+  /// This month's plan allowance: used first, expires at month end
+  ALLOWANCE
+  /// Bought or support-granted credits: used after the allowance, never expire
+  TOPUP
+
+  @@schema("subscription_mgt")
+}
+
+/// Append-only: balance = sum(amount) per bucket. Rows are never updated.
+model CreditLedgerEntry {
+  id            String          @id @default(uuid())
+  school_id     String
+  amount        Int
+  kind          CreditEntryKind
+  bucket        CreditBucket
+  /// Kampala month "YYYY-MM" for MONTHLY_ALLOWANCE / ALLOWANCE_EXPIRED (the monthly grant happens once)
+  period_key    String?
+  /// The send (or payment) this entry belongs to; ties RESERVE to its RELEASE/SPEND
+  reference     String?
+  actor_user_id String?
+  reason        String?
+  created_at    DateTime        @default(now())
+
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@unique([school_id, kind, bucket, period_key])
+  @@unique([school_id, kind, bucket, reference])
+  @@index([school_id, created_at])
+  @@schema("subscription_mgt")
 }

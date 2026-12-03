@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { SchoolAccessService } from '../common/school-access.service';
 import { EmailModule } from '../email/email.module';
 import { PlatformSubscriptionsController, SchoolSubscriptionController, SchoolUsageController } from './subscriptions.controller';
+import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -9,7 +10,7 @@ import { SubscriptionsService } from './subscriptions.service';
 @Module({
   imports: [EmailModule],
   controllers: [SchoolSubscriptionController, SchoolUsageController, PlatformSubscriptionsController],
-  providers: [SubscriptionsService, EntitlementsService, SchoolAccessService],
-  exports: [SubscriptionsService, EntitlementsService],
+  providers: [SubscriptionsService, EntitlementsService, CreditsService, SchoolAccessService],
+  exports: [SubscriptionsService, EntitlementsService, CreditsService],
 })
 export class SubscriptionsModule {}

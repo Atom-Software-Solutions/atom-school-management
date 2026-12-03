@@ -1,3 +1,4 @@
+import { CreditsService } from '../subscriptions/credits.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { LegalService } from '../legal/legal.service';
 import { SupportTicketsService } from '../support/support-tickets.service';
@@ -70,6 +71,7 @@ export class JobsController {
     private readonly tickets: SupportTicketsService,
     private readonly legal: LegalService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly credits: CreditsService,
   ) {}
 
   @Get('daily-cleanup')
@@ -87,6 +89,8 @@ export class JobsController {
     const termsRemindersSent = await this.legal.sendDeadlineReminders();
     // Subscriptions: update statuses (trial -> past due -> read-only) and send renewal reminders
     const subscriptions = await this.subscriptions.runDaily();
-    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions };
+    // Message credits: each school's allowance for the month (once; unused allowance doesn't roll over)
+    const credits = await this.credits.runMonthly();
+    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions, ...credits };
   }
 }

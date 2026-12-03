@@ -4,7 +4,8 @@ import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto } from './dto/subscription.dto';
+import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto, AdjustCreditsDto } from './dto/subscription.dto';
+import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -23,18 +24,28 @@ export class SchoolSubscriptionController {
   }
 }
 
-/** The school's plan limits and this month's usage (Ask Atom questions; message credits come next). */
+/** The school's plan limits, this month's usage and message credits. */
 @ApiTags('subscription')
-@Controller('schools/:schoolId/usage')
+@Controller('schools/:schoolId')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class SchoolUsageController {
-  constructor(private readonly entitlements: EntitlementsService, private readonly access: SchoolAccessService) {}
+  constructor(
+    private readonly entitlements: EntitlementsService,
+    private readonly creditsService: CreditsService,
+    private readonly access: SchoolAccessService,
+  ) {}
 
-  @Get()
-  async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+  @Get('usage')
+  async usage(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.entitlements.usage(schoolId);
+  }
+
+  @Get('credits')
+  async credits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    await this.access.assertCanRead(schoolId, req.user);
+    return this.creditsService.summary(schoolId);
   }
 }
 
@@ -44,7 +55,7 @@ export class SchoolUsageController {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SUPER_ADMIN')
 export class PlatformSubscriptionsController {
-  constructor(private readonly subs: SubscriptionsService) {}
+  constructor(private readonly subs: SubscriptionsService, private readonly credits: CreditsService) {}
 
   @Get('subscription-settings')
   getSettings(@Request() req) {
@@ -112,5 +123,18 @@ export class PlatformSubscriptionsController {
   recordManualPayment(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: RecordManualPaymentDto, @Request() req) {
     assertIsSuperAdmin(req.user);
     return this.subs.recordManualPayment(schoolId, dto, req.user.id);
+  }
+
+  /** Support adds (or removes) never-expiring message credits, with a reason. */
+  @Post('subscriptions/:schoolId/credits/adjust')
+  adjustCredits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: AdjustCreditsDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.credits.adjust(schoolId, dto.amount, dto.reason, req.user.id);
+  }
+
+  @Get('subscriptions/:schoolId/credits')
+  schoolCredits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.credits.summary(schoolId);
   }
 }

@@ -112,3 +112,13 @@ export class RecordManualPaymentDto {
   @IsString() @IsNotEmpty() @MaxLength(500)
   note!: string;
 }
+
+export class AdjustCreditsDto {
+  @ApiProperty({ example: 500, description: 'Credits to add (positive) or take away (negative)' })
+  @IsInt() @Min(-1_000_000) @Max(1_000_000)
+  amount!: number;
+
+  @ApiProperty({ example: 'Goodwill credit after the SMS outage on 3 Dec' })
+  @IsString() @IsNotEmpty() @MaxLength(500)
+  reason!: string;
+}
