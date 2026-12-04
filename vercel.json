@@ -11,5 +11,10 @@
       "path": "/api/internal/jobs/daily-cleanup",
       "schedule": "0 2 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "src/main.ts": {
+      "includeFiles": "public/**"
+    }
+  }
 }

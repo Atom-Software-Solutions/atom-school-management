@@ -51,6 +51,7 @@ RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit
 # Copy built application and generated Prisma Client
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/generated ./generated
+COPY --from=build /app/public ./public
 
 # Verify critical files exist (Prisma already verified in build stage, but check main.js)
 RUN test -f dist/src/main.js || (echo "ERROR: dist/src/main.js not found. Build may have failed." && exit 1)

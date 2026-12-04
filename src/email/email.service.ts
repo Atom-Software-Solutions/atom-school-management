@@ -1,7 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { existsSync } from 'fs';
 import * as nodemailer from 'nodemailer';
+import { join } from 'path';
 import { SendEmailDto } from './dto/send-email.dto';
+
+/** The Atom logo, sent inside each email (public/ at the project root: one up from src/, two from dist/src/). */
+const LOGO_CID = 'atom-logo@atom';
+const LOGO_PATH = [
+  join(__dirname, '..', '..', 'public', 'atom-logo-email.png'),
+  join(__dirname, '..', '..', '..', 'public', 'atom-logo-email.png'),
+].find((p) => existsSync(p));
+
+/** Puts the logo above an email's HTML (once). */
+export function withLogo(html: string, logoAvailable = !!LOGO_PATH): string {
+  if (!logoAvailable || html.includes(`cid:${LOGO_CID}`)) return html;
+  return (
+    `<div style="text-align: center; padding: 16px 0 4px;">` +
+    `<img src="cid:${LOGO_CID}" alt="Atom School Management" width="180" style="width: 180px; max-width: 60%; height: auto; border: 0;" />` +
+    `</div>` +
+    html
+  );
+}
 
 @Injectable()
 export class EmailService {
@@ -93,8 +113,9 @@ export class EmailService {
           from: emailFrom,
           to,
           subject,
-          html,
+          html: html ? withLogo(html) : html,
           text,
+          attachments: html && LOGO_PATH ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID }] : undefined,
         });
 
         this.logger.log(
