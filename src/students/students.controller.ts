@@ -494,6 +494,12 @@ export class StudentsController {
     );
   }
 
+  /** The student's class moves (promote / repeat / complete), newest first, with who made them */
+  @Get(':id/placement-history')
+  placementHistory(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
+    return this.studentsService.placementHistory(id, req.user?.id as string);
+  }
+
   @Get('identity/:identity')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')

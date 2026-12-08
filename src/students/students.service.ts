@@ -932,7 +932,7 @@ export class StudentsService {
     return this.prisma.$transaction(async (tx) => {
       const from = await (tx as any).studentEnrollment.findUnique({
         where: { id: params.fromEnrollmentId },
-        include: { academic_year: true },
+        include: { academic_year: true, classroom_definition: true },
       });
       if (!from || from.student_id !== student.id)
         throw new BadRequestException('Invalid fromEnrollmentId');
@@ -1005,6 +1005,15 @@ export class StudentsService {
           // Active straight away: results entry, fees and invoices only see active enrolments
           status: 'active',
           type: 'promotion',
+        },
+      });
+      await (tx as any).placementEvent.create({
+        data: {
+          school_id: schoolId, student_id: student.id, action: 'PROMOTE',
+          from_enrollment_id: from.id, to_enrollment_id: opened.id,
+          from_class: from.classroom_definition.name, from_year: from.academic_year.name,
+          to_class: toDefinition.name, to_year: toYear.name,
+          effective_date: actionDate, note: params.narration ?? null, actor_id: adminUserId,
         },
       });
       return { promotedFrom: closed, promotedTo: opened };
@@ -1080,7 +1089,7 @@ export class StudentsService {
     return this.prisma.$transaction(async (tx) => {
       const from = await (tx as any).studentEnrollment.findUnique({
         where: { id: params.fromEnrollmentId },
-        include: { academic_year: true },
+        include: { academic_year: true, classroom_definition: true },
       });
       if (!from || from.student_id !== student.id)
         throw new BadRequestException('Invalid fromEnrollmentId');
@@ -1153,6 +1162,15 @@ export class StudentsService {
           type: 'retention',
         },
       });
+      await (tx as any).placementEvent.create({
+        data: {
+          school_id: schoolId, student_id: student.id, action: 'RETAIN',
+          from_enrollment_id: from.id, to_enrollment_id: opened.id,
+          from_class: from.classroom_definition.name, from_year: from.academic_year.name,
+          to_class: toDefinition.name, to_year: toYear.name,
+          effective_date: actionDate, note: params.narration ?? params.reason ?? null, actor_id: adminUserId,
+        },
+      });
       return { retainedFrom: closed, retainedTo: opened };
     });
   }
@@ -1162,6 +1180,38 @@ export class StudentsService {
    * closes the placement as completed. The student record itself is unchanged, so they can still
    * be enrolled into a later class (e.g. Senior 5) if they continue at the school.
    */
+  /** A student's class moves, newest first, with who made them (for Student Details). */
+  async placementHistory(studentId: string, adminUserId: string) {
+    const student = await this.findOwned(studentId, adminUserId);
+    const events = await this.prisma.placementEvent.findMany({
+      where: { student_id: student.id },
+      orderBy: { created_at: 'desc' },
+      take: 50,
+    });
+    const actorIds = [...new Set(events.flatMap((e) => [e.actor_id, e.undone_by]).filter((x): x is string => !!x))];
+    const users = actorIds.length
+      ? await this.prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, first_name: true, last_name: true } })
+      : [];
+    const nameOf = (id: string | null) => {
+      const u = users.find((x) => x.id === id);
+      return u ? `${u.first_name} ${u.last_name}` : null;
+    };
+    return events.map((e) => ({
+      id: e.id,
+      action: e.action,
+      fromClass: e.from_class,
+      fromYear: e.from_year,
+      toClass: e.to_class,
+      toYear: e.to_year,
+      effectiveDate: e.effective_date,
+      note: e.note,
+      by: nameOf(e.actor_id),
+      at: e.created_at,
+      undoneAt: e.undone_at,
+      undoneBy: nameOf(e.undone_by),
+    }));
+  }
+
   async completeEnrollment(
     studentId: string,
     adminUserId: string,
@@ -1170,16 +1220,29 @@ export class StudentsService {
   ) {
     const student = await this.findOwned(studentId, adminUserId);
     if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
-    const from = await this.prisma.studentEnrollment.findUnique({ where: { id: params.fromEnrollmentId } });
+    const from = await this.prisma.studentEnrollment.findUnique({
+      where: { id: params.fromEnrollmentId },
+      include: { academic_year: true, classroom_definition: true },
+    });
     if (!from || from.student_id !== student.id) throw new BadRequestException('Invalid fromEnrollmentId');
     if (from.end_date) throw new BadRequestException('Enrollment already closed');
     const actionDate = params.actionDate ?? new Date();
     if (from.start_date && actionDate < from.start_date) {
       throw new BadRequestException('Completion date cannot be before the student joined the class');
     }
-    const completed = await this.prisma.studentEnrollment.update({
-      where: { id: from.id },
-      data: { end_date: actionDate, status: 'completed' },
+    const completed = await this.prisma.$transaction(async (tx) => {
+      const closed = await tx.studentEnrollment.update({
+        where: { id: from.id },
+        data: { end_date: actionDate, status: 'completed' },
+      });
+      await tx.placementEvent.create({
+        data: {
+          school_id: schoolId, student_id: student.id, action: 'COMPLETE',
+          from_enrollment_id: from.id, from_class: from.classroom_definition.name, from_year: from.academic_year.name,
+          effective_date: actionDate, actor_id: adminUserId,
+        },
+      });
+      return closed;
     });
     return { completed };
   }
@@ -1426,11 +1489,23 @@ export class StudentsService {
       },
       orderBy: [{ academic_year: { start_date: 'desc' } }, { start_date: 'desc' }],
     });
-    return (
-      enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ??
-      enrollments[0] ??
-      null
-    );
+    const current =
+      enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ?? enrollments[0];
+    if (current) return { ...current, status: 'active' as const };
+    // Not in a class now: if their last class was completed (e.g. Senior 4 = O-Level), say so
+    const completed = await this.prisma.studentEnrollment.findFirst({
+      where: { student_id: studentId, deleted_at: null, status: 'completed' },
+      select: {
+        id: true,
+        start_date: true,
+        end_date: true,
+        type: true,
+        classroom_definition: { select: { id: true, name: true, level: true } },
+        academic_year: { select: { id: true, name: true, start_date: true, end_date: true, status: true } },
+      },
+      orderBy: { end_date: 'desc' },
+    });
+    return completed ? { ...completed, status: 'completed' as const } : null;
   }
 
   async findByIdentity(schoolId: string, identity: string, userId: string) {

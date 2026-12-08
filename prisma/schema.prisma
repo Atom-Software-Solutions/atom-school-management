@@ -1294,3 +1294,31 @@ model CreditLedgerEntry {
   @@index([school_id, created_at])
   @@schema("subscription_mgt")
 }
+
+/// Who moved a student between classes, and when: promote, repeat (retain), complete, and undo.
+model PlacementEvent {
+  id                 String    @id @default(uuid())
+  school_id          String
+  student_id         String
+  /// PROMOTE | RETAIN | COMPLETE
+  action             String
+  from_enrollment_id String
+  to_enrollment_id   String?
+  /// Names as they were at the time (classes and years can be renamed later)
+  from_class         String
+  from_year          String
+  to_class           String?
+  to_year            String?
+  effective_date     DateTime
+  note               String?
+  actor_id           String?
+  created_at         DateTime  @default(now())
+  /// Set when the move was undone
+  undone_at          DateTime?
+  undone_by          String?
+
+  @@index([student_id, created_at])
+  @@index([school_id, created_at])
+  @@index([from_enrollment_id])
+  @@schema("results_mgt")
+}

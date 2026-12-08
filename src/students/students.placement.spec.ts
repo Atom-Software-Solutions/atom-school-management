@@ -1,7 +1,7 @@
 import { StudentsService } from './students.service';
 
-const y2026 = { id: 'y26', school_id: 'sch', start_date: new Date('2026-01-01'), end_date: new Date('2026-12-31') };
-const y2027 = { id: 'y27', school_id: 'sch', start_date: new Date('2027-01-01'), end_date: new Date('2027-12-31') };
+const y2026 = { id: 'y26', name: 'y26', school_id: 'sch', start_date: new Date('2026-01-01'), end_date: new Date('2026-12-31') };
+const y2027 = { id: 'y27', name: 'y27', school_id: 'sch', start_date: new Date('2027-01-01'), end_date: new Date('2027-12-31') };
 const s1 = { id: 'd1', school_id: 'sch', name: 'Senior 1', ordinal: 10 };
 const s2 = { id: 'd2', school_id: 'sch', name: 'Senior 2', ordinal: 20 };
 const s3 = { id: 'd3', school_id: 'sch', name: 'Senior 3', ordinal: 30 };
@@ -18,6 +18,7 @@ const setup = () => {
     },
     academicYear: { findUnique: jest.fn(async ({ where }) => (where.id === 'y27' ? y2027 : y2026)) },
     classroomDefinition: { findUnique: jest.fn(async ({ where }) => defs[where.id]) },
+    placementEvent: { create: jest.fn() },
   };
   const prisma: any = {
     ...tx,
@@ -41,6 +42,10 @@ describe('promote and retain', () => {
     const r: any = await service.promoteStudentWithOrdinalCheck('st1', 'admin', 'sch', params('d2'));
     expect(r.promotedTo).toMatchObject({ classroom_definition_id: 'd2', academic_year_id: 'y27', status: 'active', type: 'promotion' });
     expect(tx.studentEnrollment.update).toHaveBeenCalledWith({ where: { id: 'e1' }, data: expect.objectContaining({ status: 'promoted' }) });
+    // ...and who did it is recorded
+    expect(tx.placementEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ action: 'PROMOTE', from_class: 'Senior 1', from_year: 'y26', to_class: 'Senior 2', to_year: 'y27', actor_id: 'admin' }),
+    });
   });
 
   it('refuses to skip a class, naming the right one', async () => {

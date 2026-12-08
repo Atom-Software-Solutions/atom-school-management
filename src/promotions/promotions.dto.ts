@@ -34,3 +34,21 @@ export class ApplyPromotionsDto {
   @Type(() => PromotionDecisionDto)
   decisions!: PromotionDecisionDto[];
 }
+
+export class UndoMoveDto {
+  @IsString()
+  @IsNotEmpty()
+  fromEnrollmentId!: string;
+
+  @IsOptional()
+  @IsString()
+  toEnrollmentId?: string;
+}
+
+export class UndoPromotionsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => UndoMoveDto)
+  moves!: UndoMoveDto[];
+}
