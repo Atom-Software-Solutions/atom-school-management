@@ -262,22 +262,28 @@ export class StudentsService {
   ) {
     const student = await this.findOwned(studentId, adminUserId);
     const updateData: any = {};
-    if (data.firstName !== undefined) updateData.first_name = data.firstName;
-    if (data.lastName !== undefined) updateData.last_name = data.lastName;
-    if (data.email !== undefined) updateData.email = data.email;
-    if (data.phone !== undefined) updateData.phone = data.phone;
+    // Blank optional fields mean "none" (email and phone are unique, so "" would clash)
+    const orNull = (v?: string | null) => (v === null || v === undefined || v.trim() === '' ? null : v.trim());
+    if (data.firstName !== undefined) updateData.first_name = data.firstName.trim();
+    if (data.lastName !== undefined) updateData.last_name = data.lastName.trim();
+    if (data.email !== undefined) updateData.email = orNull(data.email);
+    if (data.phone !== undefined) updateData.phone = orNull(data.phone);
     if (data.gender !== undefined) {
       const raw = (data.gender ?? '').toString();
       if (raw.trim() === '') updateData.gender = null;
       else updateData.gender = this.normalizeGender(raw);
     }
     if (data.status !== undefined) updateData.status = data.status;
-    if (data.religion !== undefined) updateData.religion = data.religion;
-    if (data.address !== undefined) updateData.address = data.address;
+    if (data.religion !== undefined) updateData.religion = orNull(data.religion);
+    if (data.address !== undefined) updateData.address = orNull(data.address);
     if (data.avatarUrl !== undefined) updateData.avatar_url = data.avatarUrl || null;
     if (data.dateOfBirth !== undefined) {
+      // Sent as DD-MM-YYYY (new Date would read it month-first); every student needs one
       const raw = (data.dateOfBirth ?? '').toString().trim();
-      updateData.date_of_birth = raw ? new Date(raw) : null;
+      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(raw);
+      const dob = m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : raw ? new Date(raw) : null;
+      if (!dob || Number.isNaN(dob.getTime())) throw new BadRequestException('Enter a valid date of birth');
+      updateData.date_of_birth = dob;
     }
     try {
       return await this.prisma.student.update({
@@ -996,7 +1002,8 @@ export class StudentsService {
           classroom_definition_id: params.toDefinitionId,
           academic_year_id: params.toYearId,
           start_date: actionDate,
-          status: 'pending', // promotion creates a pending placement
+          // Active straight away: results entry, fees and invoices only see active enrolments
+          status: 'active',
           type: 'promotion',
         },
       });
@@ -1036,12 +1043,17 @@ export class StudentsService {
     if (!toDefinition || toDefinition.school_id !== schoolId)
       throw new ForbiddenException('Target classroom definition not accessible');
 
-    const currentOrdinal = fromEnrollment.classroom_definition.ordinal;
-    const nextOrdinal = toDefinition.ordinal;
-    if (nextOrdinal !== currentOrdinal + 1) {
-      throw new BadRequestException(
-        `Student can only be promoted to the next class in sequence (ordinal ${currentOrdinal + 1})`,
-      );
+    // The next class is the one that comes straight after in the school's class order
+    // (order numbers may have gaps, e.g. 10, 20, 30)
+    const next = await this.prisma.classroomDefinition.findFirst({
+      where: { school_id: schoolId, is_archived: false, ordinal: { gt: fromEnrollment.classroom_definition.ordinal } },
+      orderBy: { ordinal: 'asc' },
+    });
+    if (!next) {
+      throw new BadRequestException(`${fromEnrollment.classroom_definition.name} is the last class, so there is no class to promote to.`);
+    }
+    if (next.id !== toDefinition.id) {
+      throw new BadRequestException(`Students in ${fromEnrollment.classroom_definition.name} are promoted to ${next.name}.`);
     }
 
     // Delegate to main promotion logic
@@ -1095,10 +1107,10 @@ export class StudentsService {
           'Target academic year must be in a later academic year',
         );
       }
-      // Do not allow returning to the exact same classroom definition
-      if (params.toDefinitionId === from.classroom_definition_id) {
+      // Retaining means repeating the same class (a different class is a promotion or a move)
+      if (params.toDefinitionId !== from.classroom_definition_id) {
         throw new BadRequestException(
-          'Cannot retain into the same classroom definition',
+          'A retained student repeats the same class. To move them to another class, promote them instead.',
         );
       }
       const overlap = await (tx as any).studentEnrollment.findFirst({
@@ -1137,7 +1149,7 @@ export class StudentsService {
           classroom_definition_id: params.toDefinitionId,
           academic_year_id: params.toYearId,
           start_date: actionDate,
-          status: 'pending',
+          status: 'active',
           type: 'retention',
         },
       });
@@ -1221,6 +1233,7 @@ export class StudentsService {
             gender: true,
             date_of_birth: true,
             status: true,
+            avatar_url: true,
           },
         },
         classroom_definition: {
@@ -1265,6 +1278,7 @@ export class StudentsService {
             gender: string | null;
             dateOfBirth: Date | null;
             status: string | null;
+            avatarUrl: string | null;
           };
         }>;
       }
@@ -1298,6 +1312,7 @@ export class StudentsService {
           gender: enrollment.student.gender,
           dateOfBirth: enrollment.student.date_of_birth,
           status: enrollment.student.status,
+          avatarUrl: enrollment.student.avatar_url,
         },
       });
     }
