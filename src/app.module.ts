@@ -23,6 +23,7 @@ import { SchoolsModule } from './schools/schools.module';
 import { StudentsModule } from './students/students.module';
 import { UsersModule } from './users/users.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { PromotionsModule } from './promotions/promotions.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { UploadsModule } from './uploads/uploads.module';
     AssistantModule,
     LegalModule,
     UploadsModule,
+    PromotionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

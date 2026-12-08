@@ -1157,6 +1157,33 @@ export class StudentsService {
     });
   }
 
+  /**
+   * The student finished the last class of a level (e.g. Senior 4 = O-Level, Senior 6 = A-Level):
+   * closes the placement as completed. The student record itself is unchanged, so they can still
+   * be enrolled into a later class (e.g. Senior 5) if they continue at the school.
+   */
+  async completeEnrollment(
+    studentId: string,
+    adminUserId: string,
+    schoolId: string,
+    params: { fromEnrollmentId: string; actionDate?: Date },
+  ) {
+    const student = await this.findOwned(studentId, adminUserId);
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
+    const from = await this.prisma.studentEnrollment.findUnique({ where: { id: params.fromEnrollmentId } });
+    if (!from || from.student_id !== student.id) throw new BadRequestException('Invalid fromEnrollmentId');
+    if (from.end_date) throw new BadRequestException('Enrollment already closed');
+    const actionDate = params.actionDate ?? new Date();
+    if (from.start_date && actionDate < from.start_date) {
+      throw new BadRequestException('Completion date cannot be before the student joined the class');
+    }
+    const completed = await this.prisma.studentEnrollment.update({
+      where: { id: from.id },
+      data: { end_date: actionDate, status: 'completed' },
+    });
+    return { completed };
+  }
+
   async getEnrollmentHistory(
     studentId: string,
     adminUserId: string,
