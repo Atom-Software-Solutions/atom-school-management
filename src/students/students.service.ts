@@ -1,3 +1,4 @@
+import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
 import { assertActingSchool } from '../common/request-context';
 import {
   BadRequestException,
@@ -1307,8 +1308,10 @@ export class StudentsService {
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: academicYearId,
-        end_date: null, // Only active enrollments
-        status: 'active',
+        // Everyone who was in the class that year, including those since promoted,
+        // repeating, or who completed it (each comes with their outcome below)
+        ...IN_CLASS_THAT_YEAR,
+        student: { deleted_at: null },
       },
       include: {
         student: {
@@ -1344,6 +1347,40 @@ export class StudentsService {
       ],
     });
 
+    // What happened to students who've left the class (from the placement history, ignoring undone moves)
+    const moved = enrollments.filter((e) => e.status !== 'active').map((e) => e.id);
+    const events = moved.length
+      ? await this.prisma.placementEvent.findMany({
+          where: { from_enrollment_id: { in: moved }, undone_at: null },
+          select: { from_enrollment_id: true, to_class: true, to_year: true },
+        })
+      : [];
+    // Moves made before the history existed: use the student's next placement (the later year's class)
+    const unrecorded = enrollments.filter((e) => (e.status === 'promoted' || e.status === 'retained') && !events.some((x) => x.from_enrollment_id === e.id));
+    const nextPlacements = unrecorded.length
+      ? await this.prisma.studentEnrollment.findMany({
+          where: {
+            student_id: { in: unrecorded.map((e) => e.student_id) },
+            deleted_at: null,
+            type: { in: ['promotion', 'retention'] },
+            academic_year: { start_date: { gt: academicYear.start_date } },
+          },
+          select: { student_id: true, classroom_definition: { select: { name: true } }, academic_year: { select: { name: true, start_date: true } } },
+          orderBy: { academic_year: { start_date: 'asc' } },
+        })
+      : [];
+    const outcomeOf = (e: (typeof enrollments)[number]) => {
+      const ev = events.find((x) => x.from_enrollment_id === e.id);
+      const next = ev ? null : nextPlacements.find((n) => n.student_id === e.student_id);
+      return {
+        /** active = still in the class; promoted / retained / completed = left it at the end of the year */
+        status: e.status,
+        endDate: e.end_date,
+        toClass: ev?.to_class ?? next?.classroom_definition.name ?? null,
+        toYear: ev?.to_year ?? next?.academic_year.name ?? null,
+      };
+    };
+
     // Group by classroom definition
     const grouped: Record<
       string,
@@ -1357,6 +1394,7 @@ export class StudentsService {
         students: Array<{
           enrollmentId: string;
           startDate: Date;
+          outcome: ReturnType<typeof outcomeOf>;
           student: {
             id: string;
             studentNo: string | null;
@@ -1391,6 +1429,7 @@ export class StudentsService {
       grouped[definitionId].students.push({
         enrollmentId: enrollment.id,
         startDate: enrollment.start_date,
+        outcome: outcomeOf(enrollment),
         student: {
           id: enrollment.student.id,
           studentNo: enrollment.student.student_no,

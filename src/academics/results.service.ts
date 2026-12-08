@@ -1,3 +1,4 @@
+import { IN_CLASS_THAT_YEAR } from './enrollment-scope';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
@@ -1267,7 +1268,8 @@ export class ResultsService {
         where: {
           classroom_definition_id: data.classroomDefinitionId,
           academic_year_id: data.academicYearId,
-          status: 'active',
+          // Everyone who was in the class that year, even if since promoted (report cards come after exams)
+          ...IN_CLASS_THAT_YEAR,
         },
         select: {
           student_id: true,
@@ -1700,12 +1702,12 @@ export class ResultsService {
   ) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
-    // 1. Find all active enrollments for the classroom in the given year
+    // 1. Everyone who was in the class that year (marks can still be entered after promotion)
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: yearId,
         classroom_definition_id: definitionId,
-        status: 'active',
+        ...IN_CLASS_THAT_YEAR,
       },
       include: {
         student: true,
