@@ -1,6 +1,6 @@
 # Terms & Conditions — Implementation Plan
 
-> **Progress: 43%** · 21 of 48 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 53%** · 26 of 49 tasks done · auto-updated by `npm run plans:progress`
 
 > Record, in a way we can prove later, that each **school** has agreed to Atom's terms before using the
 > system, and that each **user** has agreed before their first use. Re-ask when the terms change.
@@ -107,11 +107,15 @@ Schools also promise in the DPA that they have a lawful basis (and parental cons
 - [ ] Manual check after publishing a test version: Create School with terms; an existing school sees the banner, then the block after the deadline (use `terms_deadline` or a past effective date on a test database)
 
 ## Phase 4: User-level acceptance (first login / activation)
-- [ ] **New staff (activation):** on the **Set New Password** page they reach from the welcome email, add a checkbox "I accept the Acceptable Use Policy and have read the Privacy Policy" (with links). Record the `UserAgreement` together with the new password
-- [ ] Existing users get the same 1-month grace period as their school (banner first, then the screen below)
-- [ ] **First login (anyone without a record, including existing users):** after login, a full-page "Before you continue" screen with the documents and an **Accept and continue** button. Declining logs them out
-- [ ] The frontend reads `GET /legal/status` after login and on any `TERMS_NOT_ACCEPTED` response, and shows the right screen instead of the page
-- [ ] Self-registered admins accept the user-level documents on the **Register** page (checkbox), then the school documents on **Create School**
+> **Status (2026-12-02):** built, not yet checked in the browser. Backend: `validateUserAcceptance` / `recordUserAcceptance` in `LegalService`; `legalDocumentIds` on `POST /auth/register` and `POST /auth/reset-password`. Frontend: `UserTermsField`, `TermsGate` (banner + "Before you continue"), Register, Set New Password.
+> **Decision:** the set-password email link carries `&invite=1`, so Set New Password shows the checkbox for invited staff. The backend records the acceptance if given but doesn't require it there: invite links sent before this change can't show the checkbox, and anyone who hasn't accepted gets "Before you continue" after signing in. Register does require it.
+> **Decision:** the school's terms come first. A user whose school is blocked sees the school screen; their own terms wait until the school has accepted.
+- [x] **New staff (activation):** on the **Set New Password** page they reach from the welcome email, add a checkbox "I accept the Acceptable Use Policy and have read the Privacy Policy" (with links). Record the `UserAgreement` together with the new password
+- [x] Existing users get the same 1-month grace period as their school (banner first, then the screen below)
+- [x] **First login (anyone without a record, including existing users):** after login, a full-page "Before you continue" screen with the documents and an **Accept and continue** button. Declining logs them out
+- [x] The frontend reads `GET /legal/status` after login and on any `TERMS_NOT_ACCEPTED` response, and shows the right screen instead of the page
+- [x] Self-registered admins accept the user-level documents on the **Register** page (checkbox), then the school documents on **Create School**
+- [ ] Manual check on the test database: invite a teacher and set the password with the box ticked; sign in as a user with no record (sees "Before you continue"); Decline signs out; Register with and without the box
 
 ## Phase 5: Changing the terms
 - [ ] Publishing a new version (super admin only, at first via a seed/script; later a small admin page): choose material or minor, set an effective date

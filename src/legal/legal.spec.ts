@@ -247,3 +247,28 @@ describe('validateSchoolAcceptance (Create School)', () => {
     await expect(s.validateSchoolAcceptance(body)).resolves.toBe(true);
   });
 });
+
+describe('validateUserAcceptance (Register, invited user setting a password)', () => {
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(d('2026-12-10')));
+  afterEach(() => jest.useRealTimers());
+  const make = (docs: PublishedDoc[]) =>
+    new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
+
+  it('records nothing before the user documents are published', async () => {
+    await expect(make([TOS1, DPA1]).validateUserAcceptance(undefined, true)).resolves.toBe(false);
+  });
+  it('is required on Register and activation, and must be exactly the current versions', async () => {
+    const s = make(V1);
+    await expect(s.validateUserAcceptance(undefined, true)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateUserAcceptance([], true)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateUserAcceptance(['aup1'], true)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateUserAcceptance(['aup1', 'pp1', 'tos1'], true)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateUserAcceptance(['aup1', 'pp1'], true)).resolves.toBe(true);
+  });
+  it('is optional on a normal password reset, but still checked when given', async () => {
+    const s = make(V1);
+    await expect(s.validateUserAcceptance(undefined, false)).resolves.toBe(false);
+    await expect(s.validateUserAcceptance(['aup1'], false)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(s.validateUserAcceptance(['aup1', 'pp1'], false)).resolves.toBe(true);
+  });
+});

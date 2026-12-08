@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { EmailService } from '../email/email.service';
+import { LegalService, type AcceptanceMeta } from '../legal/legal.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { UsersService } from '../users/users.service';
@@ -27,9 +28,14 @@ export class AuthService {
     private jwtService: JwtService,
     private prisma: PrismaService,
     private emailService: EmailService,
+    private legal: LegalService,
   ) { }
 
-  async register(registerDto: RegisterDto) {
+  async register(registerDto: RegisterDto, meta: AcceptanceMeta = {}) {
+    // Self-registered admins accept the user-level terms here (the school's terms come on Create School).
+    // Checked before the account is created so a stale or missing acceptance creates nothing.
+    const acceptsTerms = await this.legal.validateUserAcceptance(registerDto.legalDocumentIds, true);
+
     // Generate verification token
     const verificationToken = randomUUID();
 
@@ -46,6 +52,9 @@ export class AuthService {
     } as CreateUserDto;
 
     const user = await this.usersService.create(createUserDto);
+    if (acceptsTerms) {
+      await this.legal.recordUserAcceptance({ userId: user.id, schoolId: null, documentIds: registerDto.legalDocumentIds!, meta });
+    }
 
     // Send verification email (best-effort only; do not fail registration if email sending fails)
     try {
@@ -391,7 +400,7 @@ export class AuthService {
     };
   }
 
-  async resetPassword(resetPasswordDto: ResetPasswordDto) {
+  async resetPassword(resetPasswordDto: ResetPasswordDto, meta: AcceptanceMeta = {}) {
     // Find user by reset token
     const user = await this.prisma.user.findUnique({
       where: { password_reset_token: resetPasswordDto.token },
@@ -420,6 +429,11 @@ export class AuthService {
       );
     }
 
+    // An invited user can accept the user-level terms with their first password (the page shows the
+    // checkbox for invite links). Not required here: invite links sent before the checkbox existed
+    // have no way to show it, and anyone who hasn't accepted sees "Before you continue" after sign-in.
+    const acceptsTerms = await this.legal.validateUserAcceptance(resetPasswordDto.legalDocumentIds, false);
+
     // Hash new password
     const passwordHash = await bcrypt.hash(resetPasswordDto.newPassword, 10);
 
@@ -433,6 +447,9 @@ export class AuthService {
         password_reset_expires: null,
       },
     });
+    if (acceptsTerms) {
+      await this.legal.recordUserAcceptance({ userId: user.id, schoolId: null, documentIds: resetPasswordDto.legalDocumentIds!, meta });
+    }
 
     // Revoke all existing sessions for security
     await this.prisma.session.updateMany({

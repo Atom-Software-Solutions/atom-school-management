@@ -6,7 +6,7 @@ describe('AuthService email verification', () => {
     const users = { findOne: jest.fn().mockResolvedValue(user) };
     const prisma = { user: { update: jest.fn().mockResolvedValue({}), findUnique: jest.fn() } };
     const email = { sendVerificationEmail: jest.fn().mockResolvedValue(undefined) };
-    const service = new AuthService(users as any, {} as any, prisma as any, email as any);
+    const service = new AuthService(users as any, {} as any, prisma as any, email as any, {} as any);
     return { service, prisma, email };
   };
 

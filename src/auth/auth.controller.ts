@@ -11,7 +11,7 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request as ExpressRequest, Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -29,6 +29,13 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 import { ProfileResponseDto } from './dto/profile-response.dto';
+import type { AcceptanceMeta } from '../legal/legal.service';
+
+/** Who accepted terms, and from where: kept with the acceptance as evidence. */
+const acceptanceMeta = (req: ExpressRequest): AcceptanceMeta => ({
+  ip: req.ip ?? null,
+  userAgent: req.headers['user-agent'] ?? null,
+});
 
 @ApiTags('auth')
 @Controller('auth')
@@ -73,8 +80,8 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 409, description: 'User already exists' })
-  async register(@Body() registerDto: RegisterDto) {
-    return this.authService.register(registerDto);
+  async register(@Body() registerDto: RegisterDto, @Request() req: ExpressRequest) {
+    return this.authService.register(registerDto, acceptanceMeta(req));
   }
 
   @Post('login')
@@ -260,8 +267,8 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 400, description: 'Invalid or expired reset token' })
-  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto) {
-    return this.authService.resetPassword(resetPasswordDto);
+  async resetPassword(@Body() resetPasswordDto: ResetPasswordDto, @Request() req: ExpressRequest) {
+    return this.authService.resetPassword(resetPasswordDto, acceptanceMeta(req));
   }
 
   @UseGuards(JwtAuthGuard)

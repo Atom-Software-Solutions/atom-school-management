@@ -255,20 +255,49 @@ export class LegalService {
     if (actor.accountRole === 'SUPER_ADMIN' || !ACCEPTING_ROLES.includes(actor.role)) {
       throw new ForbiddenException('Your account does not need to accept these terms');
     }
-    const docs = await this.publishedDocs();
-    const problem = staleAcceptance(USER_DOCUMENTS, requirements(docs, new Date()), body.documentIds);
+    if (!(await this.validateUserAcceptance(body.documentIds, true))) {
+      throw new BadRequestException('There are no terms to accept right now.');
+    }
+    await this.recordUserAcceptance({ userId: actor.id, schoolId: actor.schoolId ?? null, documentIds: body.documentIds, meta });
+    return this.status(actor);
+  }
+
+  /**
+   * Checks a user-level acceptance (Acceptable Use Policy, Privacy Policy) before it is recorded,
+   * e.g. on Register or when an invited user sets their first password.
+   * Returns false when there is nothing to record (no user documents published, or none given and
+   * not `required`); true when `documentIds` are exactly the current versions. Throws otherwise.
+   */
+  async validateUserAcceptance(documentIds: string[] | undefined | null, required: boolean): Promise<boolean> {
+    const reqs = requirements(await this.publishedDocs(), new Date());
+    if (!USER_DOCUMENTS.some((t) => reqs.has(t))) return false;
+    if (!documentIds?.length) {
+      if (required) {
+        throw new BadRequestException('Please accept the Acceptable Use Policy and confirm you have read the Privacy Policy.');
+      }
+      return false;
+    }
+    const problem = staleAcceptance(USER_DOCUMENTS, reqs, documentIds);
     if (problem) throw new BadRequestException(problem);
-    await this.prisma.userAgreement.createMany({
-      data: body.documentIds.map((document_id) => ({
-        user_id: actor.id,
+    return true;
+  }
+
+  /** Records a validated user-level acceptance (inside the caller's transaction when given). */
+  async recordUserAcceptance(
+    params: { userId: string; schoolId: string | null; documentIds: string[]; meta: AcceptanceMeta },
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    await db.userAgreement.createMany({
+      data: params.documentIds.map((document_id) => ({
+        user_id: params.userId,
         document_id,
-        school_id: actor.schoolId,
-        ip_address: meta.ip?.slice(0, 100) ?? null,
-        user_agent: meta.userAgent?.slice(0, 500) ?? null,
+        school_id: params.schoolId,
+        ip_address: params.meta.ip?.slice(0, 100) ?? null,
+        user_agent: params.meta.userAgent?.slice(0, 500) ?? null,
       })),
       skipDuplicates: true,
     });
-    return this.status(actor);
   }
 
   /**
