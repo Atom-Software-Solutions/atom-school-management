@@ -130,8 +130,9 @@ export class GuardiansService {
         data: {
             firstName?: string;
             lastName?: string;
-            email?: string;
-            phone?: string;
+            /** null clears it; undefined leaves it as it is */
+            email?: string | null;
+            phone?: string | null;
         },
         adminUserId: string,
     ) {
@@ -139,13 +140,19 @@ export class GuardiansService {
         if (!guardian) throw new NotFoundException('Guardian not found');
         await this.assertIsAdminOfSchool(guardian.school_id, adminUserId);
 
+        const email = data.email === undefined ? guardian.email : data.email;
+        const phone = data.phone === undefined ? guardian.phone : data.phone;
+        if (!email && !phone) {
+            throw new BadRequestException('Keep a phone number or an email address so the school can reach this guardian.');
+        }
+
         return this.prisma.guardian.update({
             where: { id },
             data: {
                 first_name: data.firstName ?? undefined,
                 last_name: data.lastName ?? undefined,
-                email: data.email ?? undefined,
-                phone: data.phone ?? undefined,
+                email,
+                phone,
             },
         });
     }
@@ -180,9 +187,15 @@ export class GuardiansService {
             throw new NotFoundException('Student not found');
         }
         await this.assertIsAdminOfSchool(student.school_id, adminUserId);
+        if (!data.phone && !data.email) {
+            throw new BadRequestException('Add a phone number or an email address so the school can reach this guardian.');
+        }
 
         // Create guardian and link within a transaction to enforce single primary
         return this.prisma.$transaction(async (tx) => {
+            // A student's first guardian is their primary contact
+            const hasPrimary = await tx.studentGuardian.count({ where: { student_id: student.id, is_primary: true } });
+            const isPrimary = data.is_primary ?? hasPrimary === 0;
             const guardian = await tx.guardian.create({
                 data: {
                     school_id: student.school_id,
@@ -193,7 +206,7 @@ export class GuardiansService {
                 },
             });
 
-            if (data.is_primary) {
+            if (isPrimary) {
                 // unset existing primary guardian for this student
                 await tx.studentGuardian.updateMany({
                     where: { student_id: student.id, is_primary: true },
@@ -206,7 +219,7 @@ export class GuardiansService {
                     student_id: student.id,
                     guardian_id: guardian.id,
                     relation: data.relation,
-                    is_primary: data.is_primary ?? false,
+                    is_primary: isPrimary,
                 },
             });
 
@@ -226,6 +239,29 @@ export class GuardiansService {
 
         // Delete the guardian
         return this.prisma.guardian.delete({ where: { id } });
+    }
+
+    /**
+     * Unlinks a guardian from one student; the guardian stays on their other children's records.
+     * If they were the primary contact, the longest-linked remaining guardian takes over.
+     */
+    async removeFromStudent(studentId: string, guardianId: string, adminUserId: string) {
+        const student = await this.prisma.student.findUnique({ where: { id: studentId } });
+        if (!student || student.deleted_at) throw new NotFoundException('Student not found');
+        await this.assertIsAdminOfSchool(student.school_id, adminUserId);
+
+        const key = { student_id_guardian_id: { student_id: studentId, guardian_id: guardianId } };
+        const link = await this.prisma.studentGuardian.findUnique({ where: key });
+        if (!link) throw new NotFoundException('Guardian is not linked to this student');
+
+        await this.prisma.$transaction(async (tx) => {
+            await tx.studentGuardian.delete({ where: key });
+            if (link.is_primary) {
+                const next = await tx.studentGuardian.findFirst({ where: { student_id: studentId }, orderBy: { created_at: 'asc' } });
+                if (next) await tx.studentGuardian.update({ where: { id: next.id }, data: { is_primary: true } });
+            }
+        });
+        return { message: 'Guardian removed from this student' };
     }
 
     async setPrimaryGuardian(studentId: string, guardianId: string, adminUserId: string) {

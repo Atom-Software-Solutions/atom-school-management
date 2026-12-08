@@ -300,6 +300,7 @@ export class AuthService {
       data: {
         user_id: user.id,
         jti,
+        kind: 'REFRESH',
         is_active: true,
         expires_at: expiresAt,
         ip_address: ipAddress,
@@ -343,7 +344,7 @@ export class AuthService {
       const newRefreshToken = await this.generateRefreshToken(user);
 
       // Revoke old refresh token session
-      await this.revokeSessionByJti(payload.jti);
+      await this.revokeSessionByJti(payload.jti, 'ROTATED');
 
       return {
         access_token: accessToken,
@@ -454,7 +455,7 @@ export class AuthService {
     // Revoke all existing sessions for security
     await this.prisma.session.updateMany({
       where: { user_id: user.id, is_active: true },
-      data: { is_active: false, revoked_at: new Date() },
+      data: { is_active: false, revoked_at: new Date(), ended_reason: 'PASSWORD_CHANGED' },
     });
 
     return {
@@ -496,12 +497,13 @@ export class AuthService {
     return { message: 'Password has been changed successfully' };
   }
 
-  async revokeSessionByJti(jti?: string) {
+  /** Ends a session; reason shows in the support activity view (signing out by default). */
+  async revokeSessionByJti(jti?: string, reason: 'SIGNED_OUT' | 'ROTATED' = 'SIGNED_OUT') {
     if (!jti) return;
     await this.prisma.session
       .update({
         where: { jti },
-        data: { is_active: false, revoked_at: new Date() },
+        data: { is_active: false, revoked_at: new Date(), ended_reason: reason },
       })
       .catch(() => undefined);
   }

@@ -473,9 +473,21 @@ model Session {
   created_at DateTime  @default(now())
   expires_at DateTime
   revoked_at DateTime?
+  /// ACCESS (a sign-in, used on every request) or REFRESH (token to get a new one)
+  kind           String    @default("ACCESS")
+  /// Last signed-in request (written at most every 2 minutes)
+  last_active_at DateTime?
+  /// Time actually active: gaps over 30 minutes between requests aren't counted
+  active_seconds Int       @default(0)
+  /// The school the user was last working in
+  last_school_id String?
+  /// SIGNED_OUT | PASSWORD_CHANGED | REVOKED (null = still on, or ran out)
+  ended_reason   String?
   user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
+  @@index([kind, last_active_at])
+  @@index([created_at])
   @@schema("user_mgt")
 }
 
@@ -1293,4 +1305,65 @@ model CreditLedgerEntry {
   @@unique([school_id, kind, bucket, reference])
   @@index([school_id, created_at])
   @@schema("subscription_mgt")
+}
+
+/// Who moved a student between classes, and when: promote, repeat (retain), complete, and undo.
+model PlacementEvent {
+  id                 String    @id @default(uuid())
+  school_id          String
+  student_id         String
+  /// PROMOTE | RETAIN | COMPLETE | LEAVE
+  action             String
+  from_enrollment_id String
+  to_enrollment_id   String?
+  /// Names as they were at the time (classes and years can be renamed later)
+  from_class         String
+  from_year          String
+  to_class           String?
+  to_year            String?
+  effective_date     DateTime
+  note               String?
+  actor_id           String?
+  created_at         DateTime  @default(now())
+  /// Set when the move was undone
+  undone_at          DateTime?
+  undone_by          String?
+
+  @@index([student_id, created_at])
+  @@index([school_id, created_at])
+  @@index([from_enrollment_id])
+  @@schema("results_mgt")
+}
+
+/// Audit trail: one entry per task a user performed (a change, or viewing sensitive data).
+/// Append-only: a database trigger refuses edits, and deletes until an entry is 2 years old.
+model AuditEvent {
+  id            String   @id @default(uuid())
+  created_at    DateTime @default(now())
+  /// School the task was about (null for platform-wide tasks)
+  school_id     String?
+  actor_id      String?
+  /// Role at that school (or SUPER_ADMIN)
+  actor_role    String?
+  /// A super admin (Atom support): shown to School Admins as "Atom support"
+  actor_support Boolean  @default(false)
+  /// CREATE | UPDATE | DELETE | VIEW | EXPORT | ACTION
+  action        String
+  /// What it was about, e.g. Student, Guardian, Payment
+  entity_type   String?
+  entity_id     String?
+  /// Readable, e.g. "Updated Brenda Nakato's details (phone)"
+  description   String
+  /// Each record changed: model, id, operation, before and after values of changed fields
+  changes       Json?
+  method        String
+  path          String
+  status_code   Int
+  ip_address    String?
+
+  @@index([school_id, created_at])
+  @@index([actor_id, created_at])
+  @@index([entity_type, entity_id])
+  @@index([created_at])
+  @@schema("user_mgt")
 }

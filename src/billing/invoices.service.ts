@@ -1,3 +1,4 @@
+import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
 import {
   BadRequestException,
   Injectable,
@@ -416,8 +417,8 @@ export class InvoicesService {
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: dto.academic_year_id,
-        status: 'active',
-        deleted_at: null,
+        // Invoices for a year go to everyone who attended that year, even if since promoted
+        ...IN_CLASS_THAT_YEAR,
         ...(dto.classroom_definition_id && { classroom_definition_id: dto.classroom_definition_id }),
         ...(dto.student_ids?.length && { student_id: { in: dto.student_ids } }),
         student: { school_id: schoolId, deleted_at: null },
