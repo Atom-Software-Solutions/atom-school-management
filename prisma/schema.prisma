@@ -33,6 +33,7 @@ model School {
   admins            SchoolAdmin[]
   reportCards       ReportCard[]
   subscription      SchoolSubscription?
+  credit_entries    CreditLedgerEntry[]
   chatConversations ChatConversation[]
   supportTickets    SupportTicket[]
   agreements        SchoolAgreement[]
@@ -818,6 +819,8 @@ enum SubscriptionStatus {
 enum MobileMoneyProvider {
   MTN
   AIRTEL
+  /// Recorded by support after an offline payment (bank transfer, cash...)
+  MANUAL
 
   @@schema("subscription_mgt")
 }
@@ -844,21 +847,32 @@ model SubscriptionSettings {
 }
 
 model SubscriptionPlan {
-  id              String   @id @default(uuid())
-  code            String   @unique
-  name            String
-  description     String?
-  price           Decimal  @db.Decimal(14, 2)
-  currency        String   @default("UGX")
+  id                      String   @id @default(uuid())
+  code                    String   @unique
+  name                    String
+  description             String?
+  price                   Decimal  @db.Decimal(14, 2)
+  currency                String   @default("UGX")
   /// Length of one paid period in months (1 = monthly, 4 = per term, 12 = yearly).
-  interval_months Int
-  is_active       Boolean  @default(true)
-  sort_order      Int      @default(0)
-  created_at      DateTime @default(now())
-  updated_at      DateTime @updatedAt
+  interval_months         Int
+  /// Message credits added each month of the subscription (SMS 1 per part, WhatsApp 2; email free)
+  monthly_message_credits Int      @default(0)
+  /// Ask Atom questions per calendar month for the whole school; null = no cap
+  monthly_chat_questions  Int?
+  /// Student cap; null = unlimited
+  max_students            Int?
+  feature_whatsapp        Boolean  @default(false)
+  /// Ask Atom can answer from the school's own data (chat plan Phase 3b)
+  feature_assistant_data  Boolean  @default(false)
+  priority_support        Boolean  @default(false)
+  is_active               Boolean  @default(true)
+  sort_order              Int      @default(0)
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
 
-  subscriptions SchoolSubscription[]
-  payments      SubscriptionPayment[]
+  subscriptions           SchoolSubscription[]
+  scheduled_subscriptions SchoolSubscription[]  @relation("ScheduledPlan")
+  payments                SubscriptionPayment[]
 
   @@index([is_active])
   @@schema("subscription_mgt")
@@ -870,6 +884,10 @@ model SchoolSubscription {
   school_id            String             @unique
   status               SubscriptionStatus @default(TRIALING)
   plan_id              String?
+  /// A downgrade (or a renewal on a cheaper plan) waiting for the current paid period to end
+  scheduled_plan_id    String?
+  /// When the scheduled plan takes over (the end of the current paid period)
+  scheduled_from       DateTime?
   trial_started_at     DateTime
   trial_ends_at        DateTime
   current_period_start DateTime?
@@ -878,14 +896,16 @@ model SchoolSubscription {
   created_at           DateTime           @default(now())
   updated_at           DateTime           @updatedAt
 
-  school   School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
-  plan     SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  payments SubscriptionPayment[]
-  audit    SubscriptionAuditLog[]
+  school         School                 @relation(fields: [school_id], references: [id], onDelete: Restrict)
+  plan           SubscriptionPlan?      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  scheduled_plan SubscriptionPlan?      @relation("ScheduledPlan", fields: [scheduled_plan_id], references: [id], onDelete: Restrict)
+  payments       SubscriptionPayment[]
+  audit          SubscriptionAuditLog[]
 
   @@index([status])
   @@index([trial_ends_at])
   @@index([current_period_end])
+  @@index([scheduled_from])
   @@schema("subscription_mgt")
 }
 
@@ -900,7 +920,12 @@ model SubscriptionPayment {
   currency             String
   interval_months      Int
   provider             MobileMoneyProvider
-  payer_phone          String
+  /// The mobile-money number charged; null for manual payments
+  payer_phone          String?
+  /// Manual payments: BANK_TRANSFER, CASH, MOBILE_MONEY, CHEQUE or OTHER
+  payment_method       String?
+  /// Manual payments: what support wrote when recording it
+  note                 String?
   status               SubscriptionPaymentStatus @default(PENDING)
   idempotency_key      String
   provider_reference   String?
@@ -1213,4 +1238,59 @@ enum LegalDocumentType {
   ACCEPTABLE_USE
 
   @@schema("legal_mgt")
+}
+
+// ==========================================
+// MESSAGE CREDITS (Phase 4b)
+// ==========================================
+
+enum CreditEntryKind {
+  /// The month's plan allowance (+)
+  MONTHLY_ALLOWANCE
+  /// Last month's unused allowance removed (-); allowance does not roll over
+  ALLOWANCE_EXPIRED
+  /// Credits bought (+); never expire
+  TOPUP
+  /// Held when a send starts (-)
+  RESERVE
+  /// Held credits given back: the send failed or used less (+)
+  RELEASE
+  /// Held credits actually used; written with a matching RELEASE so the balance only moves once
+  SPEND
+  /// Support correction (+/-), always with a reason
+  ADJUSTMENT
+
+  @@schema("subscription_mgt")
+}
+
+enum CreditBucket {
+  /// This month's plan allowance: used first, expires at month end
+  ALLOWANCE
+  /// Bought or support-granted credits: used after the allowance, never expire
+  TOPUP
+
+  @@schema("subscription_mgt")
+}
+
+/// Append-only: balance = sum(amount) per bucket. Rows are never updated.
+model CreditLedgerEntry {
+  id            String          @id @default(uuid())
+  school_id     String
+  amount        Int
+  kind          CreditEntryKind
+  bucket        CreditBucket
+  /// Kampala month "YYYY-MM" for MONTHLY_ALLOWANCE / ALLOWANCE_EXPIRED (the monthly grant happens once)
+  period_key    String?
+  /// The send (or payment) this entry belongs to; ties RESERVE to its RELEASE/SPEND
+  reference     String?
+  actor_user_id String?
+  reason        String?
+  created_at    DateTime        @default(now())
+
+  school School @relation(fields: [school_id], references: [id], onDelete: Cascade)
+
+  @@unique([school_id, kind, bucket, period_key])
+  @@unique([school_id, kind, bucket, reference])
+  @@index([school_id, created_at])
+  @@schema("subscription_mgt")
 }

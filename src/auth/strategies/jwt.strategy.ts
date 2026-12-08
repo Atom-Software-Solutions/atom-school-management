@@ -8,6 +8,7 @@ import { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestContext } from '../../common/request-context';
 import { LegalService } from '../../legal/legal.service';
+import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
 /** Roles that aren't tied to school memberships. */
 const NON_MEMBER_ROLES = ['SUPER_ADMIN', 'PARENT', 'STUDENT'];
@@ -38,6 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private usersService: UsersService,
     private prisma: PrismaService,
     private legal: LegalService,
+    private subscriptions: SubscriptionsService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -104,10 +106,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     RequestContext.set({ userId: user.id, schoolId, role, platform: user.role === 'SUPER_ADMIN' });
 
     // Terms past their deadline block everything except sign-in, the terms and support
+    const path = String((req as any)?.originalUrl ?? (req as any)?.url ?? '');
     await this.legal.assertAccepted(
       { id: user.id, role, accountRole: user.role, createdAt: user.created_at, schoolId },
-      String((req as any)?.originalUrl ?? (req as any)?.url ?? ''),
+      path,
     );
+    // Read-only once the subscription's grace period has ended (only when SUBSCRIPTION_ENFORCEMENT is on)
+    await this.subscriptions.assertWritable({
+      schoolId,
+      accountRole: user.role,
+      method: String((req as any)?.method ?? 'GET'),
+      path,
+    });
 
     // Return user object without sensitive fields
     return {

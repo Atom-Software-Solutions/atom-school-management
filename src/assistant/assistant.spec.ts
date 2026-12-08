@@ -94,7 +94,7 @@ function setup(turns: any[] | Error) {
     school: { findUnique: jest.fn(async () => ({ name: 'Kira High' })) },
   };
   const tickets: any = { create: jest.fn(async () => ({ number: 1042 })) };
-  const service = new AssistantService(prisma, tickets, { get: () => 'key' } as any);
+  const service = new AssistantService(prisma, tickets, { get: () => 'key' } as any, { assertChatQuestionAllowed: jest.fn().mockResolvedValue(undefined) } as any, { notifySoon: jest.fn() } as any);
   const stream = jest.fn();
   if (turns instanceof Error) stream.mockImplementation(() => {
     throw turns;

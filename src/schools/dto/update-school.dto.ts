@@ -30,9 +30,9 @@ export class UpdateSchoolDto {
   @MinLength(3, { message: 'Address must be at least 3 characters' })
   address?: string;
 
+  /** An image uploaded through Atom (see uploads), or empty to remove the logo */
   @IsString()
   @IsOptional()
-  @MinLength(3, { message: 'Logo URL must be at least 3 characters' })
   logoUrl?: string;
 
   @IsString()

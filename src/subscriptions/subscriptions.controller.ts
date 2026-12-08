@@ -4,14 +4,17 @@ import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto } from './dto/subscription.dto';
+import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto, AdjustCreditsDto, ChangePlanDto } from './dto/subscription.dto';
+import { CreditsService } from './credits.service';
+import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
+import { UsageWarningsService } from './usage-warnings.service';
 
 /** What a school sees about its own platform subscription. */
 @ApiTags('subscription')
 @Controller('schools/:schoolId/subscription')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class SchoolSubscriptionController {
   constructor(private readonly subs: SubscriptionsService, private readonly access: SchoolAccessService) {}
 
@@ -22,13 +25,40 @@ export class SchoolSubscriptionController {
   }
 }
 
+/** The school's plan limits, this month's usage and message credits. */
+@ApiTags('subscription')
+@Controller('schools/:schoolId')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
+export class SchoolUsageController {
+  constructor(
+    private readonly entitlements: EntitlementsService,
+    private readonly creditsService: CreditsService,
+    private readonly warnings: UsageWarningsService,
+    private readonly access: SchoolAccessService,
+  ) {}
+
+  @Get('usage')
+  async usage(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    await this.access.assertCanRead(schoolId, req.user);
+    const [usage, current] = await Promise.all([this.entitlements.usage(schoolId), this.warnings.current(schoolId)]);
+    return { ...usage, warnings: current.warnings, has_topup: current.hasTopup };
+  }
+
+  @Get('credits')
+  async credits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    await this.access.assertCanRead(schoolId, req.user);
+    return this.creditsService.summary(schoolId);
+  }
+}
+
 /** Platform-operator administration. SUPER_ADMIN only. */
 @ApiTags('platform-subscriptions')
 @Controller('platform')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SUPER_ADMIN')
 export class PlatformSubscriptionsController {
-  constructor(private readonly subs: SubscriptionsService) {}
+  constructor(private readonly subs: SubscriptionsService, private readonly credits: CreditsService) {}
 
   @Get('subscription-settings')
   getSettings(@Request() req) {
@@ -89,5 +119,39 @@ export class PlatformSubscriptionsController {
   extendTrial(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: ExtendTrialDto, @Request() req) {
     assertIsSuperAdmin(req.user);
     return this.subs.extendTrial(schoolId, dto, req.user.id);
+  }
+
+  /** A payment received outside the app (bank transfer, cash...): activates or extends the subscription. Audited. */
+  @Post('subscriptions/:schoolId/manual-payment')
+  recordManualPayment(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: RecordManualPaymentDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.recordManualPayment(schoolId, dto, req.user.id);
+  }
+
+  /** What a plan change would cost and when it would start. */
+  @Get('subscriptions/:schoolId/plan-change-quote')
+  quotePlanChange(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Query('planId') planId: string, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.quotePlanChange(schoolId, planId);
+  }
+
+  /** Upgrade now (difference recorded as a payment), downgrade at renewal, or cancel a waiting downgrade. Audited. */
+  @Post('subscriptions/:schoolId/change-plan')
+  changePlan(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: ChangePlanDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.subs.changePlan(schoolId, dto, req.user.id);
+  }
+
+  /** Support adds (or removes) never-expiring message credits, with a reason. */
+  @Post('subscriptions/:schoolId/credits/adjust')
+  adjustCredits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: AdjustCreditsDto, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.credits.adjust(schoolId, dto.amount, dto.reason, req.user.id);
+  }
+
+  @Get('subscriptions/:schoolId/credits')
+  schoolCredits(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
+    assertIsSuperAdmin(req.user);
+    return this.credits.summary(schoolId);
   }
 }

@@ -9,6 +9,7 @@ import {
   UseGuards,
   Request,
   ForbiddenException,
+  BadRequestException,
   ValidationPipe,
 } from '@nestjs/common';
 import {
@@ -27,6 +28,7 @@ import { UpdateSettingsDto } from './dto/update-settings.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard, Roles } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
+import { cloudinaryConfig, imageUrlProblem } from '../uploads/cloudinary.logic';
 
 @ApiTags('schools')
 @Controller('schools')
@@ -133,6 +135,11 @@ export class SchoolsController {
     @Request() req: AuthenticatedRequest,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
+    if (updateSchoolDto.logoUrl !== undefined) {
+      // Only this school's own uploaded logo (or empty, to remove it)
+      const problem = imageUrlProblem(updateSchoolDto.logoUrl, id, cloudinaryConfig(process.env));
+      if (problem) throw new BadRequestException(problem);
+    }
     const userRole = req.user.role;
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.update(id, updateSchoolDto);

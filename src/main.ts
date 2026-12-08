@@ -4,6 +4,8 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import * as bcrypt from 'bcrypt';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
@@ -68,6 +70,11 @@ async function ensureSuperAdmin(prisma: PrismaService) {
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.set('trust proxy', 1); // or true
+
+  // Public files (e.g. the Atom logo for emails) at /static/<file>. public/ sits at the project
+  // root: one level up from src/ (Vercel, ts-node) or two from dist/src/ (built).
+  const publicDir = [join(__dirname, '..', 'public'), join(__dirname, '..', '..', 'public')].find((d) => existsSync(d));
+  if (publicDir) app.useStaticAssets(publicDir, { prefix: '/static/', maxAge: '7d' });
 
   // Get PrismaService to initialize SUPER_ADMIN
   const prismaService = app.get(PrismaService);

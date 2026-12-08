@@ -274,7 +274,7 @@ export class StudentsService {
     if (data.status !== undefined) updateData.status = data.status;
     if (data.religion !== undefined) updateData.religion = data.religion;
     if (data.address !== undefined) updateData.address = data.address;
-    if (data.avatarUrl !== undefined) updateData.avatar_url = data.avatarUrl;
+    if (data.avatarUrl !== undefined) updateData.avatar_url = data.avatarUrl || null;
     if (data.dateOfBirth !== undefined) {
       const raw = (data.dateOfBirth ?? '').toString().trim();
       updateData.date_of_birth = raw ? new Date(raw) : null;
@@ -1364,7 +1364,31 @@ export class StudentsService {
       });
     }
     (student as any).guardians = guardians;
+    (student as any).current_enrollment = await this.currentEnrollment(student.id);
     return student;
+  }
+
+  /**
+   * The class the student is in now: their active enrollment in the academic year running
+   * today, or else in the most recent year. Null if they aren't enrolled anywhere.
+   */
+  private async currentEnrollment(studentId: string, now = new Date()) {
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { student_id: studentId, deleted_at: null, status: 'active' },
+      select: {
+        id: true,
+        start_date: true,
+        type: true,
+        classroom_definition: { select: { id: true, name: true, level: true } },
+        academic_year: { select: { id: true, name: true, start_date: true, end_date: true, status: true } },
+      },
+      orderBy: [{ academic_year: { start_date: 'desc' } }, { start_date: 'desc' }],
+    });
+    return (
+      enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ??
+      enrollments[0] ??
+      null
+    );
   }
 
   async findByIdentity(schoolId: string, identity: string, userId: string) {

@@ -1454,11 +1454,13 @@ export class ResultsService {
             first_name: true,
             last_name: true,
             student_no: true,
+            avatar_url: true,
           },
         },
         school: {
           select: {
             name: true,
+            logo_url: true,
           },
         },
       },

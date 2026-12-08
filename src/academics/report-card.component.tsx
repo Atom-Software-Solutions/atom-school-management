@@ -1,4 +1,6 @@
 import React from 'react';
+import { reportCardImage } from './report-card-images';
+import { AvatarPlaceholder } from './report-card-avatar';
 
 // Type definitions
 export interface ReportCardConfig {
@@ -15,6 +17,8 @@ export interface ReportCardData {
         name: string;
         contact: string;
         motto: string;
+        /** The school's uploaded logo, if any */
+        logoUrl?: string | null;
     };
     term: {
         name: string;
@@ -26,6 +30,8 @@ export interface ReportCardData {
         regNo: string;
         class: string;
         stream: string;
+        /** The student's photo, if any */
+        photoUrl?: string | null;
     };
     subjects: Array<{
         name: string;
@@ -74,6 +80,8 @@ function Header({
     term: ReportCardData['term'];
     student: ReportCardData['student'];
 }) {
+    const logo = reportCardImage(school.logoUrl, 'logo');
+    const photo = reportCardImage(student.photoUrl, 'photo');
     return (
         <div style={{
             display: 'flex',
@@ -99,10 +107,12 @@ function Header({
                     borderRadius: '4px',
                     fontSize: '12px',
                     color: '#6b7280',
-                    border: '1px solid #ccc',
-                    marginRight: '16px'
+                    border: logo ? 'none' : '1px solid #ccc',
+                    marginRight: '16px',
+                    overflow: 'hidden',
+                    ...(logo ? { backgroundColor: 'transparent' } : {})
                 }}>
-                    Logo
+                    {logo ? <img src={logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : 'Logo'}
                 </div>
                 <div style={{
                     flex: 1,
@@ -144,8 +154,7 @@ function Header({
                     marginLeft: '16px',
                     overflow: 'hidden'
                 }}>
-                    {/* Replace below with <img src={student.avatarUrl} ... /> if available */}
-                    Avatar
+                    {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <AvatarPlaceholder />}
                 </div>
             </div>
             <div style={{

@@ -1,7 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { existsSync } from 'fs';
 import * as nodemailer from 'nodemailer';
+import { join } from 'path';
 import { SendEmailDto } from './dto/send-email.dto';
+
+/** The Atom logo, sent inside each email (public/ at the project root: one up from src/, two from dist/src/). */
+const LOGO_CID = 'atom-logo@atom';
+const LOGO_PATH = [
+  join(__dirname, '..', '..', 'public', 'atom-logo-email.png'),
+  join(__dirname, '..', '..', '..', 'public', 'atom-logo-email.png'),
+].find((p) => existsSync(p));
+
+/** Puts the logo above an email's HTML (once). */
+export function withLogo(html: string, logoAvailable = !!LOGO_PATH): string {
+  if (!logoAvailable || html.includes(`cid:${LOGO_CID}`)) return html;
+  return (
+    `<div style="text-align: center; padding: 16px 0 4px;">` +
+    `<img src="cid:${LOGO_CID}" alt="Atom School Management" width="180" style="width: 180px; max-width: 60%; height: auto; border: 0;" />` +
+    `</div>` +
+    html
+  );
+}
 
 @Injectable()
 export class EmailService {
@@ -91,8 +111,9 @@ export class EmailService {
           ...(replyTo ? { replyTo } : {}),
           to,
           subject,
-          html,
+          html: html ? withLogo(html) : html,
           text,
+          attachments: html && LOGO_PATH ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID }] : undefined,
         });
 
         // Accepted by our SMTP server is not the same as delivered: a recipient server can still
@@ -214,7 +235,7 @@ export class EmailService {
     token: string,
     options: { schoolName?: string | null; reason?: 'new' | 'restored'; expiresInHours?: number } = {},
   ): Promise<void> {
-    const url = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000')}/forgot-password?token=${token}&invite=1`;
+    const url = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000').replace(/\/+$/, '')}/forgot-password?token=${token}&invite=1`;
     const restored = options.reason === 'restored';
     const hours = options.expiresInHours ?? 72;
     const subject = restored ? 'Your Atom account has been restored: set a new password' : 'Set your password for Atom';
@@ -252,7 +273,7 @@ export class EmailService {
     firstName: string,
     resetToken: string,
   ): Promise<void> {
-    const resetUrl = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000')}/forgot-password?token=${resetToken}`;
+    const resetUrl = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000').replace(/\/+$/, '')}/forgot-password?token=${resetToken}`;
     const subject = 'Password Reset Request';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -363,7 +384,7 @@ export class EmailService {
         <h1 style="color: #333; text-align: center;">Verify Your Email</h1>
         <p style="color: #666; font-size: 16px;">Hello ${firstName},</p>
         <p style="color: #666; font-size: 16px;">
-          Thank you for registering with SchoolPay+! Please click the button below to verify your email address.
+          Thank you for registering with Atom. Please click the button below to verify your email address.
         </p>
         <div style="text-align: center; margin: 30px 0;">
           <a href="${verificationUrl}" style="display: inline-block; padding: 12px 30px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 5px; font-weight: bold;">
@@ -377,7 +398,7 @@ export class EmailService {
           ${verificationUrl}
         </p>
         <p style="color: #999; font-size: 12px; margin-top: 30px;">
-          This link will expire in 24 hours. If you didn't create an account with SchoolPay+, please ignore this email.
+          If you didn't create an Atom account, you can ignore this email. Every verification link we've sent you works until your email is verified.
         </p>
       </div>
     `;

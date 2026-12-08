@@ -1,4 +1,5 @@
 import { assertActingSchool } from '../common/request-context';
+import { addDefaultTermTemplates } from '../academics/default-term-templates';
 import {
   ConflictException,
   ForbiddenException,
@@ -61,7 +62,7 @@ export class SchoolsService {
       throw new ForbiddenException('Sign in to create a school');
     }
 
-    // Create the school, its one platform trial and (once published) its acceptance of the
+    // Create the school, its one platform trial, its default term templates and (once published) its acceptance of the
     // terms together, so a school can never exist without them.
     const school = await this.prisma.$transaction(async (tx) => {
       const created = await tx.school.create({
@@ -80,6 +81,7 @@ export class SchoolsService {
       },
       });
       await this.subscriptions.startTrial(created.id, creatorUserId, tx);
+      await addDefaultTermTemplates(tx, created.id);
       if (acceptsTerms) {
         await this.legal.recordSchoolAcceptance(
           { schoolId: created.id, actorId: creatorUserId!, body: createSchoolDto.terms!, meta },
@@ -213,7 +215,7 @@ export class SchoolsService {
     if (updateSchoolDto.address !== undefined)
       updateData.address = updateSchoolDto.address;
     if (updateSchoolDto.logoUrl !== undefined)
-      updateData.logo_url = updateSchoolDto.logoUrl;
+      updateData.logo_url = updateSchoolDto.logoUrl || null;
     if (updateSchoolDto.currency)
       updateData.currency = updateSchoolDto.currency;
     if (updateSchoolDto.timeZone)

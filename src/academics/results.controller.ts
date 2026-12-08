@@ -124,6 +124,7 @@ export class ResultsController {
         name: reportCardData.school.name,
         contact: reportCardData.school.contact || '',
         motto: reportCardData.school.motto || '',
+        logoUrl: reportCardData.school.logoUrl ?? null,
       },
       term: {
         name: reportCardData.term.name,
@@ -133,6 +134,7 @@ export class ResultsController {
       student: {
         name: reportCardData.student.name,
         regNo: reportCardData.student.regNo,
+        photoUrl: reportCardData.student.photoUrl ?? null,
         class: reportCardData.student.class || '',
         stream: reportCardData.student.stream || '',
       },

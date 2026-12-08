@@ -1,3 +1,6 @@
+import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
+import { CreditsService } from '../subscriptions/credits.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { LegalService } from '../legal/legal.service';
 import { SupportTicketsService } from '../support/support-tickets.service';
 import {
@@ -68,6 +71,9 @@ export class JobsController {
     private readonly lifecycle: AccountLifecycleService,
     private readonly tickets: SupportTicketsService,
     private readonly legal: LegalService,
+    private readonly subscriptions: SubscriptionsService,
+    private readonly credits: CreditsService,
+    private readonly usageWarnings: UsageWarningsService,
   ) {}
 
   @Get('daily-cleanup')
@@ -83,6 +89,12 @@ export class JobsController {
     const ticketEmailsRetried = await this.tickets.retryUnsentEmails();
     // Terms: remind School Admins whose school still has to accept (terms plan, Phase 3)
     const termsRemindersSent = await this.legal.sendDeadlineReminders();
-    return { ...cleanup, ticketEmailsRetried, termsRemindersSent };
+    // Subscriptions: update statuses (trial -> past due -> read-only) and send renewal reminders
+    const subscriptions = await this.subscriptions.runDaily();
+    // Message credits: each school's allowance for the month (once; unused allowance doesn't roll over)
+    const credits = await this.credits.runMonthly();
+    // Usage: email School Admins at 80% / 100% of the month's credits or Ask Atom questions (once each)
+    const warnings = await this.usageWarnings.runDaily();
+    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings };
   }
 }

@@ -1,3 +1,5 @@
+import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
+import { EntitlementsService } from '../subscriptions/entitlements.service';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   ForbiddenException,
@@ -63,6 +65,8 @@ export class AssistantService {
     private readonly prisma: PrismaService,
     private readonly tickets: SupportTicketsService,
     private readonly config: ConfigService,
+    private readonly entitlements: EntitlementsService,
+    private readonly usageWarnings: UsageWarningsService,
   ) {}
 
   /** Created on first use so the app still starts without a key (chat then opens a ticket). */
@@ -165,6 +169,8 @@ export class AssistantService {
     assertChatUser(user);
     const conv = await this.ownConversation(user, conversationId);
     await this.assertWithinLimit(user.id);
+    // The school's monthly allowance, shared by all its staff (the hourly limit above stays per person)
+    await this.entitlements.assertChatQuestionAllowed(user.schoolId);
 
     const earlier = await this.prisma.chatMessage.findMany({
       where: { conversation_id: conversationId },
@@ -176,6 +182,8 @@ export class AssistantService {
       data: { conversation_id: conversationId, role: 'USER', content: question, page: page ?? null },
       select: { id: true },
     });
+    // Warn the School Admins if this question took the school to 80% or 100% of its month
+    this.usageWarnings.notifySoon(user.schoolId);
     await this.prisma.chatConversation.update({
       where: { id: conversationId },
       data: conv.title ? { updated_at: new Date() } : { title: conversationTitle(question) },
