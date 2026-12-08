@@ -105,6 +105,8 @@ const NAMED_TASKS: { method: string; path: RegExp; text: (c: Change[]) => string
   { method: 'POST', path: /^\/api\/students\/[^/]+\/promote$/, text: (c) => `Promoted ${firstLabel(c, 'Student') ?? 'a student'}` },
   { method: 'POST', path: /^\/api\/students\/[^/]+\/retain$/, text: (c) => `Kept ${firstLabel(c, 'Student') ?? 'a student'} in the same class (repeat)` },
   { method: 'POST', path: /^\/api\/students\/[^/]+\/leave$/, text: (c) => `Marked ${firstLabel(c, 'Student') ?? 'a student'} as left the school` },
+  { method: 'POST', path: /^\/api\/platform\/activity\/sessions\/[^/]+\/revoke$/, text: (c) => `Signed out a session of ${firstLabel(c, 'Session') ?? 'a user'}` },
+  { method: 'POST', path: /^\/api\/platform\/activity\/users\/[^/]+\/revoke-all$/, text: (c) => `Signed ${firstLabel(c, 'Session') ?? 'a user'} out everywhere` },
 ];
 const firstLabel = (c: Change[], model: string) => c.find((x) => x.model === model && x.label)?.label ?? null;
 

@@ -391,6 +391,11 @@ export class AccountLifecycleService {
       where: { created_at: { lt: new Date(now.getTime() - SIGN_IN_RETENTION_DAYS * 24 * 60 * 60 * 1000) } },
     });
 
+    // Failed sign-ins are kept 90 days, like sign-ins
+    const failedSignIns = await this.prisma.loginAttempt.deleteMany({
+      where: { created_at: { lt: new Date(now.getTime() - SIGN_IN_RETENTION_DAYS * 24 * 60 * 60 * 1000) } },
+    });
+
     // Audit entries are kept 2 years (the database refuses to delete newer ones)
     const audit = await this.prisma.auditEvent.deleteMany({
       where: { created_at: { lt: new Date(Date.UTC(now.getUTCFullYear() - AUDIT_RETENTION_YEARS, now.getUTCMonth(), now.getUTCDate())) } },
@@ -402,6 +407,7 @@ export class AccountLifecycleService {
       chatsDeleted: chats.count,
       signInsDeleted: sessions.count,
       auditEntriesDeleted: audit.count,
+      failedSignInsDeleted: failedSignIns.count,
     };
   }
 

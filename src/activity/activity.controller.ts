@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Request, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Request, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -21,5 +21,23 @@ export class ActivityController {
   sessions(@Param('userId') userId: string, @Request() req: any) {
     assertIsSuperAdmin(req.user);
     return this.activity.sessions(userId);
+  }
+
+  @Get('failures')
+  failures(@Request() req: any) {
+    assertIsSuperAdmin(req.user);
+    return this.activity.recentFailures();
+  }
+
+  @Post('sessions/:sessionId/revoke')
+  revoke(@Param('sessionId') sessionId: string, @Request() req: any) {
+    assertIsSuperAdmin(req.user);
+    return this.activity.revokeSession(sessionId);
+  }
+
+  @Post('users/:userId/revoke-all')
+  revokeAll(@Param('userId') userId: string, @Request() req: any) {
+    assertIsSuperAdmin(req.user);
+    return this.activity.revokeAll(userId);
   }
 }
