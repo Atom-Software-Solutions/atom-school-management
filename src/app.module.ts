@@ -24,6 +24,8 @@ import { StudentsModule } from './students/students.module';
 import { UsersModule } from './users/users.module';
 import { UploadsModule } from './uploads/uploads.module';
 import { PromotionsModule } from './promotions/promotions.module';
+import { ActivityModule } from './activity/activity.module';
+import { AuditModule } from './audit/audit.module';
 
 @Module({
   imports: [
@@ -50,6 +52,8 @@ import { PromotionsModule } from './promotions/promotions.module';
     LegalModule,
     UploadsModule,
     PromotionsModule,
+    ActivityModule,
+    AuditModule,
   ],
   controllers: [AppController],
   providers: [AppService],

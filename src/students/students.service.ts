@@ -1,3 +1,4 @@
+import { LEAVE_REASON_LABELS, type LeaveReason, standingOf } from './student-standing';
 import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
 import { assertActingSchool } from '../common/request-context';
 import {
@@ -142,6 +143,78 @@ export class StudentsService {
       where: { school_id: schoolId, deleted_at: null },
       orderBy: { created_at: 'desc' },
     });
+  }
+
+  /** Every student with where they stand now (in a class / not enrolled / completed / left). */
+  async directory(schoolId: string, adminUserId: string, now = new Date()) {
+    await this.assertIsAdminOfSchool(schoolId, adminUserId);
+    const students = await this.prisma.student.findMany({
+      where: { school_id: schoolId, deleted_at: null },
+      orderBy: { created_at: 'desc' },
+      include: {
+        enrollments: {
+          where: { deleted_at: null },
+          select: {
+            status: true,
+            start_date: true,
+            end_date: true,
+            classroom_definition: { select: { name: true } },
+            academic_year: { select: { name: true, start_date: true, end_date: true } },
+          },
+        },
+      },
+    });
+    return students.map(({ enrollments, ...student }) => ({ ...student, placement: standingOf(enrollments, now) }));
+  }
+
+  /**
+   * The student left the school (transfer, drop-out, expulsion). Their current placement ends as
+   * withdrawn on that date (they drop off current class lists and new invoices); any placement in a
+   * later year that hasn't started is removed, since they'll never attend it. History is kept.
+   */
+  async markAsLeft(
+    studentId: string,
+    adminUserId: string,
+    schoolId: string,
+    params: { date: Date; reason: LeaveReason; note?: string },
+  ) {
+    const student = await this.findOwned(studentId, adminUserId);
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
+    if (Number.isNaN(params.date.getTime())) throw new BadRequestException('Choose a valid date');
+    const open = await this.prisma.studentEnrollment.findMany({
+      where: { student_id: student.id, status: 'active', end_date: null, deleted_at: null },
+      include: { classroom_definition: true, academic_year: true },
+      orderBy: { start_date: 'asc' },
+    });
+    if (!open.length) throw new BadRequestException(`${student.first_name} isn't in a class at the moment.`);
+    let attending = open.filter((e) => e.start_date <= params.date);
+    let notStarted = open.filter((e) => e.start_date > params.date);
+    // Leaving before their next class starts (e.g. promoted for next year, transfers in the holidays):
+    // that class is closed as "left" from its start, so the record of where they were going is kept
+    const beforeStart = !attending.length;
+    if (beforeStart) {
+      attending = [notStarted[0]];
+      notStarted = notStarted.slice(1);
+    }
+    const label = LEAVE_REASON_LABELS[params.reason];
+    const reasonText = params.note?.trim() ? `${label}: ${params.note.trim()}` : label;
+    const note = beforeStart ? `${reasonText} (before starting ${attending[0].classroom_definition.name})` : reasonText;
+    await this.prisma.$transaction(async (tx) => {
+      for (const e of attending) {
+        const end = beforeStart ? e.start_date : params.date;
+        await tx.studentEnrollment.update({ where: { id: e.id }, data: { status: 'withdrawn', end_date: end, reason: note } });
+        await tx.placementEvent.create({
+          data: {
+            school_id: schoolId, student_id: student.id, action: 'LEAVE',
+            from_enrollment_id: e.id, from_class: e.classroom_definition.name, from_year: e.academic_year.name,
+            effective_date: params.date, note, actor_id: adminUserId,
+          },
+        });
+      }
+      if (notStarted.length) await tx.studentEnrollment.deleteMany({ where: { id: { in: notStarted.map((e) => e.id) } } });
+      await tx.student.update({ where: { id: student.id }, data: { status: 'inactive' } });
+    });
+    return { left: true, endedPlacements: attending.length, removedFuturePlacements: notStarted.length };
   }
 
   async listUnenrolledStudents(schoolId: string, adminUserId: string) {
@@ -1494,20 +1567,25 @@ export class StudentsService {
     const current =
       enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ?? enrollments[0];
     if (current) return { ...current, status: 'active' as const };
-    // Not in a class now: if their last class was completed (e.g. Senior 4 = O-Level), say so
+    // Not in a class now: say whether their last class was completed (e.g. Senior 4 = O-Level) or they left
     const completed = await this.prisma.studentEnrollment.findFirst({
-      where: { student_id: studentId, deleted_at: null, status: 'completed' },
+      where: { student_id: studentId, deleted_at: null, status: { in: ['completed', 'withdrawn'] } },
       select: {
         id: true,
         start_date: true,
         end_date: true,
         type: true,
+        status: true,
+        reason: true,
         classroom_definition: { select: { id: true, name: true, level: true } },
         academic_year: { select: { id: true, name: true, start_date: true, end_date: true, status: true } },
       },
       orderBy: { end_date: 'desc' },
     });
-    return completed ? { ...completed, status: 'completed' as const } : null;
+    if (!completed) return null;
+    return completed.status === 'withdrawn'
+      ? { ...completed, status: 'left' as const, leftReason: completed.reason }
+      : { ...completed, status: 'completed' as const };
   }
 
   async findByIdentity(schoolId: string, identity: string, userId: string) {

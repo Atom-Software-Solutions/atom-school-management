@@ -68,3 +68,21 @@ describe('assertActingSchool', () => {
     RequestContext.run(() => expect(() => assertActingSchool('B')).not.toThrow(), { platform: true });
   });
 });
+
+describe('activity tracking never breaks sign-in', () => {
+  it('ignores a session it cannot read', () => {
+    const update = jest.fn();
+    const strategy: any = Object.create(JwtStrategy.prototype);
+    strategy.prisma = { session: { update } };
+    expect(() => strategy.trackActivity({ id: 's1' } as any, null)).not.toThrow();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('records activity in the background', () => {
+    const update = jest.fn().mockResolvedValue({});
+    const strategy: any = Object.create(JwtStrategy.prototype);
+    strategy.prisma = { session: { update } };
+    strategy.trackActivity({ id: 's1', created_at: new Date(Date.now() - 5 * 60_000), last_active_at: null, active_seconds: 0, last_school_id: null }, 'sch');
+    expect(update.mock.calls[0][0]).toMatchObject({ where: { id: 's1' }, data: { last_school_id: 'sch', active_seconds: 300 } });
+  });
+});

@@ -1,3 +1,4 @@
+import { LEAVE_REASONS, type LeaveReason } from './student-standing';
 import {
   BadRequestException,
   Body,
@@ -140,6 +141,32 @@ export class StudentsController {
   }
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
+  /** Every student with where they stand now: in a class / not enrolled yet / completed / left */
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
+  @Get('directory')
+  directory(@Query('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
+    return this.studentsService.directory(this.resolveTenantSchoolId(req, schoolId), req.user?.id as string);
+  }
+
+  /** The student left the school (transfer, drop-out, expulsion) */
+  @Post(':id/leave')
+  markAsLeft(
+    @Param('id') id: string,
+    @Query('schoolId') schoolId: string,
+    @Body() body: { date?: string; reason?: string; note?: string },
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!body?.reason || !(LEAVE_REASONS as readonly string[]).includes(body.reason)) {
+      throw new BadRequestException(`Choose a reason: ${LEAVE_REASONS.join(', ')}`);
+    }
+    if (!body.date) throw new BadRequestException('Choose the date they left');
+    return this.studentsService.markAsLeft(id, req.user?.id as string, this.resolveTenantSchoolId(req, schoolId), {
+      date: new Date(body.date),
+      reason: body.reason as LeaveReason,
+      note: body.note,
+    });
+  }
+
   @Get('new')
   listNew(
     @Query('schoolId') schoolId: string,

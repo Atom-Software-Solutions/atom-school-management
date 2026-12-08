@@ -34,6 +34,11 @@ type Tx = Prisma.TransactionClient | PrismaService;
  * daily job that permanently closes them after 6 months. Nothing is erased: a closed
  * record stays in the database but can never be restored. See docs/SYSTEM_CHAT_PLAN.md, Phase 2b.
  */
+/** How long sign-in records (with IP address and location) are kept */
+export const SIGN_IN_RETENTION_DAYS = 90;
+/** How long audit entries are kept */
+export const AUDIT_RETENTION_YEARS = 2;
+
 @Injectable()
 export class AccountLifecycleService {
   private readonly logger = new Logger(AccountLifecycleService.name);
@@ -110,7 +115,7 @@ export class AccountLifecycleService {
       // End their sessions so a token issued for this school stops working now
       await tx.session.updateMany({
         where: { user_id: targetUserId, is_active: true },
-        data: { is_active: false, revoked_at: new Date() },
+        data: { is_active: false, revoked_at: new Date(), ended_reason: 'REVOKED' },
       });
       await this.log(tx, {
         entity: 'USER',
@@ -191,7 +196,7 @@ export class AccountLifecycleService {
       });
       await tx.session.updateMany({
         where: { user_id: userId, is_active: true },
-        data: { is_active: false, revoked_at: now },
+        data: { is_active: false, revoked_at: now, ended_reason: 'REVOKED' },
       });
       await this.log(tx, { entity: 'USER', entity_id: userId, action: 'DELETED', actor_id: actor.id, reason: why });
     });
@@ -360,7 +365,7 @@ export class AccountLifecycleService {
         });
         await tx.session.updateMany({
           where: { user_id: u.id, is_active: true },
-          data: { is_active: false, revoked_at: now },
+          data: { is_active: false, revoked_at: now, ended_reason: 'REVOKED' },
         });
         await this.log(tx, { entity: 'USER', entity_id: u.id, action: 'CLOSED' });
       });
@@ -381,7 +386,23 @@ export class AccountLifecycleService {
       where: { updated_at: { lt: chatRetentionCutoff(now) } },
     });
 
-    return { usersClosed: users.length, schoolsClosed: schools.length, chatsDeleted: chats.count };
+    // Sign-in records (IP address, location) are kept 90 days (activity plan decision)
+    const sessions = await this.prisma.session.deleteMany({
+      where: { created_at: { lt: new Date(now.getTime() - SIGN_IN_RETENTION_DAYS * 24 * 60 * 60 * 1000) } },
+    });
+
+    // Audit entries are kept 2 years (the database refuses to delete newer ones)
+    const audit = await this.prisma.auditEvent.deleteMany({
+      where: { created_at: { lt: new Date(Date.UTC(now.getUTCFullYear() - AUDIT_RETENTION_YEARS, now.getUTCMonth(), now.getUTCDate())) } },
+    });
+
+    return {
+      usersClosed: users.length,
+      schoolsClosed: schools.length,
+      chatsDeleted: chats.count,
+      signInsDeleted: sessions.count,
+      auditEntriesDeleted: audit.count,
+    };
   }
 
 }

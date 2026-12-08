@@ -13,6 +13,8 @@ interface RequestContextStore {
   role?: string;
   /** True for platform roles not tied to a school (SUPER_ADMIN) */
   platform?: boolean;
+  /** Records changed during this request, for its audit entry (see audit/) */
+  auditChanges?: import('../audit/audit.logic').Change[];
 }
 
 const storage = new AsyncLocalStorage<RequestContextStore>();

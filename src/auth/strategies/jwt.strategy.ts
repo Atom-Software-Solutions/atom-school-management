@@ -1,3 +1,4 @@
+import { nextActivity } from '../../activity/activity.logic';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -50,10 +51,25 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
+  /** Records activity on the session for the support view. Any problem here is ignored: sign-in must never fail because of it. */
+  private trackActivity(session: { id: string; created_at: Date; last_active_at: Date | null; active_seconds: number; last_school_id: string | null } | null, schoolId: string | null) {
+    try {
+      if (!session?.id || !(session.created_at instanceof Date)) return;
+      const next = nextActivity(session, new Date());
+      if (!next && !(schoolId && schoolId !== session.last_school_id)) return;
+      void this.prisma.session
+        .update({ where: { id: session.id }, data: { ...(next ?? {}), ...(schoolId ? { last_school_id: schoolId } : {}) } })
+        .catch(() => undefined);
+    } catch {
+      /* tracking is best-effort */
+    }
+  }
+
   async validate(req: Request, payload: JwtPayload): Promise<AuthenticatedUser> {
     // Check active session by jti
+    let session: Awaited<ReturnType<typeof this.prisma.session.findUnique>> = null;
     if (payload.jti) {
-      const session = await this.prisma.session.findUnique({
+      session = await this.prisma.session.findUnique({
         where: { jti: payload.jti },
       });
       if (!session || !session.is_active || session.expires_at < new Date()) {
@@ -104,6 +120,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     RequestContext.set({ userId: user.id, schoolId, role, platform: user.role === 'SUPER_ADMIN' });
+
+    // Time on Atom (support view): in the background, never slowing or failing the request
+    this.trackActivity(session, schoolId);
 
     // Terms past their deadline block everything except sign-in, the terms and support
     const path = String((req as any)?.originalUrl ?? (req as any)?.url ?? '');

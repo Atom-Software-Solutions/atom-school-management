@@ -24,6 +24,8 @@ function setup() {
     user: { ...tx.user, findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     school: { ...tx.school, findFirst: jest.fn(), findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     chatConversation: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    session: { ...tx.session, deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    auditEvent: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $transaction: jest.fn((fn) => fn(tx)),
   };
   const email: any = { sendPasswordResetEmail: jest.fn(), sendSetPasswordEmail: jest.fn(), sendEmail: jest.fn().mockResolvedValue(undefined) };
@@ -207,5 +209,22 @@ describe('runDailyCleanup', () => {
       lt: new Date('2025-12-01T00:00:00Z'),
     });
     expect(result.chatsDeleted).toBe(3);
+  });
+
+  it('deletes sign-in records (IP address, location) older than 90 days', async () => {
+    const { service, prisma } = setup();
+    prisma.session.deleteMany.mockResolvedValue({ count: 4 });
+    const result = await service.runDailyCleanup(now);
+    const cutoff = prisma.session.deleteMany.mock.calls[0][0].where.created_at.lt as Date;
+    expect(Math.round((now.getTime() - cutoff.getTime()) / 86_400_000)).toBe(90);
+    expect(result.signInsDeleted).toBe(4);
+  });
+
+  it('deletes audit entries older than 2 years', async () => {
+    const { service, prisma } = setup();
+    prisma.auditEvent.deleteMany.mockResolvedValue({ count: 2 });
+    const result = await service.runDailyCleanup(now);
+    expect(prisma.auditEvent.deleteMany.mock.calls[0][0].where.created_at.lt).toEqual(new Date('2024-12-01T00:00:00Z'));
+    expect(result.auditEntriesDeleted).toBe(2);
   });
 });
