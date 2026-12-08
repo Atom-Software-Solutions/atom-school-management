@@ -479,9 +479,13 @@ export class StudentsController {
     @Query('schoolId') schoolId: string,
     @Query('academicYearId') academicYearId: string,
     @Request() req: AuthenticatedRequest,
+    @Query('classroomDefinitionId') classroomDefinitionId: string,
   ) {
     const adminUserId = req.user?.id as string;
     const tenantSchoolId = this.resolveTenantSchoolId(req, schoolId);
+    if (!classroomDefinitionId || classroomDefinitionId.trim() === '') {
+      throw new BadRequestException('Missing required query parameter: classroomDefinitionId');
+    }
     if (!academicYearId || academicYearId.trim() === '') {
       throw new BadRequestException(
         'Missing required query parameter: academicYearId',
@@ -491,6 +495,7 @@ export class StudentsController {
       tenantSchoolId,
       academicYearId,
       adminUserId,
+      classroomDefinitionId.trim(),
     );
   }
 

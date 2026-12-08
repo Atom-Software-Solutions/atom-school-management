@@ -1288,6 +1288,7 @@ export class StudentsService {
     schoolId: string,
     academicYearId: string,
     adminUserId: string,
+    classroomDefinitionId: string,
   ) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
@@ -1304,10 +1305,17 @@ export class StudentsService {
       );
     }
 
-    // Get all enrollments for this academic year
+    const classroom = await this.prisma.classroomDefinition.findUnique({
+      where: { id: classroomDefinitionId },
+      select: { id: true, name: true, level: true, is_archived: true, school_id: true },
+    });
+    if (!classroom || classroom.school_id !== schoolId) throw new NotFoundException('Class not found');
+
+    // Everyone in this class that year
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: academicYearId,
+        classroom_definition_id: classroomDefinitionId,
         // Everyone who was in the class that year, including those since promoted,
         // repeating, or who completed it (each comes with their outcome below)
         ...IN_CLASS_THAT_YEAR,
@@ -1381,72 +1389,25 @@ export class StudentsService {
       };
     };
 
-    // Group by classroom definition
-    const grouped: Record<
-      string,
-      {
-        classroomDefinition: {
-          id: string;
-          name: string;
-          level: string | null;
-          isArchived: boolean;
-        };
-        students: Array<{
-          enrollmentId: string;
-          startDate: Date;
-          outcome: ReturnType<typeof outcomeOf>;
-          student: {
-            id: string;
-            studentNo: string | null;
-            regNo: string | null;
-            firstName: string;
-            lastName: string;
-            email: string | null;
-            phone: string | null;
-            gender: string | null;
-            dateOfBirth: Date | null;
-            status: string | null;
-            avatarUrl: string | null;
-          };
-        }>;
-      }
-    > = {};
+    const students = enrollments.map((enrollment) => ({
+      enrollmentId: enrollment.id,
+      startDate: enrollment.start_date,
+      outcome: outcomeOf(enrollment),
+      student: {
+        id: enrollment.student.id,
+        studentNo: enrollment.student.student_no,
+        regNo: enrollment.student.reg_no,
+        firstName: enrollment.student.first_name,
+        lastName: enrollment.student.last_name,
+        email: enrollment.student.email,
+        phone: enrollment.student.phone,
+        gender: enrollment.student.gender,
+        dateOfBirth: enrollment.student.date_of_birth,
+        status: enrollment.student.status,
+        avatarUrl: enrollment.student.avatar_url,
+      },
+    }));
 
-    for (const enrollment of enrollments) {
-      const definitionId = enrollment.classroom_definition_id;
-      if (!grouped[definitionId]) {
-        grouped[definitionId] = {
-          classroomDefinition: {
-            id: enrollment.classroom_definition.id,
-            name: enrollment.classroom_definition.name,
-            level: enrollment.classroom_definition.level,
-            isArchived: enrollment.classroom_definition.is_archived ?? false,
-          },
-          students: [],
-        };
-      }
-
-      grouped[definitionId].students.push({
-        enrollmentId: enrollment.id,
-        startDate: enrollment.start_date,
-        outcome: outcomeOf(enrollment),
-        student: {
-          id: enrollment.student.id,
-          studentNo: enrollment.student.student_no,
-          regNo: enrollment.student.reg_no,
-          firstName: enrollment.student.first_name,
-          lastName: enrollment.student.last_name,
-          email: enrollment.student.email,
-          phone: enrollment.student.phone,
-          gender: enrollment.student.gender,
-          dateOfBirth: enrollment.student.date_of_birth,
-          status: enrollment.student.status,
-          avatarUrl: enrollment.student.avatar_url,
-        },
-      });
-    }
-
-    // Convert to array format
     return {
       academicYear: {
         id: academicYear.id,
@@ -1454,12 +1415,14 @@ export class StudentsService {
         startDate: academicYear.start_date,
         endDate: academicYear.end_date,
       },
-      classrooms: Object.values(grouped).map((group) => ({
-        classroomDefinition: group.classroomDefinition,
-        studentCount: group.students.length,
-        students: group.students,
-      })),
-      totalStudents: enrollments.length,
+      classroomDefinition: {
+        id: classroom.id,
+        name: classroom.name,
+        level: classroom.level,
+        isArchived: classroom.is_archived,
+      },
+      studentCount: students.length,
+      students,
     };
   }
 
