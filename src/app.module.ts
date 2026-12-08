@@ -22,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { SchoolsModule } from './schools/schools.module';
 import { StudentsModule } from './students/students.module';
 import { UsersModule } from './users/users.module';
+import { UploadsModule } from './uploads/uploads.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { UsersModule } from './users/users.module';
     SupportModule,
     AssistantModule,
     LegalModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -26,6 +26,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 import { StudentsService } from './students.service';
+import { cloudinaryConfig, imageUrlProblem } from '../uploads/cloudinary.logic';
 
 // File validation constants
 const MAX_FILE_SIZE = parseInt(process.env.MAX_IMPORT_FILE_SIZE || '5242880'); // 5MB default
@@ -93,6 +94,12 @@ function parseDateDDMMYYYY(dateStr: string): Date | null {
     return null;
   }
   return d;
+}
+
+/** Refuses image URLs that aren't this school's own upload (see uploads/cloudinary.logic). */
+function assertSchoolImage(url: string | null | undefined, schoolId: string | undefined) {
+  const problem = imageUrlProblem(url, schoolId ?? '', cloudinaryConfig(process.env));
+  if (problem) throw new BadRequestException(problem);
 }
 
 @Controller('students')
@@ -204,6 +211,7 @@ export class StudentsController {
       throw new BadRequestException('dateOfBirth must be in DD-MM-YYYY format');
     }
 
+    assertSchoolImage(avatarUrl, schoolId);
     return this.studentsService.create(schoolId, adminUserId, {
       firstName,
       lastName,
@@ -263,6 +271,9 @@ export class StudentsController {
           );
         }
       }
+    }
+    if (body?.avatarUrl !== undefined) {
+      assertSchoolImage(body.avatarUrl, req.user?.school_id as string | undefined);
     }
     return this.studentsService.update(id, adminUserId, body);
   }

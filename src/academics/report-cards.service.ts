@@ -92,6 +92,7 @@ export class ReportCardsService {
         name: school.name,
         contact: `${school.address} | Tel: ${school.phone} | ${school.email}`,
         motto: school.motto,
+        logoUrl: school.logo_url ?? null,
       },
       term: {
         name: term.name,
@@ -100,6 +101,7 @@ export class ReportCardsService {
       },
       student: {
         name: `${student.first_name} ${student.last_name}`,
+        photoUrl: student.avatar_url ?? null,
         regNo: student.reg_no || identity,
         class: classroomName,
         stream: classroomName,

@@ -234,6 +234,7 @@ export class ReportCardsController {
         name: school.name || 'School',
         contact: school.contact || '',
         motto: school.motto || '',
+        logoUrl: school.logoUrl ?? school.logo_url ?? null,
       },
       term: {
         name: term.name || '',
@@ -243,6 +244,7 @@ export class ReportCardsController {
       student: {
         name: studentName,
         regNo: reportCardData.student?.regNo || reportCardData.student?.student_no || '',
+        photoUrl: reportCardData.student?.photoUrl ?? reportCardData.student?.avatar_url ?? null,
         class: reportCardData.student?.class || '',
         stream: reportCardData.student?.stream || '',
       },
@@ -333,6 +335,7 @@ export class ReportCardsController {
           name: schoolName,
           contact: reportCard.school?.contact || '',
           motto: reportCard.school?.motto || '',
+          logoUrl: reportCard.school?.logoUrl ?? reportCard.school?.logo_url ?? null,
         },
         term: {
           name: summary?.term?.name || reportCard.term?.name || '',
@@ -342,6 +345,7 @@ export class ReportCardsController {
         student: {
           name: studentName,
           regNo: reportCard.student?.student_no || reportCard.student?.regNo || '',
+          photoUrl: reportCard.student?.photoUrl ?? reportCard.student?.avatar_url ?? null,
           class: reportCard.student?.class?.name || reportCard.student?.class || '',
           stream: reportCard.student?.stream?.name || reportCard.student?.stream || '',
         },

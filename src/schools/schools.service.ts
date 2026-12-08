@@ -215,7 +215,7 @@ export class SchoolsService {
     if (updateSchoolDto.address !== undefined)
       updateData.address = updateSchoolDto.address;
     if (updateSchoolDto.logoUrl !== undefined)
-      updateData.logo_url = updateSchoolDto.logoUrl;
+      updateData.logo_url = updateSchoolDto.logoUrl || null;
     if (updateSchoolDto.currency)
       updateData.currency = updateSchoolDto.currency;
     if (updateSchoolDto.timeZone)

@@ -1,4 +1,6 @@
 import React from 'react';
+import { reportCardImage } from './report-card-images';
+import { AvatarPlaceholder } from './report-card-avatar';
 
 // Type definitions (kept similar to report-card.component)
 export interface ReportCardConfig {
@@ -11,9 +13,9 @@ export interface ReportCardConfig {
 }
 
 export interface ReportCardData {
-    school: { name: string; contact: string; motto: string };
+    school: { name: string; contact: string; motto: string; logoUrl?: string | null };
     term: { name: string; year: string; dates: string };
-    student: { name: string; regNo: string; class: string; stream: string };
+    student: { name: string; regNo: string; class: string; stream: string; photoUrl?: string | null };
     subjects: Array<{
         name: string;
         score?: number;
@@ -45,16 +47,24 @@ export interface ReportCardData {
 
 // Minimal components reused from report-card.component style
 function Header({ school, term, student }: { school: ReportCardData['school']; term: ReportCardData['term']; student: ReportCardData['student'] }) {
+    const logo = reportCardImage(school.logoUrl, 'logo');
+    const photo = reportCardImage(student.photoUrl, 'photo');
+    const box = { width: 96, height: 96, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, fontSize: 12, color: '#6b7280', overflow: 'hidden' } as const;
+    const empty = { backgroundColor: '#e5e7eb', border: '1px solid #ccc' } as const;
     return (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', borderBottom: '1px solid #ccc', paddingBottom: 16, marginBottom: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', width: '100%', justifyContent: 'space-between' }}>
-                <div style={{ width: 96, height: 96, backgroundColor: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, fontSize: 12, color: '#6b7280', border: '1px solid #ccc', marginRight: 16 }}>Logo</div>
+                <div style={{ ...box, ...(logo ? {} : empty), marginRight: 16 }}>
+                    {logo ? <img src={logo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : 'Logo'}
+                </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                     <h1 style={{ fontSize: 24, fontWeight: 700, textTransform: 'uppercase', color: '#111827', textAlign: 'center' }}>{school.name}</h1>
                     <div style={{ fontSize: 14, color: '#374151', textAlign: 'center' }}>{school.contact}</div>
                     <div style={{ fontStyle: 'italic', fontSize: 12, color: '#6b7280', textAlign: 'center' }}>{school.motto}</div>
                 </div>
-                <div style={{ width: 96, height: 96, backgroundColor: '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 4, fontSize: 12, color: '#6b7280', border: '1px solid #ccc', marginLeft: 16, overflow: 'hidden' }}>Avatar</div>
+                <div style={{ ...box, ...(photo ? { border: '1px solid #ccc' } : empty), marginLeft: 16 }}>
+                    {photo ? <img src={photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <AvatarPlaceholder />}
+                </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'center', marginTop: 8, gap: 24, fontSize: 14 }}>
                 <span style={{ fontWeight: 600 }}>{term.name}</span>
