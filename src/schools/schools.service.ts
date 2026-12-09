@@ -213,7 +213,7 @@ export class SchoolsService {
     if (updateSchoolDto.email) updateData.email = updateSchoolDto.email;
     if (updateSchoolDto.phone) updateData.phone = updateSchoolDto.phone;
     if (updateSchoolDto.address !== undefined)
-      updateData.address = updateSchoolDto.address;
+      updateData.address = updateSchoolDto.address.trim() || null;
     if (updateSchoolDto.logoUrl !== undefined)
       updateData.logo_url = updateSchoolDto.logoUrl || null;
     if (updateSchoolDto.currency)
@@ -223,7 +223,7 @@ export class SchoolsService {
     if (updateSchoolDto.isActive !== undefined)
       updateData.is_active = updateSchoolDto.isActive;
     if (updateSchoolDto.motto !== undefined)
-      updateData.motto = updateSchoolDto.motto;
+      updateData.motto = updateSchoolDto.motto.trim() || null;
     if (updateSchoolDto.institutionType !== undefined)
       updateData.institution_type = updateSchoolDto.institutionType;
 
@@ -257,6 +257,10 @@ export class SchoolsService {
     if (updateSchoolDto.isActive !== undefined) {
       // Activating or deactivating a school is for support (SUPER_ADMIN) only
       throw new ForbiddenException('Only Atom support can change whether a school is active');
+    }
+    if (supportOnlyChange(updateSchoolDto)) {
+      // These change how fees, dates and classes are read: support only
+      throw new ForbiddenException('Ask Atom support to change the currency, time zone or school type');
     }
     return this.update(id, updateSchoolDto);
   }
@@ -326,4 +330,9 @@ export class SchoolsService {
     await this.assertIsAdminOfSchool(id, userId);
     return this.updateSettings(id, updateSettingsDto);
   }
+}
+
+/** Fields a School Admin can't change themselves */
+export function supportOnlyChange(dto: UpdateSchoolDto): boolean {
+  return dto.currency !== undefined || dto.timeZone !== undefined || dto.institutionType !== undefined;
 }

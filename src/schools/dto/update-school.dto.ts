@@ -6,6 +6,7 @@ import {
   IsString,
   Matches,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateSchoolDto {
@@ -27,6 +28,8 @@ export class UpdateSchoolDto {
 
   @IsString()
   @IsOptional()
+  // Empty clears the address
+  @ValidateIf((_, v) => v !== '')
   @MinLength(3, { message: 'Address must be at least 3 characters' })
   address?: string;
 
@@ -51,6 +54,8 @@ export class UpdateSchoolDto {
 
   @IsString()
   @IsOptional()
+  // Empty clears the motto
+  @ValidateIf((_, v) => v !== '')
   @MinLength(3, { message: 'Motto must be at least 3 characters' })
   motto?: string;
 
