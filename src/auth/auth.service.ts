@@ -122,6 +122,29 @@ export class AuthService {
     return { status: 'success' };
   }
 
+  /** Failed sign-ins, for the security view. Best-effort: never changes what the person is told. */
+  private async recordFailedSignIn(a: {
+    email: string;
+    userId: string | null;
+    reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE';
+    ipAddress?: string;
+    userAgent?: string;
+    location?: string;
+  }) {
+    await this.prisma.loginAttempt
+      .create({
+        data: {
+          email: String(a.email ?? '').trim().toLowerCase().slice(0, 320),
+          user_id: a.userId,
+          reason: a.reason,
+          ip_address: a.ipAddress ?? null,
+          user_agent: a.userAgent?.slice(0, 500) ?? null,
+          location: a.location ?? null,
+        },
+      })
+      .catch(() => undefined);
+  }
+
   async login(
     loginDto: LoginDto,
     ipAddress?: string,
@@ -129,8 +152,11 @@ export class AuthService {
     location?: string
   ) {
     const user = await this.usersService.findByEmail(loginDto.email);
+    const failed = (reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE') =>
+      this.recordFailedSignIn({ email: loginDto.email, userId: user?.id ?? null, reason, ipAddress, userAgent, location });
 
     if (!user) {
+      await failed('UNKNOWN_EMAIL');
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -140,10 +166,12 @@ export class AuthService {
     );
 
     if (!isPasswordValid) {
+      await failed('BAD_PASSWORD');
       throw new UnauthorizedException('Invalid credentials');
     }
 
     if (!user.is_active) {
+      await failed('INACTIVE');
       throw new UnauthorizedException('Account is inactive');
     }
 
