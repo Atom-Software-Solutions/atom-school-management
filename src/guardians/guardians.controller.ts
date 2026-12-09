@@ -131,6 +131,17 @@ export class GuardiansController {
         return this.guardiansService.removeFromStudent(studentId, guardianId, req.user?.id as string);
     }
 
+    /** Change how a guardian is related to this student */
+    @Patch(':studentId/guardians/:guardianId/relation')
+    updateRelation(
+        @Param('studentId') studentId: string,
+        @Param('guardianId') guardianId: string,
+        @Body() body: { relation?: string },
+        @Request() req: AuthenticatedRequest,
+    ) {
+        return this.guardiansService.updateRelation(studentId, guardianId, String(body?.relation ?? ''), req.user?.id as string);
+    }
+
     @Patch(':studentId/guardians/:guardianId/set-primary')
     async setPrimaryGuardian(
         @Param('studentId') studentId: string,

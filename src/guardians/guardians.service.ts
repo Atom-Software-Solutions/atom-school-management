@@ -264,6 +264,19 @@ export class GuardiansService {
         return { message: 'Guardian removed from this student' };
     }
 
+    /** How a guardian is related to one student (Mother, Father, …). It's per student: one guardian can be different to each child. */
+    async updateRelation(studentId: string, guardianId: string, relation: string, adminUserId: string) {
+        const student = await this.prisma.student.findUnique({ where: { id: studentId } });
+        if (!student || student.deleted_at) throw new NotFoundException('Student not found');
+        await this.assertIsAdminOfSchool(student.school_id, adminUserId);
+        const value = relation.trim();
+        if (!value) throw new BadRequestException('Choose a relation');
+        const key = { student_id_guardian_id: { student_id: studentId, guardian_id: guardianId } };
+        const link = await this.prisma.studentGuardian.findUnique({ where: key });
+        if (!link) throw new NotFoundException('Guardian is not linked to this student');
+        return this.prisma.studentGuardian.update({ where: key, data: { relation: value.slice(0, 50) } });
+    }
+
     async setPrimaryGuardian(studentId: string, guardianId: string, adminUserId: string) {
         // Check student exists and admin rights
         const student = await this.prisma.student.findUnique({ where: { id: studentId } });

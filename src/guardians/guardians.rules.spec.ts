@@ -86,3 +86,30 @@ describe('GuardiansService: primary contact and removal', () => {
     await expect(service.update('g1', { email: null, phone: null }, 'admin')).rejects.toThrow(/Keep a phone number/);
   });
 });
+
+describe("changing a guardian's relation", () => {
+  const setup = (link: unknown) => {
+    const prisma: any = {
+      student: { findUnique: jest.fn().mockResolvedValue({ id: 's1', school_id: 'sch', deleted_at: null }) },
+      studentGuardian: { findUnique: jest.fn().mockResolvedValue(link), update: jest.fn(async ({ data }) => data) },
+    };
+    const service = new GuardiansService(prisma);
+    jest.spyOn(service as any, 'assertIsAdminOfSchool').mockResolvedValue(undefined);
+    return { service, prisma };
+  };
+
+  it('updates the relation for this student only', async () => {
+    const { service, prisma } = setup({ id: 'l1' });
+    await service.updateRelation('s1', 'g1', ' Father ', 'admin');
+    expect(prisma.studentGuardian.update).toHaveBeenCalledWith({
+      where: { student_id_guardian_id: { student_id: 's1', guardian_id: 'g1' } },
+      data: { relation: 'Father' },
+    });
+  });
+
+  it('refuses a blank relation or a guardian not linked to the student', async () => {
+    await expect(setup({ id: 'l1' }).service.updateRelation('s1', 'g1', ' ', 'admin')).rejects.toThrow(/Choose a relation/);
+    await expect(setup(null).service.updateRelation('s1', 'g9', 'Mother', 'admin')).rejects.toThrow(/not linked/);
+  });
+});
+
