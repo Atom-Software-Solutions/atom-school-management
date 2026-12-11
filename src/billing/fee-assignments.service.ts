@@ -97,6 +97,12 @@ export class FeeAssignmentsService {
     const waived = dto.waived_amount !== undefined ? new Prisma.Decimal(dto.waived_amount) : current.waived_amount;
     const reason = dto.waiver_reason !== undefined ? dto.waiver_reason.trim() : current.waiver_reason;
     if (waived.gt(0) && !reason) throw new BadRequestException('A reason is required when waiving part of a fee');
+    const override =
+      dto.amount_override !== undefined
+        ? dto.amount_override === null ? null : new Prisma.Decimal(dto.amount_override)
+        : current.amount_override;
+    const fee = override ?? (await this.prisma.feeStructure.findUniqueOrThrow({ where: { id: current.fee_structure_id }, select: { amount: true } })).amount;
+    if (waived.gt(fee)) throw new BadRequestException(`The waiver can't be more than the fee (${fee.toFixed(2)})`);
 
     return this.prisma.studentFeeAssignment.update({
       where: { id },
