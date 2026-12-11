@@ -4,6 +4,8 @@
 export const NOT_AUDITED_MODELS = new Set([
   'AuditEvent', 'Session', 'NumberSequence', 'ChatConversation', 'ChatMessage', 'ChatFeedback',
   'SubscriptionProviderEvent', 'SubscriptionAuditLog', 'AccountLifecycleEvent', 'PlacementEvent', 'CreditLedgerEntry',
+  // Staff chat: message text never goes into the audit trail
+  'StaffChatMessage', 'StaffChatReaction',
 ]);
 
 /** Never stored, even as "before" values */
@@ -127,7 +129,10 @@ export function sensitiveView(method: string, path: string) {
 }
 
 /** Requests never recorded as tasks (signing in, chat with the assistant, scheduled jobs) */
-export const NOT_AUDITED_PATHS = [/^\/api\/auth\//, /^\/api\/assistant\//, /^\/api\/internal\//, /^\/api\/uploads\/image-ticket$/];
+export const NOT_AUDITED_PATHS = [
+  // Staff chat messages, reactions and read points: everyday conversation, not changes to records
+  /^\/api\/chats\/[^/]+\/(messages|read|upload-ticket)$/, /^\/api\/chats\/messages\//,
+  /^\/api\/auth\//, /^\/api\/assistant\//, /^\/api\/internal\//, /^\/api\/uploads\/image-ticket$/];
 
 /** Largest number of changes kept on one entry (a year-end promotion can touch hundreds) */
 export const MAX_CHANGES = 200;

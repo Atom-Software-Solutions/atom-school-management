@@ -26,6 +26,7 @@ import { UploadsModule } from './uploads/uploads.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { ActivityModule } from './activity/activity.module';
 import { AuditModule } from './audit/audit.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { AuditModule } from './audit/audit.module';
     UploadsModule,
     PromotionsModule,
     ActivityModule,
+    ChatModule,
     AuditModule,
   ],
   controllers: [AppController],
