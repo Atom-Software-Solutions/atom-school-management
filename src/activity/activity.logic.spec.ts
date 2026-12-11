@@ -34,3 +34,21 @@ describe('time on Atom', () => {
     expect(deviceLabel(null)).toBe('Unknown device');
   });
 });
+
+describe('unusual sign-ins', () => {
+  const { flagsFor } = require('./activity.logic');
+  const { countryOf } = require('../auth/request-origin');
+  const now = new Date('2026-12-08T12:00:00Z');
+  const at = (h: number, location: string | null = null) => ({ created_at: new Date(now.getTime() - h * 3600e3), location });
+
+  it('flags 5 or more failed sign-ins in a day', () => {
+    expect(flagsFor([], [at(1), at(2), at(3), at(4), at(5)], now, countryOf)).toEqual([{ kind: 'FAILED_SIGN_INS', count: 5 }]);
+    expect(flagsFor([], [at(1), at(2), at(3), at(4), at(30)], now, countryOf)).toEqual([]);
+  });
+
+  it('flags a sign-in from a country not seen before; not when there is no earlier location', () => {
+    expect(flagsFor([at(1, 'Nairobi, KE'), at(48, 'Kampala, UG'), at(96, 'Mbarara, UG')], [], now, countryOf)).toEqual([{ kind: 'NEW_COUNTRY', country: 'KE' }]);
+    expect(flagsFor([at(1, 'Entebbe, UG'), at(48, 'Kampala, UG')], [], now, countryOf)).toEqual([]);
+    expect(flagsFor([at(1, 'Nairobi, KE'), at(48, null)], [], now, countryOf)).toEqual([]);
+  });
+});

@@ -1468,3 +1468,23 @@ model StaffChatReaction {
   @@unique([message_id, user_id, emoji])
   @@schema("chat_mgt")
 }
+
+/// A sign-in that failed (wrong password, unknown email, inactive account). Kept 90 days.
+model LoginAttempt {
+  id         String   @id @default(uuid())
+  created_at DateTime @default(now())
+  /// As typed (lowercased), even when no account has it
+  email      String
+  user_id    String?
+  /// BAD_PASSWORD | UNKNOWN_EMAIL | INACTIVE
+  reason     String
+  ip_address String?
+  user_agent String?
+  location   String?
+
+  @@index([user_id, created_at])
+  @@index([email, created_at])
+  @@index([ip_address, created_at])
+  @@index([created_at])
+  @@schema("user_mgt")
+}

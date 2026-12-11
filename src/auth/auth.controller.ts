@@ -1,3 +1,4 @@
+import { requestOrigin } from './request-origin';
 import {
   Controller,
   Post,
@@ -106,12 +107,8 @@ export class AuthController {
   })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   async login(@Request() req, @Body() loginDto: LoginDto) {
-    const ipAddress =
-      req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
-      req.ip;
-    const userAgent = req.headers['user-agent'];
-    const location = req.headers['x-geo-location'];
-
+    // IP, browser and approximate location (Vercel's visitor headers) for the activity view
+    const { ipAddress, userAgent, location } = requestOrigin(req);
     return this.authService.login(loginDto, ipAddress, userAgent, location);
   }
 

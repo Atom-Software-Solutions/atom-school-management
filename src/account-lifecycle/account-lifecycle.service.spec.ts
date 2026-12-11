@@ -26,6 +26,7 @@ function setup() {
     chatConversation: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     session: { ...tx.session, deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     auditEvent: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    loginAttempt: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $transaction: jest.fn((fn) => fn(tx)),
   };
   const email: any = { sendPasswordResetEmail: jest.fn(), sendSetPasswordEmail: jest.fn(), sendEmail: jest.fn().mockResolvedValue(undefined) };

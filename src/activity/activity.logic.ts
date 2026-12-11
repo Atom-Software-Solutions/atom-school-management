@@ -47,3 +47,31 @@ export function deviceLabel(userAgent: string | null | undefined): string {
   const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system';
   return `${browser} on ${os}`;
 }
+
+/** Failed sign-ins within a day that flag an account */
+export const FAILED_FLAG_COUNT = 5;
+/** Failed sign-ins within a day that flag an IP address (several accounts guessed from one place) */
+export const FAILED_IP_FLAG_COUNT = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type Flag = { kind: 'FAILED_SIGN_INS'; count: number } | { kind: 'NEW_COUNTRY'; country: string };
+
+/**
+ * Unusual signs for one person: many failed sign-ins in the last day, or their latest sign-in
+ * from a country not seen in their earlier sign-ins (only when earlier ones have a location).
+ */
+export function flagsFor(
+  sessions: { created_at: Date; location: string | null }[],
+  failures: { created_at: Date }[],
+  now: Date,
+  countryOf: (l?: string | null) => string | null,
+): Flag[] {
+  const flags: Flag[] = [];
+  const recentFailures = failures.filter((f) => now.getTime() - f.created_at.getTime() <= DAY_MS).length;
+  if (recentFailures >= FAILED_FLAG_COUNT) flags.push({ kind: 'FAILED_SIGN_INS', count: recentFailures });
+  const sorted = [...sessions].sort((a, b) => +b.created_at - +a.created_at);
+  const latest = countryOf(sorted[0]?.location);
+  const earlier = new Set(sorted.slice(1).map((s) => countryOf(s.location)).filter((c): c is string => !!c));
+  if (latest && earlier.size && !earlier.has(latest)) flags.push({ kind: 'NEW_COUNTRY', country: latest });
+  return flags;
+}
