@@ -12,15 +12,40 @@ const LOGO_PATH = [
   join(__dirname, '..', '..', '..', 'public', 'atom-logo-email.png'),
 ].find((p) => existsSync(p));
 
-/** Puts the logo above an email's HTML (once). */
-export function withLogo(html: string, logoAvailable = !!LOGO_PATH): string {
-  if (!logoAvailable || html.includes(`cid:${LOGO_CID}`)) return html;
-  return (
+/**
+ * Puts the logo at the top of an email (once), inside the email's own content box when it has one,
+ * so it lines up with the text.
+ * - Wrapped in a link with no address: Gmail shows download / save-to-Drive buttons over bare
+ *   images but not over linked ones, and with no address clicking it does nothing.
+ * - No alt text: Gmail's inbox preview starts with it ("Atom School Management Password reset…").
+ */
+export function withLogo(html: string, logoAvailable = !!LOGO_PATH, logoUrl: string | null = null): string {
+  const src = logoUrl ?? `cid:${LOGO_CID}`;
+  if ((!logoAvailable && !logoUrl) || html.includes(src)) return html;
+  const logo =
     `<div style="text-align: center; padding: 16px 0 4px;">` +
-    `<img src="cid:${LOGO_CID}" alt="Atom School Management" width="180" style="width: 180px; max-width: 60%; height: auto; border: 0;" />` +
-    `</div>` +
-    html
-  );
+    `<a style="display: inline-block; cursor: default; text-decoration: none; border: 0; pointer-events: none;">` +
+    `<img src="${src}" alt="" width="180" style="width: 180px; max-width: 60%; height: auto; border: 0; outline: none; pointer-events: none;" />` +
+    `</a></div>`;
+  // Our templates open with one wrapping <div>: put the logo just inside it
+  const open = html.match(/^\s*<div\b[^>]*>/i);
+  return open ? open[0] + logo + html.slice(open[0].length) : logo + html;
+}
+
+/**
+ * Where emails load the logo from, when the backend is public. Gmail lists an attached logo
+ * as a file in the inbox (even marked inline), but never lists an image loaded from a web address.
+ * Locally (http://localhost) Gmail can't reach us, so the logo is attached instead.
+ */
+export function publicLogoUrl(env: { EMAIL_LOGO_URL?: string; BACKEND_URL?: string }): string | null {
+  if (env.EMAIL_LOGO_URL?.trim()) return env.EMAIL_LOGO_URL.trim();
+  try {
+    const u = new URL(env.BACKEND_URL ?? '');
+    if (u.protocol !== 'https:' || /^(localhost|127\.|0\.0\.0\.0)/.test(u.hostname)) return null;
+    return `${u.origin}/static/atom-logo-email.png`;
+  } catch {
+    return null;
+  }
 }
 
 @Injectable()
@@ -103,6 +128,10 @@ export class EmailService {
     const { from: emailFrom, replyTo } = this.senderFor(from);
 
     const maxAttempts = EmailService.RETRY_DELAYS_MS.length + 1;
+    const logoUrl = publicLogoUrl({
+      EMAIL_LOGO_URL: this.configService.get<string>('EMAIL_LOGO_URL'),
+      BACKEND_URL: this.configService.get<string>('BACKEND_URL'),
+    });
 
     for (let attempt = 1; ; attempt++) {
       try {
@@ -111,9 +140,9 @@ export class EmailService {
           ...(replyTo ? { replyTo } : {}),
           to,
           subject,
-          html: html ? withLogo(html) : html,
+          html: html ? withLogo(html, !!LOGO_PATH, logoUrl) : html,
           text,
-          attachments: html && LOGO_PATH ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID }] : undefined,
+          attachments: html && LOGO_PATH && !logoUrl ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID, contentDisposition: 'inline' as const }] : undefined,
         });
 
         // Accepted by our SMTP server is not the same as delivered: a recipient server can still
