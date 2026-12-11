@@ -5,7 +5,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt", "legal_mgt"]
+  schemas  = ["payment_mgt", "student_mgt", "user_mgt", "results_mgt", "subscription_mgt", "support_mgt", "legal_mgt", "chat_mgt"]
 }
 
 model School {
@@ -31,6 +31,7 @@ model School {
   motto             String?
   institution_type  InstitutionType     @default(PRIMARY_SCHOOL)
   admins            SchoolAdmin[]
+  staffChats        StaffChat[]
   reportCards       ReportCard[]
   subscription      SchoolSubscription?
   credit_entries    CreditLedgerEntry[]
@@ -46,21 +47,21 @@ model School {
 }
 
 model User {
-  id                     String             @id @default(uuid())
-  email                  String             @unique
-  phone                  String?            @unique
+  id                     String              @id @default(uuid())
+  email                  String              @unique
+  phone                  String?             @unique
   password_hash          String
   first_name             String
   last_name              String
   role                   Role
-  is_active              Boolean            @default(true)
+  is_active              Boolean             @default(true)
   last_login             DateTime?
-  created_at             DateTime           @default(now())
-  updated_at             DateTime           @updatedAt
-  email_verified         Boolean            @default(false)
+  created_at             DateTime            @default(now())
+  updated_at             DateTime            @updatedAt
+  email_verified         Boolean             @default(false)
   email_verified_at      DateTime?
-  verification_token     String?            @unique
-  password_reset_token   String?            @unique
+  verification_token     String?             @unique
+  password_reset_token   String?             @unique
   password_reset_expires DateTime?
   /// When the user last chose their own password. Null = account created for them and no password set yet
   password_set_at        DateTime?
@@ -74,13 +75,17 @@ model User {
   /// The account's email when it was closed (email is replaced so the address can be reused)
   closed_email           String?
   adminOf                SchoolAdmin[]
+  staffChatsCreated      StaffChat[]         @relation("StaffChatCreatedBy")
+  staffChatMembers       StaffChatMember[]
+  staffChatMessages      StaffChatMessage[]
+  staffChatReactions     StaffChatReaction[]
   sessions               Session[]
   chatConversations      ChatConversation[]
   chatFeedback           ChatFeedback[]
   supportTickets         SupportTicket[]
   ticketComments         TicketComment[]
   agreements             UserAgreement[]
-  schoolAgreementsSigned SchoolAgreement[]  @relation("SchoolAgreementSignedBy")
+  schoolAgreementsSigned SchoolAgreement[]   @relation("SchoolAgreementSignedBy")
 
   @@index([verification_token])
   @@index([deleted_at])
@@ -463,16 +468,16 @@ model ReportCard {
 }
 
 model Session {
-  id         String    @id @default(uuid())
-  user_id    String
-  jti        String    @unique
-  is_active  Boolean   @default(true)
-  ip_address String?
-  user_agent String?
-  location   String? // NEW: Approximate location (e.g., "Kampala, Uganda")
-  created_at DateTime  @default(now())
-  expires_at DateTime
-  revoked_at DateTime?
+  id             String    @id @default(uuid())
+  user_id        String
+  jti            String    @unique
+  is_active      Boolean   @default(true)
+  ip_address     String?
+  user_agent     String?
+  location       String? // NEW: Approximate location (e.g., "Kampala, Uganda")
+  created_at     DateTime  @default(now())
+  expires_at     DateTime
+  revoked_at     DateTime?
   /// ACCESS (a sign-in, used on every request) or REFRESH (token to get a new one)
   kind           String    @default("ACCESS")
   /// Last signed-in request (written at most every 2 minutes)
@@ -483,7 +488,7 @@ model Session {
   last_school_id String?
   /// SIGNED_OUT | PASSWORD_CHANGED | REVOKED (null = still on, or ran out)
   ended_reason   String?
-  user       User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
   @@index([kind, last_active_at])
@@ -1366,6 +1371,102 @@ model AuditEvent {
   @@index([entity_type, entity_id])
   @@index([created_at])
   @@schema("user_mgt")
+}
+
+// ─── Staff chat: DMs and groups between staff of one school ───────────────────
+
+enum StaffChatKind {
+  DM
+  PRIVATE_GROUP
+  PUBLIC_GROUP
+
+  @@schema("chat_mgt")
+}
+
+enum StaffChatRole {
+  OWNER
+  MEMBER
+
+  @@schema("chat_mgt")
+}
+
+model StaffChat {
+  id              String             @id @default(uuid())
+  school_id       String
+  kind            StaffChatKind
+  /// Groups only
+  name            String?
+  description     String?
+  /// DMs only: "<smaller user id>:<larger user id>", one DM per pair per school
+  dm_key          String?
+  created_by      String
+  created_at      DateTime           @default(now())
+  updated_at      DateTime           @updatedAt
+  /// When the latest message was sent (sorts the chat list)
+  last_message_at DateTime?
+  school          School             @relation(fields: [school_id], references: [id], onDelete: Cascade)
+  creator         User               @relation("StaffChatCreatedBy", fields: [created_by], references: [id])
+  members         StaffChatMember[]
+  messages        StaffChatMessage[]
+
+  @@unique([school_id, dm_key])
+  @@index([school_id, kind])
+  @@schema("chat_mgt")
+}
+
+model StaffChatMember {
+  id           String        @id @default(uuid())
+  chat_id      String
+  user_id      String
+  role         StaffChatRole @default(MEMBER)
+  joined_at    DateTime      @default(now())
+  /// Set when they leave or are removed; they stop seeing messages sent after this
+  left_at      DateTime?
+  /// Everything sent up to here counts as read
+  last_read_at DateTime?
+  chat         StaffChat     @relation(fields: [chat_id], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([chat_id, user_id])
+  @@index([user_id])
+  @@schema("chat_mgt")
+}
+
+model StaffChatMessage {
+  id          String              @id @default(uuid())
+  chat_id     String
+  sender_id   String
+  body        String              @db.Text
+  /// The message this one replies to
+  reply_to_id String?
+  /// User ids @mentioned in the body
+  mentions    String[]            @default([])
+  /// Photos and files: [{ url, name, size, kind: "image" | "file", width?, height? }]
+  attachments Json?
+  created_at  DateTime            @default(now())
+  edited_at   DateTime?
+  deleted_at  DateTime?
+  chat        StaffChat           @relation(fields: [chat_id], references: [id], onDelete: Cascade)
+  sender      User                @relation(fields: [sender_id], references: [id], onDelete: Cascade)
+  reply_to    StaffChatMessage?   @relation("StaffChatReply", fields: [reply_to_id], references: [id], onDelete: SetNull)
+  replies     StaffChatMessage[]  @relation("StaffChatReply")
+  reactions   StaffChatReaction[]
+
+  @@index([chat_id, created_at])
+  @@schema("chat_mgt")
+}
+
+model StaffChatReaction {
+  id         String           @id @default(uuid())
+  message_id String
+  user_id    String
+  emoji      String
+  created_at DateTime         @default(now())
+  message    StaffChatMessage @relation(fields: [message_id], references: [id], onDelete: Cascade)
+  user       User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([message_id, user_id, emoji])
+  @@schema("chat_mgt")
 }
 
 /// A sign-in that failed (wrong password, unknown email, inactive account). Kept 90 days.

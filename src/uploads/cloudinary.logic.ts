@@ -97,3 +97,86 @@ export function imageUrlProblem(url: string | null | undefined, schoolId: string
   if (start < 0 || parts[start + 2] !== schoolId) return "That image belongs to a different school.";
   return null;
 }
+
+// ─── Staff chat attachments ─────────────────────────────────────────────────
+
+export type ChatUploadKind = 'image' | 'file';
+
+/** Photos people can attach (resized on upload) */
+export const CHAT_IMAGE_FORMATS = 'jpg,jpeg,png,webp,gif';
+/** Documents people can attach (stored as-is, downloaded by link) */
+export const CHAT_FILE_FORMATS = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt'];
+/** Largest attachment (Cloudinary's free plan allows 10 MB a file) */
+export const MAX_CHAT_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** Most attachments on one message */
+export const MAX_CHAT_ATTACHMENTS = 5;
+
+/** A chat's own folder, inside the school's */
+export const chatFolder = (schoolId: string, chatId: string) => `${schoolFolder(schoolId)}/chat/${chatId}`;
+
+/** The extension of a file name, lower case ("Report.PDF" → "pdf") */
+export const extensionOf = (name: string) => (/\.([a-z0-9]{1,5})$/i.exec(name.trim())?.[1] ?? '').toLowerCase();
+
+/**
+ * A signed upload for one chat attachment. Photos are resized (longest side 1600px). Documents
+ * are stored as raw files; their id keeps the extension so they download with the right type.
+ */
+export function chatUploadTicket(
+  cfg: CloudinaryConfig,
+  schoolId: string,
+  chatId: string,
+  kind: ChatUploadKind,
+  fileName: string,
+  now = new Date(),
+  id: string = randomUUID(),
+): UploadTicket {
+  const folder = chatFolder(schoolId, chatId);
+  let params: Record<string, string>;
+  if (kind === 'image') {
+    params = { allowed_formats: CHAT_IMAGE_FORMATS, public_id: `${folder}/${id}`, transformation: 'c_limit,w_1600,h_1600' };
+  } else {
+    const ext = extensionOf(fileName);
+    if (!CHAT_FILE_FORMATS.includes(ext)) throw new Error(`Attach a ${CHAT_FILE_FORMATS.map((f) => f.toUpperCase()).join(', ')} file`);
+    params = { public_id: `${folder}/${id}.${ext}` };
+  }
+  const timestamp = Math.floor(now.getTime() / 1000);
+  return {
+    upload_url: `https://api.cloudinary.com/v1_1/${cfg.cloudName}/${kind === 'image' ? 'image' : 'raw'}/upload`,
+    api_key: cfg.apiKey,
+    timestamp,
+    signature: signParams({ ...params, timestamp }, cfg.apiSecret),
+    params,
+    max_bytes: MAX_CHAT_UPLOAD_BYTES,
+  };
+}
+
+export interface ChatAttachment {
+  url: string;
+  name: string;
+  size: number;
+  kind: ChatUploadKind;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * Checks the attachments on a message: at most 5, each uploaded through Atom into this chat's
+ * folder (so nobody can attach another school's or another chat's files, or any other site).
+ * Returns an error message, or null when they're fine.
+ */
+export function chatAttachmentsProblem(list: ChatAttachment[] | undefined, schoolId: string, chatId: string, cfg: CloudinaryConfig | null): string | null {
+  if (!list?.length) return null;
+  if (list.length > MAX_CHAT_ATTACHMENTS) return `Attach at most ${MAX_CHAT_ATTACHMENTS} files to one message`;
+  if (!cfg) return 'File uploads are not set up yet.';
+  const folder = `${chatFolder(schoolId, chatId)}/`;
+  for (const a of list) {
+    const prefix = `https://res.cloudinary.com/${cfg.cloudName}/${a.kind === 'image' ? 'image' : 'raw'}/upload/`;
+    if (!a.url?.startsWith(prefix)) return 'Attachments must be uploaded through Atom.';
+    // After /upload/ may come a version (v123); then the public id
+    const id = a.url.slice(prefix.length).split('?')[0].replace(/^v\d+\//, '');
+    if (!id.startsWith(folder) || id.includes('..')) return 'That attachment belongs to a different chat.';
+    if (!(a.size > 0) || a.size > MAX_CHAT_UPLOAD_BYTES) return 'Attachments must be under 10 MB.';
+    if (!a.name?.trim() || a.name.length > 200) return 'Each attachment needs a file name.';
+  }
+  return null;
+}
