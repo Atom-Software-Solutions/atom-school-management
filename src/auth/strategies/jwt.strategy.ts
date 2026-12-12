@@ -1,5 +1,6 @@
 import { nextActivity } from '../../activity/activity.logic';
 import { jwtSecret } from '../jwt-secret';
+import { authTimeOf, SESSION_END_MESSAGES, sessionLimitReached } from '../session-limits';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -86,6 +87,25 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       session.user_id !== payload.sub
     ) {
       throw new UnauthorizedException('Session is not active');
+    }
+
+    // 30 minutes idle or 12 hours since signing in: the sign-in ends (see session-limits.ts).
+    // Tokens from before these limits have no auth_time: their session's start stands in.
+    const ended = sessionLimitReached(
+      {
+        authTime: authTimeOf(payload, session.created_at),
+        lastActiveAt: session.last_active_at ?? session.created_at,
+      },
+      new Date(),
+    );
+    if (ended) {
+      await this.prisma.session
+        .update({
+          where: { id: session.id },
+          data: { is_active: false, revoked_at: new Date(), ended_reason: ended },
+        })
+        .catch(() => undefined);
+      throw new UnauthorizedException(SESSION_END_MESSAGES[ended]);
     }
 
     // By id, not email: the id is what the session belongs to

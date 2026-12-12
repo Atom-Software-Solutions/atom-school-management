@@ -15,7 +15,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
     PassportModule,
     JwtModule.register({
       secret: jwtSecret(),
-      signOptions: { expiresIn: '7d' },
+      signOptions: { expiresIn: '12h' },
     }),
     UsersModule,
     LegalModule,

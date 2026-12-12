@@ -20,6 +20,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { authTimeOf, SESSION_END_MESSAGES, SESSION_LIMIT_MS, sessionLimitReached, type SessionEndReason } from './session-limits';
 
 @Injectable()
 export class AuthService {
@@ -72,8 +73,7 @@ export class AuthService {
       );
     }
 
-    const accessToken = await this.generateAccessToken(user);
-    const refreshToken = await this.generateRefreshToken(user);
+    const { accessToken, refreshToken } = await this.issueTokens(user, new Date());
     // Fetch memberships (schools the user is related to)
     const memberships = await this.getUserMemberships(user.id);
 
@@ -178,8 +178,7 @@ export class AuthService {
     // Update last login time
     await this.usersService.update(user.id, {});
 
-    const accessToken = await this.generateAccessToken(user, ipAddress, userAgent, location);
-    const refreshToken = await this.generateRefreshToken(user, ipAddress, userAgent, location);
+    const { accessToken, refreshToken } = await this.issueTokens(user, new Date(), ipAddress, userAgent, location);
     // Fetch memberships (schools the user is related to)
     const memberships = await this.getUserMemberships(user.id);
 
@@ -261,89 +260,48 @@ export class AuthService {
     }));
   }
 
-  private async generateAccessToken(
+  /**
+   * A signed-in pair: an access token (sent with every request) and a refresh token linked to it.
+   * Both end at most 12 hours after `authTime`, the moment the person signed in; refreshing keeps
+   * that moment, so the 12-hour limit can't be extended (see session-limits.ts).
+   */
+  private async issueTokens(
     user: { id: string; email: string; role: string },
+    authTime: Date,
     ipAddress?: string,
     userAgent?: string,
-    location?: string
+    location?: string,
   ) {
-    const jti = randomUUID();
     const schoolId = await this.getUserSchoolId(user.id, user.role);
-
-    // sign to get exp
-    const token = this.jwtService.sign({
+    const expiresAt = new Date(authTime.getTime() + SESSION_LIMIT_MS);
+    const expiresIn = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
+    const base = {
       sub: user.id,
       email: user.email,
       role: user.role,
       school_id: schoolId || undefined,
-      jti,
-    } as JwtPayload);
-    const decoded: any = this.jwtService.decode(token);
-    const expSeconds: number | undefined = decoded?.exp;
-    const expiresAt = expSeconds
-      ? new Date(expSeconds * 1000)
-      : new Date(Date.now() + 7 * 24 * 3600 * 1000);
-
-    await this.prisma.session.create({
-      data: {
-        user_id: user.id,
-        jti,
-        is_active: true,
-        expires_at: expiresAt,
-        ip_address: ipAddress,
-        user_agent: userAgent,
-        location: location,
-      },
-    });
-
-    return token;
-  }
-
-  private async generateRefreshToken(
-    user: { id: string; email: string; role: string },
-    ipAddress?: string,
-    userAgent?: string,
-    location?: string
-  ) {
-    const jti = randomUUID();
-    // Refresh token expires in 30 days
-    const expiresAt = new Date(Date.now() + 30 * 24 * 3600 * 1000);
-
-    const schoolId = await this.getUserSchoolId(user.id, user.role);
-
-    // Create a refresh token payload (different from access token)
-    const refreshPayload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      school_id: schoolId || undefined,
-      jti,
-      type: 'refresh',
+      auth_time: Math.floor(authTime.getTime() / 1000),
     };
+    const meta = { user_id: user.id, is_active: true, expires_at: expiresAt, ip_address: ipAddress, user_agent: userAgent, location };
 
-    const token = this.jwtService.sign(refreshPayload, { expiresIn: '30d' });
+    const accessJti = randomUUID();
+    const accessToken = this.jwtService.sign({ ...base, jti: accessJti } as JwtPayload, { expiresIn });
+    await this.prisma.session.create({ data: { ...meta, jti: accessJti } });
 
-    // Store refresh token in session
-    await this.prisma.session.create({
-      data: {
-        user_id: user.id,
-        jti,
-        kind: 'REFRESH',
-        is_active: true,
-        expires_at: expiresAt,
-        ip_address: ipAddress,
-        user_agent: userAgent,
-        location: location,
-      },
-    });
+    const refreshJti = randomUUID();
+    const refreshToken = this.jwtService.sign(
+      { ...base, jti: refreshJti, access_jti: accessJti, type: 'refresh' } as JwtPayload,
+      { expiresIn },
+    );
+    await this.prisma.session.create({ data: { ...meta, jti: refreshJti, kind: 'REFRESH' } });
 
-    return token;
+    return { accessToken, refreshToken };
   }
 
   async refreshToken(refreshTokenDto: RefreshTokenDto) {
     try {
       // Verify and decode the refresh token
-      const payload = this.jwtService.verify(refreshTokenDto.refresh_token);
+      const payload: JwtPayload = this.jwtService.verify(refreshTokenDto.refresh_token);
 
       // Check if it's a refresh token
       if (payload.type !== 'refresh') {
@@ -365,19 +323,38 @@ export class AuthService {
         throw new UnauthorizedException('Refresh token expired or revoked');
       }
 
+      // Idle and 12-hour limits: idleness is the activity of the access session issued with this
+      // token, so refreshing can't keep an unattended sign-in alive. Tokens from before these
+      // limits carry no access session and must sign in again.
+      const access = payload.access_jti
+        ? await this.prisma.session.findUnique({ where: { jti: payload.access_jti } })
+        : null;
+      if (!access || access.user_id !== payload.sub) {
+        await this.revokeSessionByJti(payload.jti, 'SESSION_LIMIT');
+        throw new UnauthorizedException(SESSION_END_MESSAGES.SESSION_LIMIT);
+      }
+      const authTime = authTimeOf(payload, session.created_at);
+      const ended = sessionLimitReached(
+        { authTime, lastActiveAt: access.last_active_at ?? access.created_at },
+        new Date(),
+      );
+      if (ended) {
+        await this.revokeSessionByJti(payload.jti, ended);
+        throw new UnauthorizedException(SESSION_END_MESSAGES[ended]);
+      }
+
       // Get user (by id: the id is what the session belongs to)
       const user = await this.prisma.user.findFirst({
-        where: { id: payload.sub, deleted_at: null },
+        where: { id: payload.sub!, deleted_at: null },
       });
       if (!user || !user.is_active) {
         throw new UnauthorizedException('User not found or inactive');
       }
 
-      // Generate new access token
-      const accessToken = await this.generateAccessToken(user);
-
-      // Optionally rotate refresh token (generate new one)
-      const newRefreshToken = await this.generateRefreshToken(user);
+      // A new pair for the same sign-in (the 12 hours still count from authTime)
+      const { accessToken, refreshToken: newRefreshToken } = await this.issueTokens(
+        user, authTime, session.ip_address ?? undefined, session.user_agent ?? undefined, session.location ?? undefined,
+      );
 
       // Revoke old refresh token session
       await this.revokeSessionByJti(payload.jti, 'ROTATED');
@@ -534,7 +511,7 @@ export class AuthService {
   }
 
   /** Ends a session; reason shows in the support activity view (signing out by default). */
-  async revokeSessionByJti(jti?: string, reason: 'SIGNED_OUT' | 'ROTATED' = 'SIGNED_OUT') {
+  async revokeSessionByJti(jti?: string, reason: 'SIGNED_OUT' | 'ROTATED' | SessionEndReason = 'SIGNED_OUT') {
     if (!jti) return;
     await this.prisma.session
       .update({

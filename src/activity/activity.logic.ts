@@ -32,6 +32,8 @@ export function sessionEnd(
 ): SessionEnd {
   if (s.revoked_at || !s.is_active) {
     if (s.ended_reason === 'SIGNED_OUT' || s.ended_reason === 'PASSWORD_CHANGED') return s.ended_reason;
+    // Ended by the 30-minute idle or 12-hour limit (auth/session-limits.ts)
+    if (s.ended_reason === 'IDLE_TIMEOUT' || s.ended_reason === 'SESSION_LIMIT') return 'TIMED_OUT';
     return s.ended_reason ? 'REVOKED' : 'ENDED';
   }
   if (s.expires_at <= now) return 'TIMED_OUT';

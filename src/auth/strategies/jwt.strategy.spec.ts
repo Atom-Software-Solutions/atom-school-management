@@ -5,11 +5,11 @@ import { actingSchoolId, JwtStrategy } from './jwt.strategy';
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-checks';
 
 const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true };
-const activeSession = { is_active: true, expires_at: new Date(Date.now() + 1e6), kind: 'ACCESS', user_id: 'u1' };
+const activeSession = { id: 's0', is_active: true, expires_at: new Date(Date.now() + 1e6), kind: 'ACCESS', user_id: 'u1', created_at: new Date(), last_active_at: new Date(), active_seconds: 0, last_school_id: null };
 
 function strategy(memberships: { school_id: string; role: string }[], session: object | null = activeSession) {
   const prisma: any = {
-    session: { findUnique: jest.fn().mockResolvedValue(session) },
+    session: { findUnique: jest.fn().mockResolvedValue(session), update: jest.fn().mockResolvedValue({}) },
     user: { findFirst: jest.fn().mockResolvedValue(staff) },
     schoolAdmin: {
       findFirst: jest.fn(({ where }) =>
@@ -108,5 +108,23 @@ describe('which tokens sign requests', () => {
 
   it("refuses a session that belongs to someone else", async () => {
     await expect(run(strategy([], { ...activeSession, user_id: 'other' }), payload)).rejects.toThrow('Session is not active');
+  });
+});
+
+describe('session limits on requests', () => {
+  const run = (s: JwtStrategy) => RequestContext.run(() => s.validate({ params: {} } as any, payload as any));
+  const minsAgo = (m: number) => new Date(Date.now() - m * 60_000);
+
+  it('signs out after 30 minutes idle', async () => {
+    const s = strategy([], { ...activeSession, id: 's1', created_at: minsAgo(60), last_active_at: minsAgo(31) });
+    await expect(run(s)).rejects.toThrow('30 minutes of inactivity');
+    expect((s as any).prisma.session.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ is_active: false, ended_reason: 'IDLE_TIMEOUT' }) }),
+    );
+  });
+
+  it('signs out 12 hours after signing in', async () => {
+    const s = strategy([], { ...activeSession, id: 's1', created_at: minsAgo(13 * 60), last_active_at: minsAgo(1) });
+    await expect(run(s)).rejects.toThrow('12 hours');
   });
 });
