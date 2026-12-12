@@ -1,4 +1,5 @@
 import { nextActivity } from '../../activity/activity.logic';
+import { jwtSecret } from '../jwt-secret';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import type { Request } from 'express';
@@ -45,8 +46,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey:
-        process.env.JWT_SECRET || 'your-secret-key-change-in-production',
+      secretOrKey: jwtSecret(),
       passReqToCallback: true,
     });
   }
@@ -66,18 +66,32 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(req: Request, payload: JwtPayload): Promise<AuthenticatedUser> {
-    // Check active session by jti
-    let session: Awaited<ReturnType<typeof this.prisma.session.findUnique>> = null;
-    if (payload.jti) {
-      session = await this.prisma.session.findUnique({
-        where: { jti: payload.jti },
-      });
-      if (!session || !session.is_active || session.expires_at < new Date()) {
-        throw new UnauthorizedException('Session is not active');
-      }
+    // Only access tokens sign requests: a refresh token (30 days) must go through /auth/refresh
+    if ((payload as any).type === 'refresh') {
+      throw new UnauthorizedException('Use an access token, not a refresh token');
     }
 
-    const user = await this.usersService.findByEmail(payload.email);
+    // Every token Atom issues has a session; one without (forged, or very old) is refused
+    if (!payload.jti || !payload.sub) {
+      throw new UnauthorizedException('Session is not active');
+    }
+    const session = await this.prisma.session.findUnique({
+      where: { jti: payload.jti },
+    });
+    if (
+      !session ||
+      !session.is_active ||
+      session.expires_at < new Date() ||
+      session.kind !== 'ACCESS' ||
+      session.user_id !== payload.sub
+    ) {
+      throw new UnauthorizedException('Session is not active');
+    }
+
+    // By id, not email: the id is what the session belongs to
+    const user = await this.prisma.user.findFirst({
+      where: { id: payload.sub, deleted_at: null },
+    });
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException('User not found or inactive');
