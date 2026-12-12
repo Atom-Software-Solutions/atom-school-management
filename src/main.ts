@@ -1,3 +1,4 @@
+import { corsOriginCheck } from './common/cors-config';
 import { ErrorReporterService } from './common/errors/error-reporter.service';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -68,6 +69,9 @@ async function ensureSuperAdmin(prisma: PrismaService) {
 }
 
 async function bootstrap() {
+  // Refuse to start with an unsafe CORS setup in production (before anything else runs)
+  corsOriginCheck();
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   app.set('trust proxy', 1); // or true
 
@@ -129,37 +133,14 @@ async function bootstrap() {
     }),
   );
 
-  // Enable CORS based on env configuration
-  const corsOriginSetting = process.env.CORS_ORIGIN?.trim() ?? '*';
-  const allowAllOrigins =
-    corsOriginSetting === '*' || corsOriginSetting.toLowerCase() === 'true';
-  const allowedOrigins = allowAllOrigins
-    ? []
-    : corsOriginSetting
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean);
-
-  if (allowAllOrigins) {
-    app.enableCors({
-      origin: true, // reflect the request origin
-      credentials: true,
-    });
-  } else {
-    app.enableCors({
-      credentials: true,
-      origin: (
-        origin: string | undefined,
-        callback: (err: Error | null, allow?: boolean) => void,
-      ) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error(`Origin ${origin} not allowed by CORS`));
-        }
-      },
-    });
-  }
+  // CORS: only the listed frontends in production (see common/cors-config.ts). A disallowed origin
+  // gets no CORS headers, so the browser blocks it, rather than a 500 from a thrown error.
+  const corsAllowed = corsOriginCheck();
+  app.enableCors({
+    credentials: true,
+    origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) =>
+      callback(null, corsAllowed(origin)),
+  });
 
   // Set global API prefix
   app.setGlobalPrefix('api');
