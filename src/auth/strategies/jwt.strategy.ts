@@ -13,6 +13,9 @@ import { RequestContext } from '../../common/request-context';
 import { LegalService } from '../../legal/legal.service';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
+/** Role of a staff member in a school they don't belong to: matches no @Roles, so every role-guarded route refuses. */
+export const NO_SCHOOL_ROLE = 'NONE';
+
 /** Roles that aren't tied to school memberships. */
 const NON_MEMBER_ROLES = ['SUPER_ADMIN', 'PARENT', 'STUDENT'];
 
@@ -150,7 +153,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (membership) {
         schoolId = membership.school_id;
         role = membership.role;
+      } else if (requested) {
+        // Asked for a school they aren't (or no longer) a member of: no role at all. Keeping the
+        // account role here let a teacher at school A whose account role is SCHOOL_ADMIN send any
+        // other school id and pass admin-only routes, then change A's records, because the
+        // services only check that a membership exists and skip the school check without one.
+        role = NO_SCHOOL_ROLE;
       }
+      // No school asked for and no memberships (e.g. a new admin creating their first school):
+      // the account role stands; every school-scoped service still refuses non-members.
     }
 
     RequestContext.set({ userId: user.id, schoolId, role, platform: user.role === 'SUPER_ADMIN' });

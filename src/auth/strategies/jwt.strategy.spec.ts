@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { assertActingSchool, RequestContext } from '../../common/request-context';
-import { actingSchoolId, JwtStrategy } from './jwt.strategy';
+import { actingSchoolId, JwtStrategy, NO_SCHOOL_ROLE } from './jwt.strategy';
 
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-checks';
 
@@ -126,5 +126,34 @@ describe('session limits on requests', () => {
   it('signs out 12 hours after signing in', async () => {
     const s = strategy([], { ...activeSession, id: 's1', created_at: minsAgo(13 * 60), last_active_at: minsAgo(1) });
     await expect(run(s)).rejects.toThrow('12 hours');
+  });
+});
+
+describe('no account-role fallback', () => {
+  // Teacher at A whose account role is SCHOOL_ADMIN (e.g. they self-registered first)
+  const adminAccount = (s: JwtStrategy) => {
+    (s as any).prisma.user.findFirst.mockResolvedValue({ ...staff, role: 'SCHOOL_ADMIN' });
+    return s;
+  };
+
+  it('gives no role for a school they are not a member of', async () => {
+    const s = adminAccount(strategy([{ school_id: 'A', role: 'TEACHER' }]));
+    const u = await RequestContext.run(() =>
+      s.validate({ params: {}, query: {}, headers: { 'x-school-id': 'not-a-member' } } as any, payload),
+    );
+    expect(u).toMatchObject({ school_id: null, role: NO_SCHOOL_ROLE, account_role: 'SCHOOL_ADMIN' });
+  });
+
+  it('keeps the account role when no school is asked for and they have none (creating a first school)', async () => {
+    const s = adminAccount(strategy([]));
+    const u = await RequestContext.run(() => s.validate({ params: {}, query: {}, headers: {} } as any, { ...payload, school_id: undefined }));
+    expect(u).toMatchObject({ school_id: null, role: 'SCHOOL_ADMIN' });
+  });
+
+  it('a role guard refuses the no-school role', () => {
+    const { RolesGuard } = require('../guards/roles.guard');
+    const guard = new RolesGuard({ getAllAndOverride: () => ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'PARENT', 'STUDENT', 'SUPER_ADMIN'] } as any);
+    const ctx: any = { getHandler: () => null, getClass: () => null, switchToHttp: () => ({ getRequest: () => ({ user: { role: NO_SCHOOL_ROLE } }) }) };
+    expect(() => guard.canActivate(ctx)).toThrow('Insufficient permissions');
   });
 });
