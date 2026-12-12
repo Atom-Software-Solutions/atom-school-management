@@ -2,11 +2,15 @@ import { ForbiddenException } from '@nestjs/common';
 import { assertActingSchool, RequestContext } from '../../common/request-context';
 import { actingSchoolId, JwtStrategy } from './jwt.strategy';
 
-const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true };
+process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-checks';
 
-function strategy(memberships: { school_id: string; role: string }[]) {
+const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true };
+const activeSession = { is_active: true, expires_at: new Date(Date.now() + 1e6), kind: 'ACCESS', user_id: 'u1' };
+
+function strategy(memberships: { school_id: string; role: string }[], session: object | null = activeSession) {
   const prisma: any = {
-    session: { findUnique: jest.fn().mockResolvedValue({ is_active: true, expires_at: new Date(Date.now() + 1e6) }) },
+    session: { findUnique: jest.fn().mockResolvedValue(session) },
+    user: { findFirst: jest.fn().mockResolvedValue(staff) },
     schoolAdmin: {
       findFirst: jest.fn(({ where }) =>
         Promise.resolve(memberships.find((m) => !where.school_id || m.school_id === where.school_id) ?? null),
@@ -14,9 +18,8 @@ function strategy(memberships: { school_id: string; role: string }[]) {
     },
     school: { findFirst: jest.fn() },
   };
-  const users: any = { findByEmail: jest.fn().mockResolvedValue(staff) };
   return new JwtStrategy(
-    users,
+    {} as any,
     prisma,
     { assertAccepted: jest.fn(async () => undefined) } as any,
     { assertWritable: jest.fn(async () => undefined) } as any,
@@ -84,5 +87,26 @@ describe('activity tracking never breaks sign-in', () => {
     strategy.prisma = { session: { update } };
     strategy.trackActivity({ id: 's1', created_at: new Date(Date.now() - 5 * 60_000), last_active_at: null, active_seconds: 0, last_school_id: null }, 'sch');
     expect(update.mock.calls[0][0]).toMatchObject({ where: { id: 's1' }, data: { last_school_id: 'sch', active_seconds: 300 } });
+  });
+});
+
+describe('which tokens sign requests', () => {
+  const run = (s: JwtStrategy, p: object) => RequestContext.run(() => s.validate({ params: {} } as any, p as any));
+
+  it('refuses a refresh token', async () => {
+    await expect(run(strategy([]), { ...payload, type: 'refresh' })).rejects.toThrow('refresh token');
+  });
+
+  it('refuses a token without a session id (jti)', async () => {
+    const { jti, ...noJti } = payload;
+    await expect(run(strategy([]), noJti)).rejects.toThrow('Session is not active');
+  });
+
+  it("refuses a refresh session's jti", async () => {
+    await expect(run(strategy([], { ...activeSession, kind: 'REFRESH' }), payload)).rejects.toThrow('Session is not active');
+  });
+
+  it("refuses a session that belongs to someone else", async () => {
+    await expect(run(strategy([], { ...activeSession, user_id: 'other' }), payload)).rejects.toThrow('Session is not active');
   });
 });

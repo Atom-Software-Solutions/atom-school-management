@@ -355,12 +355,20 @@ export class AuthService {
         where: { jti: payload.jti },
       });
 
-      if (!session || !session.is_active || session.expires_at < new Date()) {
+      if (
+        !session ||
+        !session.is_active ||
+        session.expires_at < new Date() ||
+        session.kind !== 'REFRESH' ||
+        session.user_id !== payload.sub
+      ) {
         throw new UnauthorizedException('Refresh token expired or revoked');
       }
 
-      // Get user
-      const user = await this.usersService.findByEmail(payload.email);
+      // Get user (by id: the id is what the session belongs to)
+      const user = await this.prisma.user.findFirst({
+        where: { id: payload.sub, deleted_at: null },
+      });
       if (!user || !user.is_active) {
         throw new UnauthorizedException('User not found or inactive');
       }

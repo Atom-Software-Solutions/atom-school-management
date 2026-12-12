@@ -1,3 +1,4 @@
+import { jwtSecret } from './jwt-secret';
 import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
@@ -13,7 +14,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
   imports: [
     PassportModule,
     JwtModule.register({
-      secret: process.env.JWT_SECRET || 'your-secret-key-change-in-production',
+      secret: jwtSecret(),
       signOptions: { expiresIn: '7d' },
     }),
     UsersModule,
