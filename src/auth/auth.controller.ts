@@ -283,7 +283,13 @@ export class AuthController {
   @ApiResponse({
     status: 200,
     description: 'Password changed successfully',
-    schema: { example: { message: 'Password has been changed successfully' } },
+    schema: {
+      example: {
+        message: 'Password has been changed successfully. You have been signed out on all other devices.',
+        access_token: 'new-jwt-token-here',
+        refresh_token: 'new-refresh-token-here',
+      },
+    },
   })
   @ApiResponse({
     status: 400,
@@ -297,7 +303,11 @@ export class AuthController {
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
     }
-    return this.authService.changePassword(req.user.id, changePasswordDto);
+    return this.authService.changePassword(
+      req.user.id,
+      changePasswordDto,
+      this.authService.currentSignIn(req.headers['authorization']),
+    );
   }
 
   @UseGuards(JwtAuthGuard)
