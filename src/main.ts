@@ -1,4 +1,5 @@
 import { corsOriginCheck } from './common/cors-config';
+import { swaggerEnabled } from './common/swagger-config';
 import { ErrorReporterService } from './common/errors/error-reporter.service';
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -145,7 +146,13 @@ async function bootstrap() {
   // Set global API prefix
   app.setGlobalPrefix('api');
 
-  // Swagger Configuration
+  // API docs at /api: off in production unless SWAGGER_ENABLED=true (common/swagger-config.ts)
+  if (swaggerEnabled()) setUpSwagger(app);
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+
+function setUpSwagger(app: NestExpressApplication) {
   const config = new DocumentBuilder()
     .setTitle('Atom School Management API')
     .setDescription('API documentation for Atom School Management System')
@@ -176,7 +183,6 @@ async function bootstrap() {
       persistAuthorization: true, // This will persist the JWT token in the browser
     },
   });
-  await app.listen(process.env.PORT ?? 3000);
 }
 
 bootstrap().catch((err) => {
