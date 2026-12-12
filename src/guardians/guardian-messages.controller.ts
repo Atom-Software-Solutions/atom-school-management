@@ -1,3 +1,4 @@
+import { Limits } from '../common/throttle';
 import {
     Body,
     Controller,
@@ -22,6 +23,7 @@ import { GuardianMessagesService } from './guardian-messages.service';
 export class GuardianMessagesController {
     constructor(private readonly guardianMessagesService: GuardianMessagesService) { }
 
+    @Limits.sendMessages()
     @Post('guardians/:guardianId/messages')
     @UsePipes(
         new ValidationPipe({
@@ -40,6 +42,7 @@ export class GuardianMessagesController {
         return this.guardianMessagesService.sendMessageToGuardian(guardianId, adminUserId, body);
     }
 
+    @Limits.sendMessages()
     @Post('students/:studentId/guardians/messages')
     @UsePipes(
         new ValidationPipe({
@@ -58,6 +61,7 @@ export class GuardianMessagesController {
         return this.guardianMessagesService.sendMessageToStudentGuardians(studentId, adminUserId, body);
     }
 
+    @Limits.sendMessages()
     @Post('guardians/bulk-messages')
     @UsePipes(
         new ValidationPipe({

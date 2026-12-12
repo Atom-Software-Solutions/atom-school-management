@@ -1,3 +1,4 @@
+import { Limits } from '../common/throttle';
 import {
   Controller,
   Post,
@@ -16,6 +17,7 @@ import { RolesGuard, Roles } from '../auth/guards/roles.guard';
 export class EmailController {
   constructor(private readonly emailService: EmailService) {}
 
+  @Limits.sendMessages()
   @Post('send')
   @Roles('SUPER_ADMIN', 'SCHOOL_ADMIN')
   @HttpCode(HttpStatus.OK)

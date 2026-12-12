@@ -1,3 +1,4 @@
+import { Limits } from '../common/throttle';
 import { requestOrigin } from './request-origin';
 import {
   Controller,
@@ -43,6 +44,7 @@ const acceptanceMeta = (req: ExpressRequest): AcceptanceMeta => ({
 export class AuthController {
   constructor(private authService: AuthService) { }
 
+  @Limits.accountEmail()
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({
@@ -85,6 +87,7 @@ export class AuthController {
     return this.authService.register(registerDto, acceptanceMeta(req));
   }
 
+  @Limits.signIn()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email and password' })
@@ -216,6 +219,7 @@ export class AuthController {
     }
   }
 
+  @Limits.refresh()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh token' })
@@ -234,6 +238,7 @@ export class AuthController {
     return this.authService.refreshToken(refreshTokenDto);
   }
 
+  @Limits.accountEmail()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request password reset' })
@@ -251,6 +256,7 @@ export class AuthController {
     return this.authService.forgotPassword(forgotPasswordDto);
   }
 
+  @Limits.signIn()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reset password with token' })
@@ -269,6 +275,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Limits.signIn()
   @Post('change-password')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('JWT-auth')
@@ -294,6 +301,7 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Limits.verificationEmail()
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('JWT-auth')

@@ -1,5 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AcademicsModule } from './academics/academics.module';
 import { AdminModule } from './admin/admin.module';
 import { ErrorsModule } from './common/errors/errors.module';
@@ -33,6 +35,10 @@ import { ChatModule } from './chat/chat.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    // Per-IP request limits. In memory, so per serverless instance: a guard against bursts. The
+    // limits that must hold everywhere (sign-in lockout, reset-email cooldown) are in the database.
+    // Routes set tighter limits with @Throttle (see common/throttle.ts).
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
     ErrorsModule,
     AdminModule,
@@ -58,7 +64,7 @@ import { ChatModule } from './chat/chat.module';
     AuditModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
