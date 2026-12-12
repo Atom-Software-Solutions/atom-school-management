@@ -529,7 +529,28 @@ export class AuthService {
     };
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDto) {
+  /**
+   * The session and sign-in time of the (already verified) Bearer token on a request. Used where a
+   * request needs to know which sign-in it belongs to, e.g. to keep it going after a password change.
+   */
+  currentSignIn(authorization?: string | string[]): { jti?: string; authTime?: Date } {
+    const header = Array.isArray(authorization) ? authorization[0] : authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const payload = token ? (this.jwtService.decode(token) as JwtPayload | null) : null;
+    if (!payload) return {};
+    return { jti: payload.jti, authTime: authTimeOf(payload, new Date()) };
+  }
+
+  /**
+   * Changes the password and signs out every session of the account, on every device, so anyone
+   * using a stolen session or password loses access. The device making the change gets a fresh
+   * pair of tokens for the same sign-in (the 12-hour limit still counts from `current.authTime`).
+   */
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    current?: { jti?: string; authTime?: Date },
+  ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       throw new UnauthorizedException('User not found');
@@ -549,18 +570,44 @@ export class AuthService {
       );
     }
 
-    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        password_hash: passwordHash,
-        password_set_at: new Date(),
-        password_reset_token: null,
-        password_reset_expires: null,
-      },
-    });
+    // Where the change came from, for the new session's activity record
+    const currentSession = current?.jti
+      ? await this.prisma.session.findUnique({ where: { jti: current.jti } })
+      : null;
 
-    return { message: 'Password has been changed successfully' };
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          password_hash: passwordHash,
+          password_set_at: now,
+          password_reset_token: null,
+          password_reset_expires: null,
+        },
+      }),
+      // Every session, this one included: it's replaced by the new pair below
+      this.prisma.session.updateMany({
+        where: { user_id: user.id, is_active: true },
+        data: { is_active: false, revoked_at: now, ended_reason: 'PASSWORD_CHANGED' },
+      }),
+    ]);
+
+    const { accessToken, refreshToken } = await this.issueTokens(
+      user,
+      current?.authTime ?? now,
+      currentSession?.ip_address ?? undefined,
+      currentSession?.user_agent ?? undefined,
+      currentSession?.location ?? undefined,
+    );
+
+    return {
+      message: 'Password has been changed successfully. You have been signed out on all other devices.',
+      // The app must store these: the token used for this request no longer works
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    };
   }
 
   /** Ends a session; reason shows in the support activity view (signing out by default). */
