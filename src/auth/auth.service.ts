@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   ServiceUnavailableException,
@@ -20,6 +22,14 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
+import {
+  lockedMessage,
+  MAX_FAILURES_PER_EMAIL,
+  MAX_FAILURES_PER_IP,
+  minutesUntilUnlocked,
+  resetEmailOnCooldown,
+  SIGN_IN_WINDOW_MS,
+} from './sign-in-limits';
 import { authTimeOf, SESSION_END_MESSAGES, SESSION_LIMIT_MS, sessionLimitReached, type SessionEndReason } from './session-limits';
 
 @Injectable()
@@ -145,14 +155,47 @@ export class AuthService {
       .catch(() => undefined);
   }
 
+  /**
+   * Refuses (429) while an email or IP has too many recent failed sign-ins (see sign-in-limits.ts).
+   * Counted from LoginAttempt, so it holds across serverless instances. Wrong passwords and unknown
+   * emails count; a right password for an inactive account doesn't.
+   */
+  private async assertSignInAllowed(email: string, ipAddress?: string) {
+    const now = new Date();
+    const since = new Date(now.getTime() - SIGN_IN_WINDOW_MS);
+    const guesses = { reason: { in: ['BAD_PASSWORD', 'UNKNOWN_EMAIL'] }, created_at: { gte: since } };
+    const normalized = String(email ?? '').trim().toLowerCase().slice(0, 320);
+
+    const scopes = [
+      { where: { ...guesses, email: normalized }, max: MAX_FAILURES_PER_EMAIL },
+      ...(ipAddress ? [{ where: { ...guesses, ip_address: ipAddress }, max: MAX_FAILURES_PER_IP }] : []),
+    ];
+    for (const { where, max } of scopes) {
+      const count = await this.prisma.loginAttempt.count({ where });
+      if (count < max) continue;
+      // The window frees up when the oldest of the last `max` failures drops out
+      const recent = await this.prisma.loginAttempt.findMany({
+        where,
+        orderBy: { created_at: 'desc' },
+        take: max,
+        select: { created_at: true },
+      });
+      const oldest = recent[recent.length - 1]?.created_at ?? now;
+      throw new HttpException(lockedMessage(minutesUntilUnlocked(oldest, now)), HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
   async login(
     loginDto: LoginDto,
     ipAddress?: string,
     userAgent?: string,
     location?: string
   ) {
+    // Before anything else, so a locked email or IP learns nothing, not even from a right password
+    await this.assertSignInAllowed(loginDto.email, ipAddress);
+
     const user = await this.usersService.findByEmail(loginDto.email);
-    const failed = (reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE') =>
+    const failed =(reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE') =>
       this.recordFailedSignIn({ email: loginDto.email, userId: user?.id ?? null, reason, ipAddress, userAgent, location });
 
     if (!user) {
@@ -383,9 +426,19 @@ export class AuthService {
       };
     }
 
+    // One reset email per account every 2 minutes: more requests get the same reply but send
+    // nothing, so the form can't be used to flood someone's inbox
+    const RESET_VALID_MS = 60 * 60 * 1000;
+    if (resetEmailOnCooldown(user.password_reset_expires, RESET_VALID_MS, new Date())) {
+      return {
+        message:
+          'If an account with that email exists, a password reset link has been sent.',
+      };
+    }
+
     // Generate reset token
     const resetToken = randomUUID();
-    const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    const resetExpires = new Date(Date.now() + RESET_VALID_MS); // 1 hour
 
     // Store reset token in user record
     await this.prisma.user.update({

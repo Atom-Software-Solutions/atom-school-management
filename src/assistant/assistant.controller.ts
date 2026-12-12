@@ -1,3 +1,4 @@
+import { Limits } from '../common/throttle';
 import { Body, Controller, Get, Param, Post, Request, Res, UseGuards } from '@nestjs/common';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import type { Response } from 'express';
@@ -48,6 +49,7 @@ export class AssistantController {
   }
 
   /** Streams the answer as Server-Sent Events: text, ticket, done, error. */
+  @Limits.assistant()
   @Post('conversations/:id/messages')
   async ask(
     @Request() req: AuthenticatedRequest,

@@ -38,6 +38,7 @@
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/swagger": "^11.2.1",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/client": "6.19.0",
     "@sparticuz/chromium": "^147.0.2",
     "@types/react": "^19.2.14",

@@ -1,3 +1,4 @@
+import { SkipThrottle } from '@nestjs/throttler';
 import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
 import { CreditsService } from '../subscriptions/credits.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
@@ -76,6 +77,7 @@ export class JobsController {
     private readonly usageWarnings: UsageWarningsService,
   ) {}
 
+  @SkipThrottle() // Vercel Cron, checked by CRON_SECRET
   @Get('daily-cleanup')
   async dailyCleanup(@Headers('authorization') authorization?: string) {
     const secret = process.env.CRON_SECRET;
