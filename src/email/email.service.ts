@@ -122,7 +122,7 @@ export class EmailService {
   /**
    * Send a single email
    */
-  async sendEmail(sendEmailDto: SendEmailDto): Promise<void> {
+  async sendEmail(sendEmailDto: SendEmailDto & { from?: string }): Promise<void> {
     const { to, subject, html, text, from } = sendEmailDto;
 
     const { from: emailFrom, replyTo } = this.senderFor(from);

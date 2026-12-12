@@ -1,5 +1,6 @@
 import { IsString, IsEmail, IsOptional } from 'class-validator';
 
+/** No `from`: mail always goes out from Atom's configured sender, never one the caller chooses. */
 export class SendEmailDto {
   @IsEmail()
   to: string;
@@ -14,8 +15,4 @@ export class SendEmailDto {
   @IsString()
   @IsOptional()
   text?: string;
-
-  @IsString()
-  @IsOptional()
-  from?: string;
 }

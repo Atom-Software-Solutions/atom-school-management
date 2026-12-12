@@ -444,7 +444,6 @@ export class UsersService {
     if (dto.firstName) updateData.first_name = dto.firstName;
     if (dto.lastName) updateData.last_name = dto.lastName;
     if (dto.phone !== undefined) updateData.phone = dto.phone;
-    if (dto.password) updateData.password_hash = await bcrypt.hash(dto.password, 10);
 
     // If no data to update, just update the last_login timestamp
     if (Object.keys(updateData).length === 0) {
