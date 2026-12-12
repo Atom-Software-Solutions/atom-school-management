@@ -27,38 +27,9 @@ School Management System - A comprehensive platform for managing school operatio
 
 ## Frontend
 
-This project includes a modern **React frontend** with authentication (Login & Register). The frontend is located in the `frontend/` directory and built with:
-- React 18
-- Vite (fast build tool)
-- React Router (routing)
-- Axios (API calls)
-- Context API (state management)
+This repository is the **backend API** only. The web app lives in the separate **Asset-Manager** repository (`Asset-Manager/client`). It calls this API at `/api` and sends the selected school in the `X-School-Id` header; see [docs/MULTI_TENANCY_IMPLEMENTATION.md](docs/MULTI_TENANCY_IMPLEMENTATION.md).
 
-### Quick Start (Frontend)
-
-```bash
-# Navigate to frontend
-cd frontend
-
-# Install dependencies (first time only)
-npm install
-
-# Start development server
-npm run dev
-
-# Visit: http://localhost:5173
-```
-
-For detailed frontend documentation, see [frontend/README.md](frontend/README.md).
-
-### Multi-Tenancy Support
-
-The frontend supports **multiple schools (multi-tenancy)** with:
-- Subdomain-based access (`atom-high.yourapp.com`)
-- School selection for multi-school users
-- Automatic tenant identification in API requests
-
-See [frontend/MULTI-TENANCY.md](frontend/MULTI-TENANCY.md) for complete documentation.
+For local development, allow the app's origin with `CORS_ORIGIN` (see `.env.example`); API docs are at `http://localhost:3000/api` while `SWAGGER_ENABLED` isn't `false`.
 
 ## Project setup
 
