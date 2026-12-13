@@ -40,7 +40,7 @@ export class SchoolStructureController {
     // Fetch classroom definitions and join with assessments
     const classroomDefinitions = await this.prisma.classroomDefinition.findMany(
       {
-        where: { school_id: schoolId },
+        where: { school_id: schoolId, is_archived: false }, // deleted classes stay only for history
         orderBy: { name: 'asc' },
       },
     );

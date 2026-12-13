@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -19,6 +20,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 import { DownloadReportCardDto } from './dto/download-report-card.dto';
 import { GenerateReportCardDto } from './dto/generate-report-card.dto';
 import { PdfGenerationService } from './pdf-generation.service';
+import { printPagesToPdf } from './pdf-print';
 import { ReportCard2DataService } from './report-card-2-data.service';
 import { ReportCard2PdfService } from './report-card-2-pdf.service';
 import { ReportCardsService } from './report-cards.service';
@@ -45,6 +47,51 @@ export class ReportCardsController {
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.generateReportCard(schoolId, req.user.id, dto);
+  }
+
+  /**
+   * Report cards for a whole class in one PDF, one student per page (a class with streams covers all
+   * of them, or one stream with ?stream=East). Declared before ':id' routes so "by-class" isn't read as an id.
+   */
+  @Get('by-class/pdf')
+  async downloadClassReportCards(
+    @Param('schoolId') schoolId: string,
+    @Query('yearId') yearId: string,
+    @Query('termId') termId: string,
+    @Query('definitionId') definitionId: string,
+    @Query('stream') stream: string | undefined,
+    @Request() req: any,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    if (!yearId || !termId || !definitionId) throw new BadRequestException('Choose a year, term and class');
+    const { className, students } = await this.reportCardsService.classReportCardStudents(schoolId, req.user.id, yearId, definitionId, stream || undefined);
+    if (!students.length) throw new BadRequestException(`No students were in ${className} that year`);
+    if (students.length > 200) throw new BadRequestException('That class is too big to print at once; print one stream at a time.');
+
+    const pages: string[] = [];
+    const failed: string[] = [];
+    for (const st of students) {
+      try {
+        if (st.level === 'O-Level') {
+          const data = await this.reportCardsService.getReportCardByIdentity(schoolId, req.user.id, yearId, termId, st.identity);
+          pages.push(this.pdfGenerationService.renderReportCardHtml(this.transformReportCardDataToPDF(data)));
+        } else {
+          const data = await this.reportCard2DataService.buildReportCard2Data(schoolId, st.identity, yearId, termId, req);
+          pages.push(this.reportCard2PdfService.renderReportCard2Html(data));
+        }
+      } catch {
+        failed.push(st.name);
+      }
+    }
+    if (!pages.length) throw new BadRequestException(`Couldn't make any report cards for ${className}`);
+
+    const pdfBuffer = await printPagesToPdf(pages, `Report cards: ${className}`);
+    const safe = className.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
+    return new StreamableFile(pdfBuffer, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="report-cards-${safe}.pdf"`,
+      length: pdfBuffer.length,
+    });
   }
 
   @Get(':id')

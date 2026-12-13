@@ -1,3 +1,4 @@
+import { ATTENDED_STATUSES } from '../academics/enrollment-scope';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { utcStartOfDay } from '../billing/invoice-generation.logic';
@@ -64,7 +65,7 @@ export class DashboardService {
         const now = new Date();
         const since30 = new Date(utcStartOfDay(now).getTime() - 29 * DAY_MS);
         const activeEnrollment = scope.year
-            ? { academic_year_id: scope.year.id, status: 'active', deleted_at: null }
+            ? { academic_year_id: scope.year.id, status: { in: ATTENDED_STATUSES }, deleted_at: null }
             : null;
 
         const [students, enrolled, classes, guardians, admins, sent, failed, finance] = await Promise.all([
@@ -197,7 +198,7 @@ export class DashboardService {
                     by: ['classroom_definition_id'],
                     where: {
                         academic_year_id: scope.year.id,
-                        status: 'active',
+                        status: { in: ATTENDED_STATUSES },
                         deleted_at: null,
                         student: { school_id: schoolId, is_active: true, deleted_at: null },
                     },

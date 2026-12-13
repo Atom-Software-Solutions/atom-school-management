@@ -42,6 +42,10 @@ model School {
   terms_deadline    DateTime?
   /// Billing (school fees, invoices, payments) on for this school; only SUPER_ADMIN changes it
   billing_enabled   Boolean             @default(true)
+  /// The school splits classes into streams (S1 East, S1 West); set by the School Admin
+  uses_streams      Boolean             @default(false)
+  /// Staff chat ("My Chats") on for this school; set by the School Admin
+  chats_enabled     Boolean             @default(true)
 
   @@index([code])
   @@index([deleted_at])
@@ -96,6 +100,7 @@ model User {
   ticketComments         TicketComment[]
   agreements             UserAgreement[]
   schoolAgreementsSigned SchoolAgreement[]   @relation("SchoolAgreementSignedBy")
+  classTeacherOf         ClassroomDefinition[] @relation("ClassTeacher")
 
   @@index([verification_token])
   @@index([deleted_at])
@@ -300,9 +305,18 @@ model ClassroomDefinition {
   level       String?
   ordinal     Int      @default(0)
   is_archived Boolean  @default(false)
+  /// A stream belongs to a parent class (S1 East -> S1); null for a class
+  parent_id   String?
+  /// The stream's own name ("East"); `name` holds the full name ("S1 East")
+  stream_name String?
+  /// The teacher who manages this class (or stream); set after the class is created
+  class_teacher_id String?
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
+  parent         ClassroomDefinition?  @relation("ClassStreams", fields: [parent_id], references: [id], onDelete: Restrict)
+  streams        ClassroomDefinition[] @relation("ClassStreams")
+  class_teacher  User?                 @relation("ClassTeacher", fields: [class_teacher_id], references: [id], onDelete: SetNull)
   enrollments    StudentEnrollment[]
   fee_structures FeeStructure[]
   assessments    Assessment[]
@@ -311,6 +325,8 @@ model ClassroomDefinition {
   @@index([school_id])
   @@index([is_archived])
   @@index([ordinal])
+  @@index([parent_id])
+  @@index([class_teacher_id])
   @@schema("results_mgt")
 }
 

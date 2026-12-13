@@ -271,11 +271,11 @@ export class AuthService {
   // Return all schools the user has an admin relationship with.
   async getUserMemberships(
     userId: string,
-  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string; billingEnabled: boolean }>> {
+  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string; billingEnabled: boolean; usesStreams: boolean; chatsEnabled: boolean }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
       where: { user_id: userId, school: { deleted_at: null } },
       include: {
-        school: { select: { id: true, name: true, institution_type: true, billing_enabled: true } },
+        school: { select: { id: true, name: true, institution_type: true, billing_enabled: true, uses_streams: true, chats_enabled: true } },
       },
       orderBy: { created_at: 'asc' },
     });
@@ -292,16 +292,18 @@ export class AuthService {
       schoolRole: r.role,
       institutionType: r.school.institution_type,
       billingEnabled: r.school.billing_enabled,
+      usesStreams: r.school.uses_streams,
+      chatsEnabled: r.school.chats_enabled,
     }));
   }
 
   /**
    * Return all schools in the system, for SUPER_ADMIN profile memberships.
    */
-  async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string; billingEnabled: boolean }>> {
+  async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string; billingEnabled: boolean; usesStreams: boolean; chatsEnabled: boolean }>> {
     const schools = await this.prisma.school.findMany({
       where: { deleted_at: null },
-      select: { id: true, name: true, institution_type: true, billing_enabled: true },
+      select: { id: true, name: true, institution_type: true, billing_enabled: true, uses_streams: true, chats_enabled: true },
     });
 
     return schools.map((school) => ({
@@ -310,6 +312,8 @@ export class AuthService {
       role: 'super_admin',
       institutionType: school.institution_type,
       billingEnabled: school.billing_enabled,
+      usesStreams: school.uses_streams,
+      chatsEnabled: school.chats_enabled,
     }));
   }
 

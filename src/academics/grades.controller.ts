@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 import { BulkCreateGradesDto } from './dto/bulk-create-grades.dto';
+import { SaveMarksDto } from './dto/save-marks.dto';
 import { CreateGradeDto } from './dto/create-grade.dto';
 import { UpdateGradeDto } from './dto/update-grade.dto';
 import { ResultsService } from './results.service';
@@ -34,6 +35,17 @@ export class GradesController {
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.createGrade(schoolId, req.user.id, dto);
+  }
+
+  /** Enter or correct an assessment's marks: create, update, or clear (score null) */
+  @Post('marks')
+  saveMarks(
+    @Param('schoolId') schoolId: string,
+    @Body() dto: SaveMarksDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.resultsService.saveMarks(schoolId, req.user.id, dto);
   }
 
   @Post('bulk')

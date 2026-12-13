@@ -3,6 +3,7 @@ import { canCreateSchool } from '../support/signup-approvals.service';
 import { assertActingSchool } from '../common/request-context';
 import { addDefaultTermTemplates } from '../academics/default-term-templates';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -240,6 +241,13 @@ export class SchoolsService {
       updateData.is_active = updateSchoolDto.isActive;
     if (updateSchoolDto.billingEnabled !== undefined)
       updateData.billing_enabled = updateSchoolDto.billingEnabled;
+    if (updateSchoolDto.usesStreams !== undefined) {
+      if (updateSchoolDto.usesStreams === false) await this.assertNoStudentsInStreams(id);
+      updateData.uses_streams = updateSchoolDto.usesStreams;
+    }
+    if (updateSchoolDto.chatsEnabled !== undefined) {
+      updateData.chats_enabled = updateSchoolDto.chatsEnabled;
+    }
     if (updateSchoolDto.motto !== undefined)
       updateData.motto = updateSchoolDto.motto.trim() || null;
     if (updateSchoolDto.institutionType !== undefined)
@@ -264,6 +272,23 @@ export class SchoolsService {
         },
       },
     });
+  }
+
+  /** Streams can only be turned off when no student is enrolled in one (they'd disappear from view). */
+  private async assertNoStudentsInStreams(schoolId: string) {
+    const enrolled = await this.prisma.studentEnrollment.count({
+      where: {
+        status: 'active',
+        end_date: null,
+        deleted_at: null,
+        classroom_definition: { school_id: schoolId, parent_id: { not: null }, is_archived: false },
+      },
+    });
+    if (enrolled > 0) {
+      throw new BadRequestException(
+        `${enrolled} student${enrolled === 1 ? ' is' : 's are'} enrolled in streams. Move them into classes without streams before turning streams off.`,
+      );
+    }
   }
 
   async updateIfAdmin(

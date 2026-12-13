@@ -1,3 +1,4 @@
+import { cleanStreamName, enrollTargetProblem, streamFullName } from './streams.logic';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
@@ -94,6 +95,7 @@ export class ClassroomsService {
     return this.prisma.classroomDefinition.findMany({
       where: { school_id: schoolId, is_archived: false },
       orderBy: [{ ordinal: 'asc' }, { name: 'asc' }],
+      include: { class_teacher: { select: { id: true, first_name: true, last_name: true } } },
     });
   }
 
@@ -105,7 +107,7 @@ export class ClassroomsService {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     // Ensure ordinal is unique within the school (ignore archived definitions)
     const existingOrdinal = await this.prisma.classroomDefinition.findFirst({
-      where: { school_id: schoolId, ordinal: data.ordinal, is_archived: false },
+      where: { school_id: schoolId, ordinal: data.ordinal, is_archived: false, parent_id: null },
     });
     if (existingOrdinal) {
       throw new BadRequestException(
@@ -134,7 +136,7 @@ export class ClassroomsService {
             school_id_name: { school_id: schoolId, name: data.name.trim() },
           },
         });
-        if (existing && existing.is_archived) {
+        if (existing && existing.is_archived && !existing.parent_id) {
           // Unarchive and update fields
           return await this.prisma.classroomDefinition.update({
             where: { id: existing.id },
@@ -168,6 +170,7 @@ export class ClassroomsService {
       level?: string | null;
       isArchived?: boolean;
       ordinal?: number;
+      streamName?: string;
     },
   ) {
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id } });
@@ -175,6 +178,10 @@ export class ClassroomsService {
       throw new NotFoundException('Classroom definition not found');
 
     await this.assertIsAdminOfSchool(definition.school_id, adminUserId);
+
+    if (definition.parent_id) {
+      return this.updateStream(definition, data);
+    }
 
     const updateData: any = {};
     if (data.name !== undefined) {
@@ -207,6 +214,7 @@ export class ClassroomsService {
             school_id: definition.school_id,
             ordinal: data.ordinal,
             is_archived: false,
+            parent_id: null,
             NOT: { id },
           },
         });
@@ -226,14 +234,155 @@ export class ClassroomsService {
       throw new BadRequestException('No fields to update');
     }
 
+    if (updateData.is_archived === true) {
+      await this.assertNoActiveStreams(id, definition.name);
+    }
+
     try {
-      return await this.prisma.classroomDefinition.update({
-        where: { id },
-        data: updateData,
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.classroomDefinition.update({ where: { id }, data: updateData });
+        // A class's streams follow its name, ordinal and level ("S1 East" when S1 is renamed)
+        const streams = await tx.classroomDefinition.findMany({ where: { parent_id: id } });
+        for (const st of streams) {
+          await tx.classroomDefinition.update({
+            where: { id: st.id },
+            data: {
+              name: streamFullName(updated.name, st.stream_name ?? ''),
+              ordinal: updated.ordinal,
+              level: updated.level,
+            },
+          });
+        }
+        return updated;
       });
     } catch (e: any) {
       this.handlePrismaUniqueError(e, 'name');
     }
+  }
+
+  /** Streams: rename (streamName or name) or archive; ordinal and level come from the parent class. */
+  private async updateStream(
+    stream: { id: string; school_id: string; parent_id: string | null },
+    data: { name?: string; streamName?: string; level?: string | null; isArchived?: boolean; ordinal?: number },
+  ) {
+    if (data.ordinal !== undefined || data.level !== undefined) {
+      throw new BadRequestException("A stream's order and level come from its class. Change them on the class.");
+    }
+    const parent = await this.prisma.classroomDefinition.findUnique({ where: { id: stream.parent_id! } });
+    if (!parent) throw new NotFoundException('Class not found');
+    const updateData: Record<string, unknown> = {};
+    const rawName = data.streamName ?? data.name;
+    if (rawName !== undefined) {
+      // Accept "East" or the full "S1 East"
+      const given = rawName.trim();
+      const streamName = cleanStreamName(
+        given.toLowerCase().startsWith(`${parent.name.toLowerCase()} `) ? given.slice(parent.name.length) : given,
+      );
+      updateData.stream_name = streamName;
+      updateData.name = streamFullName(parent.name, streamName);
+    }
+    if (data.isArchived !== undefined) updateData.is_archived = data.isArchived;
+    if (Object.keys(updateData).length === 0) throw new BadRequestException('No fields to update');
+    try {
+      return await this.prisma.classroomDefinition.update({ where: { id: stream.id }, data: updateData });
+    } catch (e: any) {
+      this.handlePrismaUniqueError(e, 'name');
+    }
+  }
+
+  /**
+   * The teacher who manages a class (or stream), or null to clear it. Must be a teacher or
+   * School Admin at the school. One teacher can manage several classes.
+   */
+  async setClassTeacher(classId: string, adminUserId: string, teacherId: string | null) {
+    const cls = await this.prisma.classroomDefinition.findUnique({ where: { id: classId } });
+    if (!cls || cls.is_archived) throw new NotFoundException('Class not found');
+    await this.assertIsAdminOfSchool(cls.school_id, adminUserId);
+    if (teacherId) {
+      const member = await this.prisma.schoolAdmin.findUnique({
+        where: { school_id_user_id: { school_id: cls.school_id, user_id: teacherId } },
+        select: { role: true, user: { select: { is_active: true, deleted_at: true } } },
+      });
+      if (!member || member.user.deleted_at || !member.user.is_active) {
+        throw new BadRequestException("That person isn't an active member of this school's staff");
+      }
+      if (member.role !== 'TEACHER' && member.role !== 'SCHOOL_ADMIN') {
+        throw new BadRequestException('Only a teacher or a School Admin can be a class teacher');
+      }
+    }
+    return this.prisma.classroomDefinition.update({
+      where: { id: classId },
+      data: { class_teacher_id: teacherId },
+      include: { class_teacher: { select: { id: true, first_name: true, last_name: true } } },
+    });
+  }
+
+  /** Adds a stream to a class: S1 + "East" -> "S1 East". The school must use streams. */
+  async createStream(parentId: string, adminUserId: string, rawStreamName: string) {
+    const parent = await this.prisma.classroomDefinition.findUnique({ where: { id: parentId } });
+    if (!parent) throw new NotFoundException('Class not found');
+    await this.assertIsAdminOfSchool(parent.school_id, adminUserId);
+    if (parent.parent_id) throw new BadRequestException('A stream cannot have streams of its own');
+    if (parent.is_archived) throw new BadRequestException('This class has been removed');
+    const school = await this.prisma.school.findUnique({ where: { id: parent.school_id }, select: { uses_streams: true } });
+    if (!school?.uses_streams) {
+      throw new BadRequestException('Turn on streams in the School profile before adding streams');
+    }
+    const streamName = cleanStreamName(rawStreamName);
+    const name = streamFullName(parent.name, streamName);
+
+    // A class that already has students can't be split: they'd be left outside every stream
+    const firstStream = (await this.prisma.classroomDefinition.count({ where: { parent_id: parent.id, is_archived: false } })) === 0;
+    if (firstStream) {
+      const enrolled = await this.prisma.studentEnrollment.count({
+        where: { classroom_definition_id: parent.id, status: 'active', end_date: null, deleted_at: null },
+      });
+      if (enrolled > 0) {
+        throw new BadRequestException(
+          `${parent.name} has ${enrolled} enrolled student${enrolled === 1 ? '' : 's'}. Move them out of the class before splitting it into streams.`,
+        );
+      }
+    }
+
+    const existing = await this.prisma.classroomDefinition.findUnique({
+      where: { school_id_name: { school_id: parent.school_id, name } },
+    });
+    if (existing) {
+      if (existing.parent_id === parent.id && existing.is_archived) {
+        // Bring back a removed stream with the same name
+        return this.prisma.classroomDefinition.update({
+          where: { id: existing.id },
+          data: { is_archived: false, stream_name: streamName, ordinal: parent.ordinal, level: parent.level },
+        });
+      }
+      throw new BadRequestException(`A class named ${name} already exists`);
+    }
+    return this.prisma.classroomDefinition.create({
+      data: {
+        school_id: parent.school_id,
+        name,
+        level: parent.level,
+        ordinal: parent.ordinal,
+        parent_id: parent.id,
+        stream_name: streamName,
+      },
+    });
+  }
+
+  private async assertNoActiveStreams(classId: string, className: string) {
+    const streams = await this.prisma.classroomDefinition.count({ where: { parent_id: classId, is_archived: false } });
+    if (streams > 0) {
+      throw new BadRequestException(`Remove the streams of ${className} before removing the class`);
+    }
+  }
+
+  /** Students go into a stream once a class has streams. */
+  private async assertCanEnrollInto(definition: { id: string; name: string; parent_id: string | null }) {
+    const streams = definition.parent_id
+      ? 0
+      : await this.prisma.classroomDefinition.count({ where: { parent_id: definition.id, is_archived: false } });
+    const problem = enrollTargetProblem(definition, streams);
+    if (problem) throw new BadRequestException(problem);
   }
 
   async deleteDefinitionById(id: string, adminUserId: string) {
@@ -245,6 +394,7 @@ export class ClassroomsService {
 
     if (definition.is_archived)
       throw new BadRequestException('Classroom definition already deleted');
+    if (!definition.parent_id) await this.assertNoActiveStreams(id, definition.name);
 
     return this.prisma.classroomDefinition.update({
       where: { id },
@@ -283,6 +433,7 @@ export class ClassroomsService {
       throw new ForbiddenException('Classroom definition not accessible');
     if (definition.is_archived)
       throw new BadRequestException('Classroom definition is archived');
+    await this.assertCanEnrollInto(definition);
 
     const effectiveStartDate = startDate ?? new Date();
 
@@ -435,6 +586,7 @@ export class ClassroomsService {
       throw new ForbiddenException('Classroom definition not accessible');
     if (definition.is_archived)
       throw new BadRequestException('Classroom definition is archived');
+    await this.assertCanEnrollInto(definition);
 
     const academicYearId = yearId;
 

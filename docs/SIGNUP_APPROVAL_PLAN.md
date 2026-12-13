@@ -1,6 +1,6 @@
 # Sign-up approval
 
-> **Progress: 75%** · 6 of 8 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 100%** · 10 of 10 tasks done · auto-updated by `npm run plans:progress`
 
 Closes security review 2026-12-13 finding **I-3** (anyone can self-register and create schools at once).
 

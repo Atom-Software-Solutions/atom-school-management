@@ -52,6 +52,16 @@ export class UpdateSchoolDto {
   @IsOptional()
   isActive?: boolean;
 
+  /** The school splits classes into streams (S1 East, S1 West): set by the School Admin */
+  @IsBoolean()
+  @IsOptional()
+  usesStreams?: boolean;
+
+  /** Staff chat ("My Chats") on/off for this school: set by the School Admin */
+  @IsBoolean()
+  @IsOptional()
+  chatsEnabled?: boolean;
+
   /** Billing module on/off for this school: SUPER_ADMIN only */
   @IsBoolean()
   @IsOptional()
