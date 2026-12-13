@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ReportCardData } from './report-card-2.component';
 import { ReportCardsService } from './report-cards.service';
+import { gradeRemark, letterGrade } from './grading-scale';
 
 @Injectable()
 export class ReportCard2DataService {
@@ -107,22 +108,10 @@ export class ReportCard2DataService {
     }
 
     private calculateLetterGrade(percentage: number): string {
-        if (percentage >= 90) return 'A+';
-        if (percentage >= 85) return 'A';
-        if (percentage >= 75) return 'B+';
-        if (percentage >= 70) return 'B';
-        if (percentage >= 60) return 'C';
-        if (percentage >= 50) return 'D';
-        return 'F';
+        return letterGrade(percentage);
     }
 
     private getRemarkForScore(score: number): string {
-        if (score >= 90) return 'Outstanding';
-        if (score >= 80) return 'Excellent';
-        if (score >= 75) return 'Very Good';
-        if (score >= 70) return 'Good';
-        if (score >= 60) return 'Credit';
-        if (score >= 50) return 'Pass';
-        return 'Fail';
+        return gradeRemark(score);
     }
 }

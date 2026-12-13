@@ -446,6 +446,21 @@ export class StudentsController {
     );
   }
 
+  /** The student finishes their level (last class of O-Level / A-Level) and isn't in a class after */
+  @Post(':id/complete')
+  complete(
+    @Param('id') id: string,
+    @Query('schoolId') schoolId: string,
+    @Body() body: { fromEnrollmentId?: string; actionDate?: string },
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!body?.fromEnrollmentId) throw new BadRequestException('Missing fromEnrollmentId');
+    return this.studentsService.completeStudent(id, req.user?.id as string, this.resolveTenantSchoolId(req, schoolId), {
+      fromEnrollmentId: body.fromEnrollmentId,
+      actionDate: body.actionDate ? new Date(body.actionDate) : undefined,
+    });
+  }
+
   @Post(':id/retain')
   retain(
     @Param('id') id: string,
@@ -534,7 +549,7 @@ export class StudentsController {
 
   @Get('identity/:identity')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('SCHOOL_ADMIN', 'SUPER_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'SUPER_ADMIN')
   async getByIdentity(
     @Param('identity') identity: string,
     @Query('schoolId') schoolId: string,

@@ -52,6 +52,12 @@ export interface ReportCardData {
         gpa?: number;
         division?: string;
         rank?: number;
+        /** "2nd of 8" in their stream (classes with streams only) */
+        streamPosition?: string;
+        /** "5th of 15" in the whole class */
+        classPosition?: string;
+        streamName?: string;
+        className?: string;
     };
     attendance?: {
         present: number;
@@ -184,8 +190,8 @@ function StudentInfo({ student }: { student: ReportCardData['student'] }) {
         }}>
             <div><span style={{ fontWeight: '600' }}>Name:</span> {student.name}</div>
             <div><span style={{ fontWeight: '600' }}>Reg No:</span> {student.regNo}</div>
-            <div><span style={{ fontWeight: '600' }}>Class/Program:</span> {student.class}</div>
-            <div><span style={{ fontWeight: '600' }}>Stream/Dept:</span> {student.stream}</div>
+            <div><span style={{ fontWeight: '600' }}>Class:</span> {student.class}</div>
+            <div><span style={{ fontWeight: '600' }}>Stream:</span> {student.stream}</div>
         </div>
     );
 }
@@ -323,8 +329,17 @@ function PerformanceSummary({ summary, config }: { summary: ReportCardData['summ
             ) : (
                 <div><span style={{ fontWeight: '600' }}>Division:</span> {summary.division}</div>
             )}
-            {config.showRank && (
-                <div><span style={{ fontWeight: '600' }}>Position:</span> {summary.rank}</div>
+            {/* Positions: in the stream and in the whole class when the class has streams, else in the class */}
+            {/* Positions are worked out but only shown when the school turns them on (showRank) */}
+            {config.showRank && summary.classPosition ? (
+                <>
+                    {summary.streamPosition && (
+                        <div><span style={{ fontWeight: '600' }}>Position in {summary.streamName}:</span> {summary.streamPosition}</div>
+                    )}
+                    <div><span style={{ fontWeight: '600' }}>{summary.streamPosition ? `Position in ${summary.className}:` : 'Position:'}</span> {summary.classPosition}</div>
+                </>
+            ) : config.showRank && (
+                <div><span style={{ fontWeight: '600' }}>Position:</span> {summary.rank ?? '-'}</div>
             )}
         </div>
     );

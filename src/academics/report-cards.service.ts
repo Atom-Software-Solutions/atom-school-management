@@ -1,8 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SchoolsService } from '../schools/schools.service';
 import { StudentsService } from '../students/students.service';
 import { AcademicsService } from './academics.service';
+import { IN_CLASS_THAT_YEAR } from './enrollment-scope';
+import { headRemark, teacherRemark } from './report-remarks';
+import { division, gradeRemark, gradingKey, letterGrade } from './grading-scale';
+import { describePosition, positionOf, studentAverage, subjectFinalScore, type Position, type ScoredGrade } from './report-ranking';
 
 @Injectable()
 export class ReportCardsService {
@@ -59,8 +63,8 @@ export class ReportCardsService {
       throw new NotFoundException('Student not enrolled in the specified year');
     }
 
-    // Parse class and stream from classroom name (assuming format "Class Stream")
-    const classroomName = enrollment.classroom_definition.name;
+    // Class and stream shown separately ("Senior 2" / "East"), and where the student stands in each
+    const placement = await this.placementFor(enrollment, yearId, termId);
 
     // Format dates
     const startDate = new Date(year.start_date).toLocaleDateString('en-US', {
@@ -103,30 +107,38 @@ export class ReportCardsService {
         name: `${student.first_name} ${student.last_name}`,
         photoUrl: student.avatar_url ?? null,
         regNo: student.reg_no || identity,
-        class: classroomName,
-        stream: classroomName,
+        class: placement.className,
+        stream: placement.stream ?? '—',
       },
       subjects: subjectsData,
-      summary,
-      attendance: { present: 85, absent: 5 },
-      conduct: "Excellent",
-      activities: "Football, Debate Club",
-      comments: {
-        teacher: "Keep up the great work!",
-        head: "Promoted to next class.",
+      summary: {
+        ...summary,
+        rank: placement.classPosition?.position ?? summary.rank,
+        /** "2nd of 8": position in their stream (only when the class has streams) */
+        streamPosition: placement.stream ? describePosition(placement.streamPosition) : undefined,
+        /** "5th of 15": position in the whole class (all its streams) */
+        classPosition: describePosition(placement.classPosition),
+        streamName: placement.stream ?? undefined,
+        className: placement.className,
       },
-      grading: [
-        { label: "A", range: "80–100", description: "Excellent" },
-        { label: "B+", range: "75–79", description: "Very Good" },
-        { label: "B", range: "70–74", description: "Good" },
-        { label: "C", range: "60–69", description: "Credit" },
-        { label: "D", range: "50–59", description: "Pass" },
-        { label: "F", range: "0–49", description: "Fail" },
-        { label: "Div 1", range: "Aggregate 8–32", description: "First Division" },
-        { label: "Div 2", range: "Aggregate 33–45", description: "Second Division" },
-        { label: "Div 3", range: "Aggregate 46–58", description: "Third Division" },
-        { label: "Div 4", range: "Aggregate 59–72", description: "Fourth Division" },
-      ],
+      // Not recorded in Atom yet: left empty rather than made up (the card hides these sections)
+      attendance: undefined,
+      conduct: '',
+      activities: '',
+      comments: {
+        teacher: teacherRemark(subjectsData.length ? summary.average : null),
+        head: headRemark({
+          average: subjectsData.length ? summary.average : null,
+          // Promotion is only decided at the end of the year (the last term)
+          isFinalTerm: year.terms[year.terms.length - 1]?.id === termId,
+          status: enrollment.status,
+          className: enrollment.classroom_definition.name,
+          level: enrollment.classroom_definition.level,
+          nextClassName: enrollment.status === 'promoted' ? await this.nextClassName(student.id, year.start_date) : null,
+        }),
+      },
+      // Built from the same scale as the grades on this card
+      grading: gradingKey(),
     };
   }
 
@@ -270,15 +282,8 @@ export class ReportCardsService {
           ? Math.round(((mot + eot) / 2) * 10) / 10
           : mot ?? eot;
 
-        // Calculate weighted average using the same helper (works on original grade records)
-        const { weightedScore, totalWeight } = this.calculateWeightedAverage(subjectGrades);
-        const average = totalWeight > 0 ? weightedScore / totalWeight : 0;
-        const roundedAverage = Math.round(average * 100) / 100;
-
-        // Determine score using CAT + average of MOT/EOT when assessment types are available
-        const finalScore = typeof cat === 'number' || typeof motEot === 'number'
-          ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
-          : roundedAverage;
+        // CAT + mean of MOT/EOT, else the weighted average: shared with the class positions
+        const finalScore = subjectFinalScore(subjectGrades as ScoredGrade[]);
 
         // Determine total credits for the subject (sum of assessment weights if present, fallback to count)
         const totalCredits = subjectGrades.reduce((sum, g) => {
@@ -307,6 +312,98 @@ export class ReportCardsService {
   }
 
   /**
+   * Who gets a report card for a class that year: everyone who attended it (a class with streams
+   * covers all its streams, or just one stream when named), in stream then name order.
+   */
+  async classReportCardStudents(schoolId: string, userId: string, yearId: string, definitionId: string, stream?: string) {
+    const admin = await this.prisma.schoolAdmin.findUnique({ where: { school_id_user_id: { school_id: schoolId, user_id: userId } } });
+    if (!admin) throw new ForbiddenException('Insufficient permissions for this school');
+    const klass = await this.prisma.classroomDefinition.findUnique({ where: { id: definitionId } });
+    if (!klass || klass.school_id !== schoolId) throw new NotFoundException('Class not found');
+    const streams = await this.prisma.classroomDefinition.findMany({ where: { parent_id: klass.id }, select: { id: true, stream_name: true, name: true } });
+    const chosen = stream ? streams.filter((st) => (st.stream_name ?? st.name) === stream) : streams;
+    if (stream && !chosen.length) throw new NotFoundException(`${klass.name} has no stream called ${stream}`);
+    const classIds = streams.length ? chosen.map((st) => st.id) : [klass.id];
+
+    const enrollments = await this.prisma.studentEnrollment.findMany({
+      where: { academic_year_id: yearId, classroom_definition_id: { in: classIds }, ...IN_CLASS_THAT_YEAR, student: { deleted_at: null } },
+      select: {
+        student: { select: { id: true, student_no: true, reg_no: true, first_name: true, last_name: true } },
+        classroom_definition: { select: { name: true, stream_name: true, level: true } },
+      },
+    });
+    const students = enrollments
+      .map((e) => ({
+        identity: e.student.student_no || e.student.reg_no || '',
+        name: `${e.student.first_name} ${e.student.last_name}`,
+        sortKey: `${e.classroom_definition.stream_name ?? ''}|${e.student.last_name}|${e.student.first_name}`.toLowerCase(),
+        level: e.classroom_definition.level ?? klass.level,
+      }))
+      .filter((st) => st.identity)
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    return { className: stream ? `${klass.name} ${stream}` : klass.name, students };
+  }
+
+  /** The class a promoted student moved into: their placement in the next year. */
+  private async nextClassName(studentId: string, yearStart: Date): Promise<string | null> {
+    const next = await this.prisma.studentEnrollment.findFirst({
+      where: { student_id: studentId, deleted_at: null, academic_year: { start_date: { gt: yearStart } } },
+      orderBy: { academic_year: { start_date: 'asc' } },
+      select: { classroom_definition: { select: { name: true } } },
+    });
+    return next?.classroom_definition.name ?? null;
+  }
+
+  /**
+   * The student's class and stream, and their position in each, for one term. A class split into
+   * streams ranks across all its streams; each stream also ranks on its own. Averages are worked
+   * out exactly as on the card (mean of subject scores).
+   */
+  private async placementFor(
+    enrollment: { student_id: string; classroom_definition_id: string; classroom_definition: { id: string; name: string; parent_id: string | null; stream_name: string | null } },
+    yearId: string,
+    termId: string,
+  ): Promise<{ className: string; stream: string | null; streamPosition: Position | null; classPosition: Position | null }> {
+    const own = enrollment.classroom_definition;
+    const parent = own.parent_id
+      ? await this.prisma.classroomDefinition.findUnique({ where: { id: own.parent_id }, select: { id: true, name: true } })
+      : null;
+    const classIds = parent
+      ? (await this.prisma.classroomDefinition.findMany({ where: { parent_id: parent.id }, select: { id: true } })).map((c) => c.id)
+      : [own.id];
+
+    const classmates = await this.prisma.studentEnrollment.findMany({
+      where: { academic_year_id: yearId, classroom_definition_id: { in: classIds }, ...IN_CLASS_THAT_YEAR },
+      select: { student_id: true, classroom_definition_id: true },
+    });
+    const grades = await this.prisma.grade.findMany({
+      where: {
+        student_id: { in: classmates.map((c) => c.student_id) },
+        assessment: { academic_year_id: yearId, term_template_item_id: termId, classroom_definition_id: { in: classIds } },
+      },
+      select: { student_id: true, subject_id: true, score: true, percentage: true, assessment: { select: { type: true, weight: true } } },
+    });
+    const byStudent = new Map<string, Map<string, ScoredGrade[]>>();
+    for (const g of grades) {
+      const subjects = byStudent.get(g.student_id) ?? new Map<string, ScoredGrade[]>();
+      subjects.set(g.subject_id, [...(subjects.get(g.subject_id) ?? []), g]);
+      byStudent.set(g.student_id, subjects);
+    }
+    const averageOf = (id: string) => studentAverage(byStudent.get(id) ?? new Map());
+    const classAvgs = new Map(classmates.map((c) => [c.student_id, averageOf(c.student_id)] as const));
+    const streamAvgs = new Map(
+      classmates.filter((c) => c.classroom_definition_id === own.id).map((c) => [c.student_id, averageOf(c.student_id)] as const),
+    );
+
+    return {
+      className: parent?.name ?? own.name,
+      stream: parent ? (own.stream_name ?? own.name) : null,
+      streamPosition: parent ? positionOf(streamAvgs, enrollment.student_id) : null,
+      classPosition: positionOf(classAvgs, enrollment.student_id),
+    };
+  }
+
+  /**
    * Calculate weighted average from grades
    */
   private calculateWeightedAverage(grades: any[]) {
@@ -327,26 +424,14 @@ export class ReportCardsService {
    * Calculate letter grade from percentage
    */
   private calculateLetterGrade(percentage: number): string {
-    if (percentage >= 90) return 'A+';
-    if (percentage >= 85) return 'A';
-    if (percentage >= 75) return 'B+';
-    if (percentage >= 70) return 'B';
-    if (percentage >= 60) return 'C';
-    if (percentage >= 50) return 'D';
-    return 'F';
+    return letterGrade(percentage);
   }
 
   /**
    * Get remark based on score
    */
   private getRemarkForScore(score: number): string {
-    if (score >= 90) return 'Outstanding';
-    if (score >= 80) return 'Excellent';
-    if (score >= 75) return 'Very Good';
-    if (score >= 70) return 'Good';
-    if (score >= 60) return 'Credit';
-    if (score >= 50) return 'Pass';
-    return 'Fail';
+    return gradeRemark(score);
   }
 
   /**
@@ -383,17 +468,14 @@ export class ReportCardsService {
     }, 0) / subjectsData.length;
 
     // Determine division based on average
-    let division = 'IV';
-    if (average >= 75) division = 'I';
-    else if (average >= 65) division = 'II';
-    else if (average >= 55) division = 'III';
+    const divisionLabel = division(average);
 
     return {
       totalMarks: Math.round(totalMarks * 100) / 100,
       totalCredits,
       average: Math.round(average * 100) / 100,
       gpa: Math.round(gpaValue * 100) / 100,
-      division,
+      division: divisionLabel,
       rank: 'N/A', // Rank calculation requires comparing with all classmates
     };
   }

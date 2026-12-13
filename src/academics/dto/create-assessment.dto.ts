@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { AssessmentType } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsNotEmpty,
   IsNumber,
@@ -41,8 +43,19 @@ export class CreateAssessmentDto {
     example: 'uuid-of-classroom-definition',
   })
   @IsUUID()
-  @IsNotEmpty()
-  classroomDefinitionId!: string;
+  @IsOptional()
+  classroomDefinitionId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Several classes at once (e.g. all streams of S2): one assessment is created per class, each with its own marks. Use instead of classroomDefinitionId.',
+    type: [String],
+  })
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsUUID('all', { each: true })
+  @IsOptional()
+  classroomDefinitionIds?: string[];
 
   @ApiProperty({
     description: 'Assessment name',

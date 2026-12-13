@@ -809,6 +809,7 @@ export class StudentsService {
     }
     const errors: string[] = [];
     let imported = 0;
+    const importedIds: string[] = [];
     // Load existing values for school-wide uniqueness, and update as we import
     const existing = await this.prisma.student.findMany({
       where: { school_id: schoolId },
@@ -955,6 +956,7 @@ export class StudentsService {
         }
 
         imported += 1;
+        importedIds.push(student.id);
         // Update sets so subsequent rows are checked against new inserts
         if (row.email) emails.add(row.email.toLowerCase());
         if (row.phone) phones.add(row.phone);
@@ -980,6 +982,8 @@ export class StudentsService {
     }
     return {
       imported,
+      /** The new students, so the app can offer to enroll them straight away */
+      importedIds,
       failed: rows.length - imported,
       errors,
       total: rows.length,
@@ -1126,17 +1130,30 @@ export class StudentsService {
     if (!toDefinition || toDefinition.school_id !== schoolId)
       throw new ForbiddenException('Target classroom definition not accessible');
 
-    // The next class is the one that comes straight after in the school's class order
-    // (order numbers may have gaps, e.g. 10, 20, 30)
-    const next = await this.prisma.classroomDefinition.findFirst({
-      where: { school_id: schoolId, is_archived: false, ordinal: { gt: fromEnrollment.classroom_definition.ordinal } },
-      orderBy: { ordinal: 'asc' },
-    });
+    // The next class is the one that comes straight after in the school's class order, within the
+    // same level (order numbers may have gaps, e.g. 10, 20, 30). Senior 4 ends O-Level, so it has no
+    // next class even though Senior 5 comes after it: those students complete instead.
+    // Streams share their class's order, so look at classes only; then the student goes into that
+    // class, or into one of its streams when it has them
+    const next = await this.nextClassInLevel(schoolId, fromEnrollment.classroom_definition);
     if (!next) {
-      throw new BadRequestException(`${fromEnrollment.classroom_definition.name} is the last class, so there is no class to promote to.`);
+      const from = fromEnrollment.classroom_definition;
+      throw new BadRequestException(
+        `${from.name} is the last class${from.level ? ` of ${from.level}` : ''}, so there is no class to promote to. Mark them as completed instead.`,
+      );
     }
-    if (next.id !== toDefinition.id) {
-      throw new BadRequestException(`Students in ${fromEnrollment.classroom_definition.name} are promoted to ${next.name}.`);
+    const nextStreams = await this.prisma.classroomDefinition.findMany({
+      where: { parent_id: next.id, is_archived: false },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const allowed = nextStreams.length ? nextStreams : [next];
+    if (!allowed.some((c) => c.id === toDefinition.id)) {
+      throw new BadRequestException(
+        nextStreams.length
+          ? `Students in ${fromEnrollment.classroom_definition.name} are promoted into one of ${next.name}'s streams (${nextStreams.map((s) => s.name).join(', ')}).`
+          : `Students in ${fromEnrollment.classroom_definition.name} are promoted to ${next.name}.`,
+      );
     }
 
     // Delegate to main promotion logic
@@ -1284,6 +1301,38 @@ export class StudentsService {
       undoneAt: e.undone_at,
       undoneBy: nameOf(e.undone_by),
     }));
+  }
+
+  /** The next class after this one in the same level (null at the end of a level, e.g. Senior 4 / Senior 6). */
+  private nextClassInLevel(schoolId: string, from: { ordinal: number; level: string | null }) {
+    return this.prisma.classroomDefinition.findFirst({
+      where: { school_id: schoolId, is_archived: false, parent_id: null, ordinal: { gt: from.ordinal }, level: from.level ?? null },
+      orderBy: { ordinal: 'asc' },
+    });
+  }
+
+  /**
+   * One student finishes their level (e.g. Senior 4 = end of O-Level): only from the last class of a
+   * level; anyone else is promoted or retained.
+   */
+  async completeStudent(
+    studentId: string,
+    adminUserId: string,
+    schoolId: string,
+    params: { fromEnrollmentId: string; actionDate?: Date },
+  ) {
+    const from = await this.prisma.studentEnrollment.findUnique({
+      where: { id: params.fromEnrollmentId },
+      include: { classroom_definition: true },
+    });
+    if (!from || from.student_id !== studentId) throw new BadRequestException('Invalid fromEnrollmentId');
+    const next = await this.nextClassInLevel(schoolId, from.classroom_definition);
+    if (next) {
+      throw new BadRequestException(
+        `${from.classroom_definition.name} isn't the last class${from.classroom_definition.level ? ` of ${from.classroom_definition.level}` : ''}: promote them to ${next.name} instead.`,
+      );
+    }
+    return this.completeEnrollment(studentId, adminUserId, schoolId, params);
   }
 
   async completeEnrollment(

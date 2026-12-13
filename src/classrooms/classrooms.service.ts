@@ -95,6 +95,7 @@ export class ClassroomsService {
     return this.prisma.classroomDefinition.findMany({
       where: { school_id: schoolId, is_archived: false },
       orderBy: [{ ordinal: 'asc' }, { name: 'asc' }],
+      include: { class_teacher: { select: { id: true, first_name: true, last_name: true } } },
     });
   }
 
@@ -287,6 +288,33 @@ export class ClassroomsService {
     } catch (e: any) {
       this.handlePrismaUniqueError(e, 'name');
     }
+  }
+
+  /**
+   * The teacher who manages a class (or stream), or null to clear it. Must be a teacher or
+   * School Admin at the school. One teacher can manage several classes.
+   */
+  async setClassTeacher(classId: string, adminUserId: string, teacherId: string | null) {
+    const cls = await this.prisma.classroomDefinition.findUnique({ where: { id: classId } });
+    if (!cls || cls.is_archived) throw new NotFoundException('Class not found');
+    await this.assertIsAdminOfSchool(cls.school_id, adminUserId);
+    if (teacherId) {
+      const member = await this.prisma.schoolAdmin.findUnique({
+        where: { school_id_user_id: { school_id: cls.school_id, user_id: teacherId } },
+        select: { role: true, user: { select: { is_active: true, deleted_at: true } } },
+      });
+      if (!member || member.user.deleted_at || !member.user.is_active) {
+        throw new BadRequestException("That person isn't an active member of this school's staff");
+      }
+      if (member.role !== 'TEACHER' && member.role !== 'SCHOOL_ADMIN') {
+        throw new BadRequestException('Only a teacher or a School Admin can be a class teacher');
+      }
+    }
+    return this.prisma.classroomDefinition.update({
+      where: { id: classId },
+      data: { class_teacher_id: teacherId },
+      include: { class_teacher: { select: { id: true, first_name: true, last_name: true } } },
+    });
   }
 
   /** Adds a stream to a class: S1 + "East" -> "S1 East". The school must use streams. */

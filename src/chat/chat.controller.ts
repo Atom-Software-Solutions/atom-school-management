@@ -2,12 +2,13 @@ import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPip
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ChatService, type ChatViewer } from './chat.service';
+import { ChatsEnabledGuard } from './chats-enabled.guard';
 import { AddMembersDto, CreateGroupDto, OpenDmDto, ReactDto, SendMessageDto, UpdateGroupDto, UploadTicketDto } from './dto/chat.dto';
 
 /** Staff chat in the selected school (X-School-Id): DMs, private and public groups. */
 @ApiTags('chats')
 @Controller('chats')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ChatsEnabledGuard)
 export class ChatController {
   constructor(private readonly chat: ChatService) {}
 

@@ -1,5 +1,12 @@
-import { IsString, IsOptional, IsBoolean, IsInt, Min, MaxLength, IsNotEmpty } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsInt, Min, MaxLength, IsNotEmpty, IsUUID } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class SetClassTeacherDto {
+  @ApiPropertyOptional({ description: 'The teacher (user id) who manages the class; null clears it', nullable: true })
+  @IsOptional()
+  @IsUUID()
+  teacherId?: string | null;
+}
 
 export class CreateStreamDto {
   @ApiProperty({ description: "The stream's own name; the full name becomes '<class> <stream>'", example: 'East' })

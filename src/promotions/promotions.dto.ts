@@ -8,6 +8,11 @@ export class PromotionDecisionDto {
 
   @IsIn(['PROMOTE', 'RETAIN', 'COMPLETE'])
   action!: 'PROMOTE' | 'RETAIN' | 'COMPLETE';
+
+  /** Promote only: the stream of the next class this student goes into (default: the same-named stream) */
+  @IsOptional()
+  @IsString()
+  toDefinitionId?: string;
 }
 
 export class ApplyPromotionsDto {

@@ -71,6 +71,11 @@ export class AssessmentsController {
     if (!dto.componentId) {
       throw new BadRequestException('componentId is required');
     }
+    // Several classes (e.g. every stream of S2): one assessment each
+    if (dto.classroomDefinitionIds?.length) {
+      return this.resultsService.createAssessmentForClasses(schoolId, req.user.id, dto, dto.classroomDefinitionIds);
+    }
+    if (!dto.classroomDefinitionId) throw new BadRequestException('Choose a class');
     const created = await this.resultsService.createAssessment(schoolId, req.user.id, dto);
     return created;
   }
@@ -80,6 +85,17 @@ export class AssessmentsController {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const res = await this.resultsService.getAssessment(id, req.user.id);
     return res;
+  }
+
+  /** Every student in the assessment's class with their mark, for entering and correcting marks */
+  @Get(':id/mark-sheet')
+  async markSheet(
+    @Param('schoolId') schoolId: string,
+    @Param('id') id: string,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.resultsService.getMarkSheet(schoolId, req.user.id, id);
   }
 
   @Get(':id/enrolled-students')

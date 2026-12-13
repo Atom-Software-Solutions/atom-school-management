@@ -1,4 +1,4 @@
-import { IN_CLASS_THAT_YEAR } from './enrollment-scope';
+import { IN_CLASS_THAT_YEAR, ATTENDED_STATUSES } from './enrollment-scope';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
@@ -12,6 +12,8 @@ import type { ComponentType } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
 import { BulkCreateGradesDto } from './dto/bulk-create-grades.dto';
+import type { SaveMarksDto } from './dto/save-marks.dto';
+import { letterGrade } from './grading-scale';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { CreateGradeDto } from './dto/create-grade.dto';
 import { CreateSubjectDto } from './dto/create-subject.dto';
@@ -97,12 +99,9 @@ export class ResultsService {
     return (score / maxScore) * 100;
   }
 
+  /** Same scale as the report card (grading-scale.ts) */
   private calculateLetterGrade(percentage: number): string {
-    if (percentage >= 90) return 'A';
-    if (percentage >= 80) return 'B';
-    if (percentage >= 70) return 'C';
-    if (percentage >= 60) return 'D';
-    return 'F';
+    return letterGrade(percentage);
   }
 
   // ==========================================
@@ -402,6 +401,61 @@ export class ResultsService {
     return result;
   }
 
+  /**
+   * The same assessment for several classes at once (typically every stream of one class): one
+   * assessment per class, so each keeps its own marks and positions. Everything is checked before
+   * anything is created, so it's all or nothing for the usual problems.
+   */
+  async createAssessmentForClasses(
+    schoolId: string,
+    adminUserId: string,
+    data: CreateAssessmentDto,
+    classIds: string[],
+  ) {
+    await this.assertIsAdminOfSchool(schoolId, adminUserId);
+    const ids = [...new Set(classIds)];
+    if (!ids.length) throw new BadRequestException('Choose at least one class');
+    const classes = await this.prisma.classroomDefinition.findMany({
+      where: { id: { in: ids }, school_id: schoolId, is_archived: false },
+      select: { id: true, name: true, parent_id: true },
+    });
+    if (classes.length !== ids.length) throw new BadRequestException('Some of the chosen classes were not found');
+    // Several at once only for streams of one class (they sit the same test); different classes don't
+    if (ids.length > 1 && (!classes[0].parent_id || classes.some((c) => c.parent_id !== classes[0].parent_id))) {
+      throw new BadRequestException('Choose one class, or streams of the same class.');
+    }
+    // A class split into streams has no students of its own: its streams take the assessment
+    const split = await this.prisma.classroomDefinition.findMany({
+      where: { parent_id: { in: ids }, is_archived: false },
+      select: { parent_id: true },
+      distinct: ['parent_id'],
+    });
+    if (split.length) {
+      const names = classes.filter((c) => split.some((s) => s.parent_id === c.id)).map((c) => c.name);
+      throw new BadRequestException(`${names.join(', ')} ${names.length > 1 ? 'are' : 'is'} split into streams: choose the streams instead.`);
+    }
+    const existing = await this.prisma.assessment.findMany({
+      where: {
+        academic_year_id: data.yearId,
+        term_template_item_id: data.termTemplateItemId,
+        component_id: data.componentId,
+        classroom_definition_id: { in: ids },
+        name: data.name.trim(),
+        type: data.type,
+      },
+      select: { classroom_definition_id: true },
+    });
+    if (existing.length) {
+      const names = classes.filter((c) => existing.some((e) => e.classroom_definition_id === c.id)).map((c) => c.name);
+      throw new BadRequestException(`This assessment already exists for ${names.join(', ')}. Untick ${names.length > 1 ? 'them' : 'it'} and try again.`);
+    }
+    const created: Awaited<ReturnType<ResultsService["createAssessment"]>>[] = [];
+    for (const id of ids) {
+      created.push(await this.createAssessment(schoolId, adminUserId, { ...data, classroomDefinitionId: id }));
+    }
+    return created;
+  }
+
   async createAssessment(
     schoolId: string,
     adminUserId: string,
@@ -439,6 +493,7 @@ export class ResultsService {
       throw new ForbiddenException('Component does not belong to this school');
     }
 
+    if (!data.classroomDefinitionId) throw new BadRequestException('Choose a class');
     // Verify classroom definition exists and belongs to school
     const classroomDef = await this.prisma.classroomDefinition.findUnique({
       where: { id: (data as any).classroomDefinitionId },
@@ -645,7 +700,7 @@ export class ResultsService {
     // 3. Query enrollments for that year and classroom, filter out graded students
     const enrollmentWhere: any = {
       academic_year_id: assessment.academic_year_id,
-      status: 'active',
+      status: { in: ATTENDED_STATUSES },
       student_id:
         gradedStudentIds.length > 0 ? { notIn: gradedStudentIds } : undefined,
     };
@@ -663,6 +718,144 @@ export class ResultsService {
     });
     // 4. Return student details
     return enrollments.map((e: any) => e.student);
+  }
+
+  /** An assessment in this school, with what the mark sheet shows about it */
+  private async assessmentInSchool(schoolId: string, assessmentId: string) {
+    const assessment = await this.prisma.assessment.findUnique({
+      where: { id: assessmentId },
+      include: {
+        academic_year: { select: { school_id: true } },
+        component: { include: { subject: true } },
+        classroom_definition: { select: { id: true, name: true, stream_name: true } },
+      },
+    });
+    if (!assessment || assessment.academic_year.school_id !== schoolId) {
+      throw new NotFoundException('Assessment not found');
+    }
+    return assessment;
+  }
+
+  /**
+   * Every student who was in the assessment's class that year, with their mark if they have one,
+   * plus anyone marked who has since left the class. Used to enter and to correct marks.
+   */
+  async getMarkSheet(schoolId: string, userId: string, assessmentId: string) {
+    await this.assertIsAdminOfSchool(schoolId, userId);
+    const assessment = await this.assessmentInSchool(schoolId, assessmentId);
+
+    const [enrollments, grades] = await Promise.all([
+      assessment.classroom_definition_id
+        ? this.prisma.studentEnrollment.findMany({
+            where: {
+              ...IN_CLASS_THAT_YEAR,
+              academic_year_id: assessment.academic_year_id,
+              classroom_definition_id: assessment.classroom_definition_id,
+            },
+            include: { student: true },
+          })
+        : Promise.resolve([] as any[]),
+      this.prisma.grade.findMany({ where: { school_id: schoolId, assessment_id: assessmentId }, include: { student: true } }),
+    ]);
+
+    const gradeOf = new Map(grades.map((g) => [g.student_id, g]));
+    const students = new Map<string, any>();
+    for (const e of enrollments) students.set(e.student_id, e.student);
+    for (const g of grades) if (!students.has(g.student_id)) students.set(g.student_id, g.student);
+
+    const rows = [...students.values()]
+      .map((s) => {
+        const g = gradeOf.get(s.id);
+        return {
+          studentId: s.id,
+          name: `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim(),
+          studentNo: s.student_no ?? null,
+          regNo: s.reg_no ?? null,
+          gradeId: g?.id ?? null,
+          score: g ? Number(g.score) : null,
+          percentage: g ? Number(g.percentage) : null,
+          letterGrade: g?.letter_grade ?? null,
+          remarks: g?.remarks ?? null,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return {
+      assessment: {
+        id: assessment.id,
+        name: assessment.name,
+        type: assessment.type,
+        maxScore: Number(assessment.max_score ?? 100),
+        subject: assessment.component.subject.name,
+        paper: assessment.component.name,
+        className: assessment.classroom_definition?.name ?? null,
+        stream: assessment.classroom_definition?.stream_name ?? null,
+      },
+      rows,
+    };
+  }
+
+  /**
+   * Enter or correct marks for one assessment in one go: a score creates or updates the mark, null
+   * clears it. Every score is checked first, so either all the changes are saved or none.
+   */
+  async saveMarks(schoolId: string, userId: string, data: SaveMarksDto) {
+    await this.assertIsAdminOfSchool(schoolId, userId);
+    const assessment = await this.assessmentInSchool(schoolId, data.assessmentId);
+    const maxScore = Number(assessment.max_score ?? 100);
+
+    const ids = [...new Set(data.marks.map((m) => m.studentId))];
+    if (ids.length !== data.marks.length) throw new BadRequestException('A student appears twice in the marks.');
+    const students = await this.prisma.student.findMany({ where: { id: { in: ids }, school_id: schoolId }, select: { id: true, first_name: true, last_name: true } });
+    if (students.length !== ids.length) throw new BadRequestException('One or more students are not in this school.');
+    const nameOf = new Map(students.map((s) => [s.id, `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim()]));
+
+    const over = data.marks.filter((m) => m.score !== null && m.score > maxScore);
+    if (over.length) {
+      const who = over.slice(0, 3).map((m) => `${nameOf.get(m.studentId)} (${m.score})`).join(', ');
+      throw new BadRequestException(`The most this assessment allows is ${maxScore}. Check: ${who}${over.length > 3 ? ` and ${over.length - 3} more` : ''}.`);
+    }
+
+    const existing = await this.prisma.grade.findMany({ where: { assessment_id: data.assessmentId, student_id: { in: ids } }, select: { id: true, student_id: true } });
+    const existingOf = new Map(existing.map((g) => [g.student_id, g.id]));
+
+    let saved = 0;
+    let cleared = 0;
+    const ops: any[] = [];
+    for (const m of data.marks) {
+      const gradeId = existingOf.get(m.studentId);
+      if (m.score === null) {
+        if (gradeId) {
+          ops.push(this.prisma.grade.delete({ where: { id: gradeId } }));
+          cleared++;
+        }
+        continue;
+      }
+      const percentage = this.calculatePercentage(m.score, maxScore);
+      const fields = {
+        score: m.score,
+        percentage,
+        letter_grade: this.calculateLetterGrade(percentage),
+        remarks: m.remarks?.trim() || null,
+      };
+      ops.push(
+        gradeId
+          ? this.prisma.grade.update({ where: { id: gradeId }, data: fields })
+          : this.prisma.grade.create({
+              data: {
+                ...fields,
+                school_id: schoolId,
+                student_id: m.studentId,
+                assessment_id: data.assessmentId,
+                subject_id: assessment.component.subject_id,
+                created_by: userId,
+              },
+            }),
+      );
+      saved++;
+    }
+    if (ops.length) await this.prisma.$transaction(ops);
+    return { saved, cleared };
   }
 
   // ==========================================
@@ -1356,7 +1549,7 @@ export class ResultsService {
               where: {
                 student_id: studentId,
                 academic_year_id: data.academicYearId,
-                status: 'active',
+                status: { in: ATTENDED_STATUSES },
               },
               include: {
                 classroom_definition: true,
@@ -1370,7 +1563,7 @@ export class ResultsService {
               where: {
                 classroom_definition_id: enrollment.classroom_definition_id,
                 academic_year_id: data.academicYearId,
-                status: 'active',
+                status: { in: ATTENDED_STATUSES },
               },
               include: {
                 student: true,
@@ -1550,7 +1743,7 @@ export class ResultsService {
           enrollments: {
             some: {
               classroom_definition_id: classroomDefinitionId,
-              status: 'active',
+              status: { in: ATTENDED_STATUSES },
             },
           },
         },
@@ -1702,11 +1895,19 @@ export class ResultsService {
   ) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
+    // A class split into streams: the whole class, i.e. all its streams together
+    const streams = await this.prisma.classroomDefinition.findMany({
+      where: { parent_id: definitionId, school_id: schoolId },
+      select: { id: true, name: true, stream_name: true },
+    });
+    const classIds = [definitionId, ...streams.map((st) => st.id)];
+    const streamOf = new Map(streams.map((st) => [st.id, st.stream_name ?? st.name]));
+
     // 1. Everyone who was in the class that year (marks can still be entered after promotion)
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: yearId,
-        classroom_definition_id: definitionId,
+        classroom_definition_id: { in: classIds },
         ...IN_CLASS_THAT_YEAR,
       },
       include: {
@@ -1724,7 +1925,7 @@ export class ResultsService {
         assessment: {
           academic_year_id: yearId,
           term_template_item_id: termItemId,
-          classroom_definition_id: definitionId,
+          classroom_definition_id: { in: classIds },
         },
       },
       include: {
@@ -1751,6 +1952,39 @@ export class ResultsService {
       gradesByStudent[grade.student_id].push(grade);
     }
 
+    // 5 (first). Assessments for this class (or all its streams) this term. Streams each have their
+    // own copy of the same test; copies (same paper, name and type) become one column
+    const allAssessments = await this.prisma.assessment.findMany({
+      where: {
+        academic_year_id: yearId,
+        term_template_item_id: termItemId,
+        classroom_definition_id: { in: classIds },
+        component: {
+          subject: {
+            school_id: schoolId,
+          },
+        },
+      },
+      include: {
+        component: {
+          include: {
+            subject: true,
+          },
+        },
+      },
+      orderBy: { date: 'desc' },
+    });
+    const columnOf = new Map<string, string>();
+    const firstOfKind = new Map<string, string>();
+    const assessments = allAssessments.filter((a) => {
+      const kind = `${a.component_id}|${a.name}|${a.type}`;
+      const first = firstOfKind.get(kind);
+      columnOf.set(a.id, first ?? a.id);
+      if (first) return false;
+      firstOfKind.set(kind, a.id);
+      return true;
+    });
+
     // 4. Build result for every enrolled student (even if no grades)
     const results = enrollments.map((enrollment: any) => {
       const studentGrades = gradesByStudent[enrollment.student_id] || [];
@@ -1762,10 +1996,11 @@ export class ResultsService {
       for (const g of studentGrades) {
         const weight = Number(g.assessment?.weight ?? 1);
         const percentage = Number(g.percentage ?? 0);
-        const subjectId = g.assessment?.subject?.id ?? 'unknown';
+        // The subject is on the assessment's component (the assessment has none of its own)
+        const subjectId = g.assessment?.component?.subject?.id ?? 'unknown';
         if (!subjectAverages[subjectId]) {
           subjectAverages[subjectId] = {
-            subject: g.assessment?.subject,
+            subject: g.assessment?.component?.subject,
             totalScore: 0,
             totalWeight: 0,
           };
@@ -1798,6 +2033,8 @@ export class ResultsService {
           first_name: enrollment.student.first_name,
           last_name: enrollment.student.last_name,
         },
+        /** Their stream, when the class is split into streams ("East") */
+        stream: streamOf.get(enrollment.classroom_definition_id) ?? null,
         subjects: subjectResults,
         overallAverage,
         overallLetterGrade:
@@ -1806,7 +2043,8 @@ export class ResultsService {
             : null,
         grades: studentGrades.map((g: any) => ({
           assessment: {
-            id: g.assessment?.id,
+            // Each stream has its own copy of a test; they share one column (see below)
+            id: columnOf.get(g.assessment?.id) ?? g.assessment?.id,
             name: g.assessment?.name,
             subject: g.assessment?.subject
               ? { id: g.assessment.subject.id, name: g.assessment.subject.name }
@@ -1827,29 +2065,6 @@ export class ResultsService {
           remarks: g.remarks,
         })),
       };
-    });
-
-    // 5. Get all assessments for this classroom/year/term
-    const assessments = await this.prisma.assessment.findMany({
-      where: {
-        academic_year_id: yearId,
-        term_template_item_id: termItemId,
-        classroom_definition_id: definitionId,
-        component: {
-          subject: {
-            school_id: schoolId,
-          },
-        },
-      },
-      include: {
-        component: {
-          include: {
-            subject: true,
-          },
-        },
-        // ...other includes
-      },
-      orderBy: { date: 'desc' },
     });
 
     return {
@@ -1889,9 +2104,10 @@ export class ResultsService {
     const existing = await this.prisma.assessmentComponent.findFirst({
       where: {
         subject_id: data.subjectId,
+        // Same name, or the same code when one is given (two papers without a code don't clash)
         OR: [
           { name: data.name.trim() },
-          { code: data.code?.trim() || null },
+          ...(data.code?.trim() ? [{ code: data.code.trim() }] : []),
         ],
         is_active: true,
       },
@@ -1963,6 +2179,63 @@ export class ResultsService {
       where: { id: componentId },
       data: updateData,
     });
+  }
+
+  /** The paper, checked to belong to this subject */
+  private async paperOfSubject(subjectId: string, componentId: string) {
+    const component = await this.prisma.assessmentComponent.findUnique({ where: { id: componentId } });
+    if (!component || component.subject_id !== subjectId) throw new NotFoundException('Paper not found for this subject');
+    return component;
+  }
+
+  async addSubjectPaper(
+    schoolId: string,
+    subjectId: string,
+    adminUserId: string,
+    data: { name: string; code?: string; type: ComponentType; isActive?: boolean },
+  ) {
+    const subject = await this.prisma.subject.findUnique({ where: { id: subjectId } });
+    if (!subject || subject.school_id !== schoolId) throw new NotFoundException('Subject not found');
+    if (!data.name?.trim()) throw new BadRequestException('Give the paper a name');
+    // createAssessmentComponent checks membership and refuses a duplicate name or code
+    return this.createAssessmentComponent(schoolId, adminUserId, {
+      subjectId,
+      name: data.name,
+      code: data.code?.trim() || undefined,
+      type: data.type,
+      weight: 1,
+      isActive: data.isActive,
+    });
+  }
+
+  async updateSubjectPaper(
+    subjectId: string,
+    componentId: string,
+    adminUserId: string,
+    data: { name?: string; code?: string; type?: ComponentType },
+  ) {
+    await this.paperOfSubject(subjectId, componentId);
+    if (data.name !== undefined && !data.name.trim()) throw new BadRequestException('Give the paper a name');
+    if (data.name?.trim()) {
+      const clash = await this.prisma.assessmentComponent.findFirst({
+        where: { subject_id: subjectId, name: data.name.trim(), is_active: true, id: { not: componentId } },
+      });
+      if (clash) throw new BadRequestException(`This subject already has a paper called ${data.name.trim()}`);
+    }
+    return this.updateAssessmentComponent(componentId, adminUserId, { name: data.name, code: data.code, type: data.type });
+  }
+
+  async removeSubjectPaper(subjectId: string, componentId: string, adminUserId: string) {
+    const paper = await this.paperOfSubject(subjectId, componentId);
+    const others = await this.prisma.assessmentComponent.count({ where: { subject_id: subjectId, id: { not: componentId } } });
+    if (others === 0) throw new BadRequestException('A subject needs at least one paper. Add another before removing this one.');
+    const used = await this.prisma.assessment.count({ where: { component_id: componentId } });
+    if (used > 0) {
+      throw new BadRequestException(
+        `${paper.name} has ${used} assessment${used === 1 ? '' : 's'}, so it can't be removed. Delete those assessments first.`,
+      );
+    }
+    return this.deleteAssessmentComponent(componentId, adminUserId);
   }
 
   async deleteAssessmentComponent(

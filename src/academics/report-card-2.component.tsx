@@ -37,6 +37,12 @@ export interface ReportCardData {
         gpa?: number;
         division?: string;
         rank?: number;
+        /** "2nd of 8" in their stream (classes with streams only) */
+        streamPosition?: string;
+        /** "5th of 15" in the whole class */
+        classPosition?: string;
+        streamName?: string;
+        className?: string;
     };
     attendance?: { present: number; absent: number };
     conduct?: string;
@@ -80,8 +86,8 @@ function StudentInfo({ student }: { student: ReportCardData['student'] }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginBottom: 16, fontSize: 14 }}>
             <div><strong>Name:</strong> {student.name}</div>
             <div><strong>Reg No:</strong> {student.regNo}</div>
-            <div><strong>Class/Program:</strong> {student.class}</div>
-            <div><strong>Stream/Dept:</strong> {student.stream}</div>
+            <div><strong>Class:</strong> {student.class}</div>
+            <div><strong>Stream:</strong> {student.stream}</div>
         </div>
     );
 }
@@ -147,7 +153,18 @@ function PerformanceSummary({ summary, config }: { summary: ReportCardData['summ
             {config.showCredits && <div><strong>Total Credits:</strong> {summary.totalCredits ?? '-'}</div>}
             <div><strong>Average:</strong> {summary.average}</div>
             {config.useGPA ? <div><strong>GPA:</strong> {summary.gpa ?? '-'}</div> : <div><strong>Division:</strong> {summary.division ?? '-'}</div>}
-            {config.showRank && <div><strong>Position:</strong> {summary.rank ?? '-'}</div>}
+            {/* Positions: in the stream and in the whole class when the class has streams, else in the class */}
+            {/* Positions are worked out but only shown when the school turns them on (showRank) */}
+            {config.showRank && summary.classPosition ? (
+                <>
+                    {summary.streamPosition && (
+                        <div><strong>Position in {summary.streamName}:</strong> {summary.streamPosition}</div>
+                    )}
+                    <div><strong>{summary.streamPosition ? `Position in ${summary.className}:` : 'Position:'}</strong> {summary.classPosition}</div>
+                </>
+            ) : config.showRank && (
+                <div><strong>Position:</strong> {summary.rank ?? '-'}</div>
+            )}
         </div>
     );
 }

@@ -245,6 +245,9 @@ export class SchoolsService {
       if (updateSchoolDto.usesStreams === false) await this.assertNoStudentsInStreams(id);
       updateData.uses_streams = updateSchoolDto.usesStreams;
     }
+    if (updateSchoolDto.chatsEnabled !== undefined) {
+      updateData.chats_enabled = updateSchoolDto.chatsEnabled;
+    }
     if (updateSchoolDto.motto !== undefined)
       updateData.motto = updateSchoolDto.motto.trim() || null;
     if (updateSchoolDto.institutionType !== undefined)

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { PartialType } from '@nestjs/mapped-types';
 import type { ComponentType } from '@prisma/client';
 import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
@@ -35,3 +36,6 @@ export class CreateAssessmentComponentDto {
     @IsOptional()
     isActive?: boolean;
 }
+
+/** Rename a paper or change its code / type (any field may be left out) */
+export class UpdateAssessmentComponentDto extends PartialType(CreateAssessmentComponentDto) {}

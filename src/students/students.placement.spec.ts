@@ -26,6 +26,7 @@ const setup = () => {
       findUnique: tx.classroomDefinition.findUnique,
       // next class by order, with gaps in the numbers
       findFirst: jest.fn(async ({ where }) => Object.values(defs).filter((d) => d.ordinal > where.ordinal.gt).sort((a, b) => a.ordinal - b.ordinal)[0] ?? null),
+      findMany: jest.fn(async () => []),
     },
     student: { update: jest.fn(async ({ data }) => data) },
     $transaction: (fn: (t: any) => unknown) => fn(tx),

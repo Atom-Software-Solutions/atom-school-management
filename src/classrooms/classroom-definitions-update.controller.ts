@@ -13,7 +13,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { ClassroomsService } from './classrooms.service';
-import { CreateStreamDto, UpdateClassroomDefinitionDto } from './dto/update-classroom-definition.dto';
+import { CreateStreamDto, SetClassTeacherDto, UpdateClassroomDefinitionDto } from './dto/update-classroom-definition.dto';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 
 @Controller('classroom-definitions')
@@ -46,6 +46,13 @@ export class ClassroomDefinitionsUpdateController {
       ordinal: dto.ordinal,
       streamName: dto.streamName,
     });
+  }
+
+  /** Who manages the class: a teacher (or School Admin) at the school, or null to clear. */
+  @Patch(':id/class-teacher')
+  setClassTeacher(@Param('id') id: string, @Body() dto: SetClassTeacherDto, @Request() req: AuthenticatedRequest) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.classroomsService.setClassTeacher(id, req.user.id, dto.teacherId ?? null);
   }
 
   /** Split a class into streams: S1 + "East" -> "S1 East". */

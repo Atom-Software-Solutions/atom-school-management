@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { StudentsService } from '../students/students.service';
 import { ApplyPromotionsDto } from './promotions.dto';
-import { decisionProblem, nextStep } from './promotions.logic';
+import { decisionProblem, hasStreams, nextStep } from './promotions.logic';
 
 export interface PromotionResult {
   studentId: string;
@@ -35,7 +35,7 @@ export class PromotionsService {
       this.prisma.academicYear.findUnique({ where: { id: fromYearId } }),
       this.prisma.classroomDefinition.findMany({
         where: { school_id: schoolId },
-        select: { id: true, name: true, ordinal: true, level: true, is_archived: true },
+        select: { id: true, name: true, ordinal: true, level: true, is_archived: true, parent_id: true, stream_name: true },
       }),
     ]);
     if (!fromYear || fromYear.school_id !== schoolId) throw new NotFoundException('Academic year not found');
@@ -84,6 +84,10 @@ export class PromotionsService {
       fromClass: { id: fromClass.id, name: fromClass.name, level: fromClass.level },
       outcome: step.outcome,
       nextClass: step.next ? { id: step.next.id, name: step.next.name } : null,
+      /** Where promoted students can go: the next class's streams, or the class itself */
+      targets: step.targets.map((t) => ({ id: t.id, name: t.name, streamName: t.stream_name ?? null })),
+      /** Pre-chosen for everyone (same-named stream, or the class without streams); null = choose per student */
+      defaultTargetId: step.defaultTarget?.id ?? null,
       targetYears,
       students: active.map((e) => ({
         studentId: e.student.id,
@@ -153,8 +157,17 @@ export class PromotionsService {
           const r: any = await this.students.retainStudent(d.studentId, adminUserId, schoolId, { ...base, toYearId: dto.toYearId!, toDefinitionId: fromClass.id });
           return ok(`Repeats ${fromClass.name}`, r?.retainedTo?.id);
         }
-        const r: any = await this.students.promoteStudentWithOrdinalCheck(d.studentId, adminUserId, schoolId, { ...base, toYearId: dto.toYearId!, toDefinitionId: step.next!.id });
-        return ok(`Promoted to ${step.next!.name}`, r?.promotedTo?.id);
+        // Into the stream chosen for this student, else the default (same-named stream, or a class without streams)
+        const target = step.targets.find((t) => t.id === (d.toDefinitionId ?? step.defaultTarget?.id));
+        if (!target) {
+          return fail(
+            d.toDefinitionId
+              ? `That class isn't one of ${step.next!.name}'s streams`
+              : `Choose which stream of ${step.next!.name} this student goes into`,
+          );
+        }
+        const r: any = await this.students.promoteStudentWithOrdinalCheck(d.studentId, adminUserId, schoolId, { ...base, toYearId: dto.toYearId!, toDefinitionId: target.id });
+        return ok(`Promoted to ${target.name}`, r?.promotedTo?.id);
       } catch (err) {
         return fail(err instanceof Error ? err.message : 'Something went wrong');
       }
@@ -246,8 +259,8 @@ export class PromotionsService {
       this.prisma.academicYear.findUnique({ where: { id: fromYearId } }),
       this.prisma.classroomDefinition.findMany({
         where: { school_id: schoolId },
-        select: { id: true, name: true, ordinal: true, level: true, is_archived: true },
-        orderBy: { ordinal: 'asc' },
+        select: { id: true, name: true, ordinal: true, level: true, is_archived: true, parent_id: true, stream_name: true },
+        orderBy: [{ ordinal: 'asc' }, { name: 'asc' }],
       }),
       this.prisma.studentEnrollment.groupBy({
         by: ['classroom_definition_id', 'status'],
@@ -261,7 +274,8 @@ export class PromotionsService {
     return {
       year: { id: fromYear.id, name: fromYear.name },
       classes: classes
-        .filter((c) => !c.is_archived)
+        // A class split into streams has no students of its own: its streams are listed instead
+        .filter((c) => !c.is_archived && !hasStreams(classes, c.id))
         .map((c) => {
           const step = nextStep(classes, c.id);
           return {
@@ -269,7 +283,12 @@ export class PromotionsService {
             name: c.name,
             level: c.level,
             outcome: step.outcome,
-            nextClass: step.next ? step.next.name : null,
+            // "Senior 3 East", or "Senior 3 (choose a stream)" when the next class has streams but none matches
+            nextClass: step.next
+              ? step.defaultTarget
+                ? step.defaultTarget.name
+                : `${step.next.name} (choose a stream)`
+              : null,
             /** Still in the class (not yet promoted, repeated or completed) */
             remaining: n(c.id, 'active'),
             promoted: n(c.id, 'promoted'),

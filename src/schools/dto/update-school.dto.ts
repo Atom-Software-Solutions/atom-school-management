@@ -57,6 +57,11 @@ export class UpdateSchoolDto {
   @IsOptional()
   usesStreams?: boolean;
 
+  /** Staff chat ("My Chats") on/off for this school: set by the School Admin */
+  @IsBoolean()
+  @IsOptional()
+  chatsEnabled?: boolean;
+
   /** Billing module on/off for this school: SUPER_ADMIN only */
   @IsBoolean()
   @IsOptional()
