@@ -27,7 +27,7 @@ model School {
   deletion_reason   String?
   /// Set 6 months after deletion: permanently closed, can never be restored. All records are kept.
   closed_at         DateTime?
-  domain            String
+  domain            String              @unique
   motto             String?
   institution_type  InstitutionType     @default(PRIMARY_SCHOOL)
   admins            SchoolAdmin[]
@@ -40,6 +40,8 @@ model School {
   agreements        SchoolAgreement[]
   /// Existing schools: accept the current terms by this date (1-month grace); null = no grace running
   terms_deadline    DateTime?
+  /// Billing (school fees, invoices, payments) on for this school; only SUPER_ADMIN changes it
+  billing_enabled   Boolean             @default(true)
 
   @@index([code])
   @@index([deleted_at])
@@ -74,6 +76,14 @@ model User {
   closed_at              DateTime?
   /// The account's email when it was closed (email is replaced so the address can be reused)
   closed_email           String?
+  /// Self-registered accounts start PENDING; support approves them in the app before they can create a school
+  approval_status        ApprovalStatus      @default(APPROVED)
+  approval_decided_at    DateTime?
+  /// Support user (id) who approved or rejected
+  approval_decided_by    String?
+  approval_reason        String?
+  /// When support was emailed about this sign-up (null + PENDING = retry in the daily job)
+  approval_notified_at   DateTime?
   adminOf                SchoolAdmin[]
   staffChatsCreated      StaffChat[]         @relation("StaffChatCreatedBy")
   staffChatMembers       StaffChatMember[]
@@ -90,6 +100,7 @@ model User {
   @@index([verification_token])
   @@index([deleted_at])
   @@index([password_reset_token])
+  @@index([approval_status])
   @@schema("user_mgt")
 }
 
@@ -774,6 +785,14 @@ model PaymentTransaction {
   @@index([status])
   @@index([reference])
   @@schema("payment_mgt")
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("user_mgt")
 }
 
 enum Role {

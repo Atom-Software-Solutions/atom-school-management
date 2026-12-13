@@ -1,3 +1,5 @@
+import { firstFreeDomain, slugifySchoolName } from './school-domain';
+import { canCreateSchool } from '../support/signup-approvals.service';
 import { assertActingSchool } from '../common/request-context';
 import { addDefaultTermTemplates } from '../academics/default-term-templates';
 import {
@@ -36,6 +38,13 @@ export class SchoolsService {
           'Email must be verified before creating a school',
         );
       }
+      if (creator && creator.role !== 'SUPER_ADMIN' && !canCreateSchool(creator.approval_status)) {
+        throw new ForbiddenException(
+          creator.approval_status === 'REJECTED'
+            ? 'Your sign-up was not approved, so you cannot create a school. Contact support if you think this is a mistake.'
+            : 'Your account is awaiting approval from Atom support. You can create a school once it is approved.',
+        );
+      }
     }
 
     // Check if school with code already exists
@@ -65,11 +74,18 @@ export class SchoolsService {
     // Create the school, its one platform trial, its default term templates and (once published) its acceptance of the
     // terms together, so a school can never exist without them.
     const school = await this.prisma.$transaction(async (tx) => {
+      // The domain is a unique slug of the name (any domain the client sent is ignored)
+      const base = slugifySchoolName(createSchoolDto.name);
+      const taken = await tx.school.findMany({
+        where: { OR: [{ domain: base }, { domain: { startsWith: `${base}-` } }] },
+        select: { domain: true },
+      });
+      const domain = firstFreeDomain(base, taken.map((t) => t.domain));
       const created = await tx.school.create({
       data: {
         code: createSchoolDto.code,
         name: createSchoolDto.name,
-        domain: createSchoolDto.domain,
+        domain,
         email: createSchoolDto.email,
         phone: createSchoolDto.phone,
         address: createSchoolDto.address,
@@ -222,6 +238,8 @@ export class SchoolsService {
       updateData.time_zone = updateSchoolDto.timeZone;
     if (updateSchoolDto.isActive !== undefined)
       updateData.is_active = updateSchoolDto.isActive;
+    if (updateSchoolDto.billingEnabled !== undefined)
+      updateData.billing_enabled = updateSchoolDto.billingEnabled;
     if (updateSchoolDto.motto !== undefined)
       updateData.motto = updateSchoolDto.motto.trim() || null;
     if (updateSchoolDto.institutionType !== undefined)
@@ -260,7 +278,7 @@ export class SchoolsService {
     }
     if (supportOnlyChange(updateSchoolDto)) {
       // These change how fees, dates and classes are read: support only
-      throw new ForbiddenException('Ask Atom support to change the currency, time zone or school type');
+      throw new ForbiddenException('Ask Atom support to change the currency, time zone, school type or billing');
     }
     return this.update(id, updateSchoolDto);
   }
@@ -334,5 +352,10 @@ export class SchoolsService {
 
 /** Fields a School Admin can't change themselves */
 export function supportOnlyChange(dto: UpdateSchoolDto): boolean {
-  return dto.currency !== undefined || dto.timeZone !== undefined || dto.institutionType !== undefined;
+  return (
+    dto.currency !== undefined ||
+    dto.timeZone !== undefined ||
+    dto.institutionType !== undefined ||
+    dto.billingEnabled !== undefined
+  );
 }

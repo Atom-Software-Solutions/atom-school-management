@@ -13,7 +13,7 @@ describe('AuthService sign-in lockout', () => {
     };
     const users = { findByEmail: jest.fn().mockResolvedValue(null) };
     const email = { sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined) };
-    const service = new AuthService(users as any, {} as any, prisma as any, email as any, {} as any);
+    const service = new AuthService(users as any, {} as any, prisma as any, email as any, {} as any, {} as any);
     return { service, prisma, users, email };
   };
   const login = (s: AuthService) => s.login({ email: 'Ann@X.com ', password: 'whatever' } as any, '1.2.3.4');

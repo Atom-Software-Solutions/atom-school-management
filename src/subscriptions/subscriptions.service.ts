@@ -515,7 +515,7 @@ export class SubscriptionsService {
     // Effective status depends on time, so filter in memory over the (small) set of matching schools.
     const rows = await this.prisma.schoolSubscription.findMany({
       where,
-      include: { school: { select: { id: true, name: true, code: true } }, plan: { select: { name: true } } },
+      include: { school: { select: { id: true, name: true, code: true, billing_enabled: true } }, plan: { select: { name: true } } },
       orderBy: { trial_ends_at: 'asc' },
     });
     const now = new Date();

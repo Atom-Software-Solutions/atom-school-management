@@ -20,5 +20,7 @@ describe('School profile rules', () => {
     expect(supportOnlyChange({ currency: 'KES' })).toBe(true);
     expect(supportOnlyChange({ timeZone: 'Africa/Nairobi' })).toBe(true);
     expect(supportOnlyChange({ institutionType: 'SECONDARY_SCHOOL' })).toBe(true);
+    expect(supportOnlyChange({ billingEnabled: false })).toBe(true);
+    expect(errors({ billingEnabled: 'no' })).toEqual(['billingEnabled']);
   });
 });

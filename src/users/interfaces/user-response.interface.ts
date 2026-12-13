@@ -16,6 +16,7 @@ export interface UserResponse {
 
 export interface UserWithPassword extends UserResponse {
   password_hash: string;
+  approval_status?: string;
   last_login: Date | null;
   /** When the last reset link expires (sent 1 hour before); for the reset-email cooldown */
   password_reset_expires?: Date | null;

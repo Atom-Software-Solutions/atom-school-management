@@ -1,3 +1,4 @@
+import { SignupApprovalsService } from '../support/signup-approvals.service';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
 import { CreditsService } from '../subscriptions/credits.service';
@@ -71,6 +72,7 @@ export class JobsController {
   constructor(
     private readonly lifecycle: AccountLifecycleService,
     private readonly tickets: SupportTicketsService,
+    private readonly signupApprovals: SignupApprovalsService,
     private readonly legal: LegalService,
     private readonly subscriptions: SubscriptionsService,
     private readonly credits: CreditsService,
@@ -89,6 +91,8 @@ export class JobsController {
     const cleanup = await this.lifecycle.runDailyCleanup();
     // Support emails that failed earlier (the tickets are already saved)
     const ticketEmailsRetried = await this.tickets.retryUnsentEmails();
+    // Sign-up approval emails to support that failed earlier
+    const signupNotificationsRetried = await this.signupApprovals.retryUnsentNotifications();
     // Terms: remind School Admins whose school still has to accept (terms plan, Phase 3)
     const termsRemindersSent = await this.legal.sendDeadlineReminders();
     // Subscriptions: update statuses (trial -> past due -> read-only) and send renewal reminders
@@ -97,6 +101,6 @@ export class JobsController {
     const credits = await this.credits.runMonthly();
     // Usage: email School Admins at 80% / 100% of the month's credits or Ask Atom questions (once each)
     const warnings = await this.usageWarnings.runDaily();
-    return { ...cleanup, ticketEmailsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings };
+    return { ...cleanup, ticketEmailsRetried, signupNotificationsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings };
   }
 }

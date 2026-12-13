@@ -10,6 +10,7 @@ export interface AuthenticatedUser {
   school_id?: string | null; // Tenant identifier (null for SUPER_ADMIN, undefined if not set)
   phone: string | null;
   is_active: boolean;
+  approval_status?: string;
   last_login: Date | null;
   created_at: Date;
   updated_at: Date;

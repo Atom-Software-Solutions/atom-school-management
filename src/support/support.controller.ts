@@ -14,8 +14,8 @@ import {
 } from './support-tickets.service';
 
 export class CreateTicketDto {
-  @IsString() @MinLength(3) @MaxLength(200) subject: string;
-  @IsString() @MinLength(3) @MaxLength(5000) description: string;
+  @IsString() @MinLength(3) @MaxLength(200) subject!: string;
+  @IsString() @MinLength(3) @MaxLength(5000) description!: string;
   @IsOptional() @IsIn(TICKET_CATEGORIES) category?: TicketCategory;
 }
 
