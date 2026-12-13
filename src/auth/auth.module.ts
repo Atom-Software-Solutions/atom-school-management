@@ -1,3 +1,4 @@
+import { SupportModule } from '../support/support.module';
 import { jwtSecret } from './jwt-secret';
 import { LegalModule } from '../legal/legal.module';
 import { Module } from '@nestjs/common';
@@ -21,6 +22,7 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
     LegalModule,
     EmailModule,
     SubscriptionsModule,
+    SupportModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],

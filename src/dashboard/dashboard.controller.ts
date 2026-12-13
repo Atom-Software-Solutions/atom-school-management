@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
-import { BillingAccessService } from '../billing/billing-access.service';
+import { SchoolAccessService } from '../common/school-access.service';
 import { DashboardService } from './dashboard.service';
 
 const opt = (v?: string) => (v && v.trim() ? v.trim() : undefined);
@@ -12,7 +12,8 @@ const opt = (v?: string) => (v && v.trim() ? v.trim() : undefined);
 export class DashboardController {
     constructor(
         private readonly dashboardService: DashboardService,
-        private readonly access: BillingAccessService,
+        // Plain school check: the dashboard stays available when billing is switched off
+        private readonly access: SchoolAccessService,
     ) { }
 
     @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')

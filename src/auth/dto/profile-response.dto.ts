@@ -39,6 +39,9 @@ export class ProfileResponseDto {
   @ApiProperty()
   isActive!: boolean;
 
+  @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'], description: 'Self-registered accounts must be APPROVED by support before creating a school' })
+  approvalStatus!: 'PENDING' | 'APPROVED' | 'REJECTED';
+
   @ApiProperty({
     type: String,
     format: 'date-time',

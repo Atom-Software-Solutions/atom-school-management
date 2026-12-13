@@ -52,6 +52,11 @@ export class UpdateSchoolDto {
   @IsOptional()
   isActive?: boolean;
 
+  /** Billing module on/off for this school: SUPER_ADMIN only */
+  @IsBoolean()
+  @IsOptional()
+  billingEnabled?: boolean;
+
   @IsString()
   @IsOptional()
   // Empty clears the motto

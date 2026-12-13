@@ -15,6 +15,7 @@ import { LegalService, type AcceptanceMeta } from '../legal/legal.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from '../users/dto/create-user.dto';
 import { UsersService } from '../users/users.service';
+import { SignupApprovalsService } from '../support/signup-approvals.service';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -40,6 +41,7 @@ export class AuthService {
     private prisma: PrismaService,
     private emailService: EmailService,
     private legal: LegalService,
+    private signupApprovals: SignupApprovalsService,
   ) { }
 
   async register(registerDto: RegisterDto, meta: AcceptanceMeta = {}) {
@@ -66,6 +68,10 @@ export class AuthService {
     if (acceptsTerms) {
       await this.legal.recordUserAcceptance({ userId: user.id, schoolId: null, documentIds: registerDto.legalDocumentIds!, meta });
     }
+
+    // Self-registered accounts wait for support's approval before they can create a school.
+    // The support email is best-effort (retried by the daily job); registration never fails on it.
+    await this.signupApprovals.markPendingAndNotify(user.id);
 
     // Send verification email (best-effort only; do not fail registration if email sending fails)
     try {
@@ -99,6 +105,7 @@ export class AuthService {
         role: user.role,
         phone: user.phone,
         emailVerified: user.email_verified,
+        approvalStatus: 'PENDING',
       },
     };
   }
@@ -237,6 +244,7 @@ export class AuthService {
         lastName: user.last_name,
         role: user.role,
         phone: user.phone,
+        approvalStatus: user.approval_status ?? 'APPROVED',
       },
     };
   }
@@ -263,11 +271,11 @@ export class AuthService {
   // Return all schools the user has an admin relationship with.
   async getUserMemberships(
     userId: string,
-  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string }>> {
+  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string; billingEnabled: boolean }>> {
     const rels = await this.prisma.schoolAdmin.findMany({
       where: { user_id: userId, school: { deleted_at: null } },
       include: {
-        school: { select: { id: true, name: true, institution_type: true } },
+        school: { select: { id: true, name: true, institution_type: true, billing_enabled: true } },
       },
       orderBy: { created_at: 'asc' },
     });
@@ -283,16 +291,17 @@ export class AuthService {
       /** The person's role at this school: TEACHER, BURSAR or SCHOOL_ADMIN */
       schoolRole: r.role,
       institutionType: r.school.institution_type,
+      billingEnabled: r.school.billing_enabled,
     }));
   }
 
   /**
    * Return all schools in the system, for SUPER_ADMIN profile memberships.
    */
-  async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string }>> {
+  async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string; billingEnabled: boolean }>> {
     const schools = await this.prisma.school.findMany({
       where: { deleted_at: null },
-      select: { id: true, name: true, institution_type: true },
+      select: { id: true, name: true, institution_type: true, billing_enabled: true },
     });
 
     return schools.map((school) => ({
@@ -300,6 +309,7 @@ export class AuthService {
       schoolName: school.name,
       role: 'super_admin',
       institutionType: school.institution_type,
+      billingEnabled: school.billing_enabled,
     }));
   }
 

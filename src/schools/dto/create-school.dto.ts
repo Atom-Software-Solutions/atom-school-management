@@ -40,28 +40,13 @@ export class CreateSchoolDto {
   name!: string;
 
   @ApiProperty({
-    description: 'School domain (lowercase, alphanumeric with hyphens allowed)',
-    example: 'atom-256-school',
+    description: 'Ignored: the server makes the domain from the school name (unique slug). Kept so older clients still validate.',
+    required: false,
+    deprecated: true,
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  @MinLength(3, { message: 'Domain must be at least 3 characters' })
-  @Transform(({ value }) =>
-    typeof value === 'string'
-      ? value
-          .toString()
-          .trim()
-          .toLowerCase()
-          // Replace spaces with '-'
-          .replace(/\s+/g, '-')
-          // Collapse multiple '-' into a single '-'
-          .replace(/-+/g, '-')
-      : value,
-  )
-  @Matches(/^(?!.*--)[a-z0-9-]+$/, {
-    message: 'domain can only contain lowercase letters, numbers and hyphens',
-  })
-  domain!: string;
+  domain?: string;
 
   @ApiProperty({
     description: 'School email address',

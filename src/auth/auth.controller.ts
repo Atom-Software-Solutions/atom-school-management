@@ -160,6 +160,7 @@ export class AuthController {
       role: user.role,
       phone: user.phone,
       isActive: user.is_active,
+      approvalStatus: (user.approval_status ?? 'APPROVED') as ProfileResponseDto['approvalStatus'],
       lastLogin: user.last_login,
       createdAt: user.created_at,
       updatedAt: user.updated_at,

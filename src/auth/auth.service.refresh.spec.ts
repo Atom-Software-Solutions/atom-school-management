@@ -19,7 +19,7 @@ describe('AuthService refresh limits', () => {
       },
       user: { findFirst: jest.fn().mockResolvedValue(user) },
     };
-    const service = new AuthService({} as any, jwt, prisma as any, {} as any, {} as any);
+    const service = new AuthService({} as any, jwt, prisma as any, {} as any, {} as any, {} as any);
     const token = jwt.sign({ sub: 'u1', email: 'a@b.c', role: 'SUPER_ADMIN', jti: 'r1', access_jti: 'a1', type: 'refresh', auth_time: authTime });
     return { service, prisma, token };
   };

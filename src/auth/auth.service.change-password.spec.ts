@@ -17,7 +17,7 @@ describe('AuthService change password', () => {
       },
       $transaction: jest.fn((ops) => Promise.resolve(ops)),
     };
-    return { service: new AuthService({} as any, jwt, prisma, {} as any, {} as any), prisma };
+    return { service: new AuthService({} as any, jwt, prisma, {} as any, {} as any, {} as any), prisma };
   };
   const dto = { currentPassword: 'OldPassword1', newPassword: 'NewPassword2' };
 

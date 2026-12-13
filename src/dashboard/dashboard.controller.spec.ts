@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { BillingAccessService } from '../billing/billing-access.service';
+import { SchoolAccessService } from '../common/school-access.service';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
@@ -16,7 +16,7 @@ describe('DashboardController tenant check', () => {
   const service = { getSummary: jest.fn(async (id: string) => ({ school: id })) };
   const controller = new DashboardController(
     service as unknown as DashboardService,
-    new BillingAccessService(prisma as any),
+    new SchoolAccessService(prisma as any),
   );
   const req = (id: string, role = 'SCHOOL_ADMIN') => ({ user: { id, role } });
 
