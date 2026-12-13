@@ -6,13 +6,14 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Request,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { ClassroomsService } from './classrooms.service';
-import { UpdateClassroomDefinitionDto } from './dto/update-classroom-definition.dto';
+import { CreateStreamDto, UpdateClassroomDefinitionDto } from './dto/update-classroom-definition.dto';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 
 @Controller('classroom-definitions')
@@ -39,10 +40,19 @@ export class ClassroomDefinitionsUpdateController {
     const adminUserId = req.user.id;
     return this.classroomsService.updateDefinitionById(id, adminUserId, {
       name: dto.name,
-      level: dto.level || null,
+      // Only change the level when it's sent ("" clears it)
+      level: dto.level === undefined ? undefined : dto.level || null,
       isArchived: dto.isArchived,
       ordinal: dto.ordinal,
+      streamName: dto.streamName,
     });
+  }
+
+  /** Split a class into streams: S1 + "East" -> "S1 East". */
+  @Post(':id/streams')
+  addStream(@Param('id') id: string, @Body() dto: CreateStreamDto, @Request() req: AuthenticatedRequest) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.classroomsService.createStream(id, req.user.id, dto.streamName);
   }
 
   @Delete(':id')

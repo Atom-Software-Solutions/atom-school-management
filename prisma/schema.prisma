@@ -42,6 +42,8 @@ model School {
   terms_deadline    DateTime?
   /// Billing (school fees, invoices, payments) on for this school; only SUPER_ADMIN changes it
   billing_enabled   Boolean             @default(true)
+  /// The school splits classes into streams (S1 East, S1 West); set by the School Admin
+  uses_streams      Boolean             @default(false)
 
   @@index([code])
   @@index([deleted_at])
@@ -300,9 +302,15 @@ model ClassroomDefinition {
   level       String?
   ordinal     Int      @default(0)
   is_archived Boolean  @default(false)
+  /// A stream belongs to a parent class (S1 East -> S1); null for a class
+  parent_id   String?
+  /// The stream's own name ("East"); `name` holds the full name ("S1 East")
+  stream_name String?
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
 
+  parent         ClassroomDefinition?  @relation("ClassStreams", fields: [parent_id], references: [id], onDelete: Restrict)
+  streams        ClassroomDefinition[] @relation("ClassStreams")
   enrollments    StudentEnrollment[]
   fee_structures FeeStructure[]
   assessments    Assessment[]
@@ -311,6 +319,7 @@ model ClassroomDefinition {
   @@index([school_id])
   @@index([is_archived])
   @@index([ordinal])
+  @@index([parent_id])
   @@schema("results_mgt")
 }
 
