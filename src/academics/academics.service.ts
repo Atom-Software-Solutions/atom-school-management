@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { splitEvenly, termRangesProblem, yearRangeOf, type TermRange } from './year-terms';
 
 @Injectable()
 export class AcademicsService {
@@ -104,8 +105,6 @@ export class AcademicsService {
         id: it.id,
         ordinal: it.ordinal,
         name: it.name,
-        startDate: it.start_date,
-        endDate: it.end_date,
       }));
       return { ...tpl, structure: mapped };
     });
@@ -196,7 +195,8 @@ export class AcademicsService {
 
     // Handle structure update
     if (data.structure !== undefined) {
-      this.validateTermStructure(data.structure);
+      const structure = data.structure;
+      this.validateTermStructure(structure);
 
       // Load existing items to validate against (locked templates must preserve ordinals)
       const existingItems = await this.prisma.termTemplateItem.findMany({
@@ -212,31 +212,45 @@ export class AcademicsService {
         this.validateLockedTemplateStructure(existingStructure, data.structure);
       }
 
-      // We'll replace items in a transaction: delete existing items and create new ones
-      // do not write to `structure` JSON column; term items persisted relationally
-      const newItems = data.structure.map((s) => ({
-        term_template_id: tpl.id,
-        ordinal: s.ordinal,
-        name: s.name.trim(),
-      }));
+      // Change terms in place, matched by ordinal, so their ids (which years, assessments,
+      // report cards and invoices point at) stay the same.
+      const byOrdinal = new Map(existingItems.map((it: any) => [it.ordinal, it]));
+      const added = data.structure.filter((s) => !byOrdinal.has(s.ordinal));
+      const removed = existingItems.filter((it: any) => !structure.some((s) => s.ordinal === it.ordinal));
+      if (tpl.is_locked && added.length) {
+        throw new BadRequestException(
+          'Terms cannot be added to a template that academic years use, because each year would need dates for the new term. Create a new template instead.',
+        );
+      }
       await this.prisma.$transaction(async (tx: any) => {
-        await tx.termTemplateItem.deleteMany({
-          where: { term_template_id: tpl.id },
-        });
-        if (newItems.length > 0)
-          await tx.termTemplateItem.createMany({ data: newItems });
+        for (const s of structure) {
+          const it = byOrdinal.get(s.ordinal);
+          if (it && it.name !== s.name.trim()) {
+            await tx.termTemplateItem.update({ where: { id: it.id }, data: { name: s.name.trim() } });
+          }
+        }
+        if (removed.length) {
+          await tx.termTemplateItem.deleteMany({ where: { id: { in: removed.map((it: any) => it.id) } } });
+        }
+        if (added.length) {
+          await tx.termTemplateItem.createMany({
+            data: added.map((s) => ({ term_template_id: tpl.id, ordinal: s.ordinal, name: s.name.trim() })),
+          });
+        }
       });
     }
 
-    if (Object.keys(updateData).length === 0) {
+    if (Object.keys(updateData).length === 0 && data.structure === undefined) {
       throw new BadRequestException('No fields to update');
     }
 
     try {
-      await this.prisma.termTemplate.update({
-        where: { id },
-        data: updateData,
-      });
+      if (Object.keys(updateData).length) {
+        await this.prisma.termTemplate.update({
+          where: { id },
+          data: updateData,
+        });
+      }
 
       const updated = await this.prisma.termTemplate.findUnique({
         where: { id },
@@ -336,24 +350,48 @@ export class AcademicsService {
     adminUserId: string,
     data: {
       name: string;
-      startDate: Date;
-      endDate: Date;
+      terms?: Array<{ termId: string; startDate: Date; endDate: Date }>;
+      startDate?: Date;
+      endDate?: Date;
       termTemplateId: string;
     },
   ) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
-    // Validate dates
-    if (data.startDate >= data.endDate) {
-      throw new BadRequestException('Start Date must be before End Date');
-    }
-
     const tpl = await this.prisma.termTemplate.findUnique({
       where: { id: data.termTemplateId },
+      include: { term_template_items: { orderBy: { ordinal: 'asc' } } },
     });
     if (!tpl) throw new NotFoundException('Term template not found');
     if (tpl.school_id !== schoolId)
       throw new ForbiddenException('Template not accessible for this school');
+    const items = tpl.term_template_items;
+    if (!items.length) throw new BadRequestException('This term template has no terms');
+
+    // Term dates, in template order. The year's dates come from them.
+    let ranges: TermRange[];
+    if (data.terms?.length) {
+      const byId = new Map(data.terms.map((t) => [t.termId, t]));
+      if (byId.size !== data.terms.length || data.terms.some((t) => !items.some((it) => it.id === t.termId))) {
+        throw new BadRequestException("Terms must be this template's terms, each listed once");
+      }
+      const missing = items.filter((it) => !byId.has(it.id));
+      if (missing.length) {
+        throw new BadRequestException(`Give dates for every term: ${missing.map((m) => m.name).join(', ')}`);
+      }
+      ranges = items.map((it) => ({ start: byId.get(it.id)!.startDate, end: byId.get(it.id)!.endDate }));
+    } else {
+      if (!data.startDate || !data.endDate) {
+        throw new BadRequestException('Give the dates of each term');
+      }
+      if (data.startDate >= data.endDate) {
+        throw new BadRequestException('Start Date must be before End Date');
+      }
+      ranges = splitEvenly(data.startDate, data.endDate, items.length);
+    }
+    const problem = termRangesProblem(ranges.map((r, i) => ({ ...r, name: items[i].name })));
+    if (problem) throw new BadRequestException(problem);
+    const yearRange = yearRangeOf(ranges);
 
     // Check if template is locked (shouldn't prevent creation, but good to know)
     if (tpl.is_locked) {
@@ -375,16 +413,23 @@ export class AcademicsService {
     // Note: Overlapping academic years are allowed in rare cases (e.g., transition periods,
     // special programs, or administrative needs). No validation is enforced to prevent overlaps.
 
-    // Create year. We no longer create per-year Term records; term names come from the template.
+    // Create the year and its dated terms. Term names and order come from the template.
     const created = await this.prisma.$transaction(async (tx) => {
-      const year = await (tx as any).academicYear.create({
+      const year = await tx.academicYear.create({
         data: {
           school_id: schoolId,
           name: data.name.trim(),
-          start_date: data.startDate,
-          end_date: data.endDate,
+          start_date: yearRange.start,
+          end_date: yearRange.end,
           status: 'planned',
           term_template_id: data.termTemplateId,
+          terms: {
+            create: items.map((it, i) => ({
+              term_template_item_id: it.id,
+              start_date: ranges[i].start,
+              end_date: ranges[i].end,
+            })),
+          },
         },
       });
 
@@ -415,19 +460,68 @@ export class AcademicsService {
     if (!year) throw new NotFoundException('Academic year not found');
 
     await this.assertIsAdminOfSchool(year.school_id, adminUserId);
-    // Attach terms derived from the template items for backward-compatible API shape
-    const items = year.term_template?.term_template_items || [];
-    const mapped = items.map((it: any) => ({
-      id: it.id,
-      ordinal: it.ordinal,
-      name: it.name,
-      startDate: it.start_date,
-      endDate: it.end_date,
-    }));
     return {
       ...year,
-      terms: mapped,
+      terms: await this.datedTerms(yearId),
     };
+  }
+
+  /**
+   * A year's terms in template order. `id` is the template term's id (what
+   * assessments, invoices and report cards point at); dates are this year's.
+   */
+  async datedTerms(yearId: string) {
+    const rows = await this.prisma.academicYearTerm.findMany({
+      where: { academic_year_id: yearId },
+      include: { term_template_item: { select: { id: true, ordinal: true, name: true } } },
+      orderBy: { term_template_item: { ordinal: 'asc' } },
+    });
+    return rows.map((r) => ({
+      id: r.term_template_item.id,
+      ordinal: r.term_template_item.ordinal,
+      name: r.term_template_item.name,
+      startDate: r.start_date,
+      endDate: r.end_date,
+    }));
+  }
+
+  /**
+   * Changes one term's dates in a year. The terms must stay in order without
+   * overlapping; the year's dates follow the first and last terms.
+   */
+  async updateYearTerm(
+    yearId: string,
+    termId: string,
+    adminUserId: string,
+    dates: { startDate: Date; endDate: Date },
+  ) {
+    const year = await this.prisma.academicYear.findUnique({ where: { id: yearId } });
+    if (!year) throw new NotFoundException('Academic year not found');
+    await this.assertIsAdminOfSchool(year.school_id, adminUserId);
+    if (year.status === 'closed') throw new BadRequestException("A closed year's terms can't be changed");
+
+    const terms = await this.datedTerms(yearId);
+    const i = terms.findIndex((t) => t.id === termId);
+    if (i === -1) throw new NotFoundException('Term not found in this academic year');
+
+    const ranges = terms.map((t, k) =>
+      k === i ? { name: t.name, start: dates.startDate, end: dates.endDate } : { name: t.name, start: t.startDate, end: t.endDate },
+    );
+    const problem = termRangesProblem(ranges);
+    if (problem) throw new BadRequestException(problem);
+    const yr = yearRangeOf(ranges);
+
+    await this.prisma.$transaction([
+      this.prisma.academicYearTerm.update({
+        where: { academic_year_id_term_template_item_id: { academic_year_id: yearId, term_template_item_id: termId } },
+        data: { start_date: dates.startDate, end_date: dates.endDate },
+      }),
+      this.prisma.academicYear.update({
+        where: { id: yearId },
+        data: { start_date: yr.start, end_date: yr.end },
+      }),
+    ]);
+    return this.datedTerms(yearId);
   }
 
   async listTerms(yearId: string, adminUserId: string) {
@@ -442,41 +536,7 @@ export class AcademicsService {
     if (!year) throw new NotFoundException('Academic year not found');
 
     await this.assertIsAdminOfSchool(year.school_id, adminUserId);
-    const items = year.term_template?.term_template_items || [];
-    return items.map((it: any) => ({
-      id: it.id,
-      ordinal: it.ordinal,
-      name: it.name,
-      startDate: it.start_date,
-      endDate: it.end_date,
-    }));
-  }
-
-  async getTerm(termId: string, adminUserId: string) {
-    const term = await this.prisma.termTemplateItem.findUnique({
-      where: { id: termId },
-      include: {
-        term_template: {
-          include: {
-            academic_years: {
-              where: { status: 'active' }, // or whatever logic to find the year
-            },
-          },
-        },
-      },
-    });
-    if (!term) throw new NotFoundException('Term not found');
-
-    // Assert admin of school - need to get school_id from term_template
-    await this.assertIsAdminOfSchool(term.term_template.school_id, adminUserId);
-
-    return {
-      id: term.id,
-      ordinal: term.ordinal,
-      name: term.name,
-      startDate: term.start_date,
-      endDate: term.end_date,
-    };
+    return this.datedTerms(yearId);
   }
 
   async updateYearStatus(

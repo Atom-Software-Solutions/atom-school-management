@@ -23,7 +23,8 @@ export function standingOf(placements: PlacementLike[], now = new Date()): {
   /** When they left or completed */
   since: Date | null;
 } {
-  const open = placements.filter((p) => p.status === 'active' && !p.end_date);
+  // Active and not yet ended: no end date, or one still ahead (an end date set in advance)
+  const open = placements.filter((p) => p.status === 'active' && (!p.end_date || p.end_date >= now));
   if (open.length) {
     const current =
       open.find((p) => p.academic_year.start_date <= now && now <= p.academic_year.end_date) ??
@@ -31,7 +32,8 @@ export function standingOf(placements: PlacementLike[], now = new Date()): {
     return { standing: 'IN_CLASS', className: current.classroom_definition.name, yearName: current.academic_year.name, since: null };
   }
   const closed = placements
-    .filter((p) => p.end_date && (p.status === 'withdrawn' || p.status === 'completed'))
+    // An active placement whose end date has passed finished like a completed one
+    .filter((p) => p.end_date && (p.status === 'withdrawn' || p.status === 'completed' || p.status === 'active'))
     .sort((a, b) => +b.end_date! - +a.end_date!)[0];
   if (closed) {
     return {

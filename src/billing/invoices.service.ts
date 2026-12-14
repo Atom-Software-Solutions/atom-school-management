@@ -1,4 +1,4 @@
-import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
+import { attendedFilter } from '../academics/enrollment-scope';
 import {
   BadRequestException,
   Injectable,
@@ -417,8 +417,9 @@ export class InvoicesService {
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: dto.academic_year_id,
-        // Invoices for a year go to everyone who attended that year, even if since promoted
-        ...IN_CLASS_THAT_YEAR,
+        // A term's invoices go to everyone in class during that term (even if since promoted or left);
+        // a year's invoices to everyone who attended that year
+        ...attendedFilter('end_date' in term ? term : null),
         ...(dto.classroom_definition_id && { classroom_definition_id: dto.classroom_definition_id }),
         ...(dto.student_ids?.length && { student_id: { in: dto.student_ids } }),
         student: { school_id: schoolId, deleted_at: null },
@@ -523,10 +524,10 @@ export class InvoicesService {
   private async loadYearAndTerm(schoolId: string, academicYearId: string, termId?: string) {
     const year = await this.prisma.academicYear.findFirst({
       where: { id: academicYearId, school_id: schoolId },
-      include: { term_template: { include: { term_template_items: true } } },
+      include: { terms: true },
     });
     if (!year) throw new BadRequestException('Academic year not found for this school');
-    const term = termId ? year.term_template.term_template_items.find((t) => t.id === termId) : undefined;
+    const term = termId ? year.terms.find((t) => t.term_template_item_id === termId) : undefined;
     if (termId && !term) throw new BadRequestException('The selected term does not belong to this academic year');
     return { year, term: term ?? { start_date: null } };
   }

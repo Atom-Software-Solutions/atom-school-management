@@ -16,6 +16,12 @@ describe('where a student stands', () => {
     expect(standingOf([p('active', 'Senior 1', y26, '2026-01-10')], now)).toMatchObject({ standing: 'IN_CLASS', className: 'Senior 1' });
   });
 
+  it('active with an end date: in class until it passes, then completed', () => {
+    const placed = [p('active', 'Senior 5 Arts', y26, '2026-01-10', '2026-11-30')];
+    expect(standingOf(placed, now)).toMatchObject({ standing: 'IN_CLASS', className: 'Senior 5 Arts' });
+    expect(standingOf(placed, new Date('2026-12-05'))).toMatchObject({ standing: 'COMPLETED', className: 'Senior 5 Arts' });
+  });
+
   it('never placed, completed, or left', () => {
     expect(standingOf([], now).standing).toBe('NOT_ENROLLED');
     expect(standingOf([p('completed', 'Senior 4', y26, '2026-01-10', '2026-12-07')], now)).toMatchObject({ standing: 'COMPLETED', className: 'Senior 4' });

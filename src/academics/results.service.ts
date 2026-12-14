@@ -1,4 +1,5 @@
-import { IN_CLASS_THAT_YEAR, ATTENDED_STATUSES } from './enrollment-scope';
+import { ATTENDED_STATUSES, attendedFilter } from './enrollment-scope';
+import { loadYearTerm } from './year-terms';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
 import {
@@ -31,6 +32,11 @@ export class ResultsService {
     private readonly prisma: PrismaService,
     private readonly pdfGenerationService: PdfGenerationService,
   ) { }
+
+  /** The year's dates for a term; null without a term (the whole year applies). */
+  private termOf(yearId: string, termId?: string | null) {
+    return termId ? loadYearTerm(this.prisma, yearId, termId) : Promise.resolve(null);
+  }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
     assertActingSchool(schoolId);
@@ -700,7 +706,8 @@ export class ResultsService {
     // 3. Query enrollments for that year and classroom, filter out graded students
     const enrollmentWhere: any = {
       academic_year_id: assessment.academic_year_id,
-      status: { in: ATTENDED_STATUSES },
+      // Students in the class during the assessment's term
+      ...attendedFilter(await this.termOf(assessment.academic_year_id, assessment.term_template_item_id)),
       student_id:
         gradedStudentIds.length > 0 ? { notIn: gradedStudentIds } : undefined,
     };
@@ -748,7 +755,7 @@ export class ResultsService {
       assessment.classroom_definition_id
         ? this.prisma.studentEnrollment.findMany({
             where: {
-              ...IN_CLASS_THAT_YEAR,
+              ...attendedFilter(await this.termOf(assessment.academic_year_id, assessment.term_template_item_id)),
               academic_year_id: assessment.academic_year_id,
               classroom_definition_id: assessment.classroom_definition_id,
             },
@@ -1461,8 +1468,8 @@ export class ResultsService {
         where: {
           classroom_definition_id: data.classroomDefinitionId,
           academic_year_id: data.academicYearId,
-          // Everyone who was in the class that year, even if since promoted (report cards come after exams)
-          ...IN_CLASS_THAT_YEAR,
+          // Everyone in the class during the term, even if since promoted (report cards come after exams)
+          ...attendedFilter(await this.termOf(data.academicYearId, data.termTemplateItemId)),
         },
         select: {
           student_id: true,
@@ -1549,7 +1556,7 @@ export class ResultsService {
               where: {
                 student_id: studentId,
                 academic_year_id: data.academicYearId,
-                status: { in: ATTENDED_STATUSES },
+                ...attendedFilter(await this.termOf(data.academicYearId, data.termTemplateItemId)),
               },
               include: {
                 classroom_definition: true,
@@ -1563,7 +1570,7 @@ export class ResultsService {
               where: {
                 classroom_definition_id: enrollment.classroom_definition_id,
                 academic_year_id: data.academicYearId,
-                status: { in: ATTENDED_STATUSES },
+                ...attendedFilter(await this.termOf(data.academicYearId, data.termTemplateItemId)),
               },
               include: {
                 student: true,
@@ -1903,12 +1910,12 @@ export class ResultsService {
     const classIds = [definitionId, ...streams.map((st) => st.id)];
     const streamOf = new Map(streams.map((st) => [st.id, st.stream_name ?? st.name]));
 
-    // 1. Everyone who was in the class that year (marks can still be entered after promotion)
+    // 1. Everyone in the class during the term (marks can still be entered after promotion)
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: yearId,
         classroom_definition_id: { in: classIds },
-        ...IN_CLASS_THAT_YEAR,
+        ...attendedFilter(await this.termOf(yearId, termItemId)),
       },
       include: {
         student: true,
