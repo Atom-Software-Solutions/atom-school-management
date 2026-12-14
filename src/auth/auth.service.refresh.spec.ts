@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 describe('AuthService refresh limits', () => {
   const jwt = new JwtService({ secret: 'test-secret-that-is-long-enough-for-checks' });
   const minsAgo = (m: number) => new Date(Date.now() - m * 60_000);
-  const user = { id: 'u1', email: 'a@b.c', role: 'SUPER_ADMIN', is_active: true, email_verified: true };
+  const user = { id: 'u1', email: 'a@b.c', role: 'SUPER_ADMIN', is_active: true };
 
   const make = (access: object | null, authMinsAgo = 60) => {
     const authTime = Math.floor(minsAgo(authMinsAgo).getTime() / 1000);
@@ -37,12 +37,6 @@ describe('AuthService refresh limits', () => {
     const { service, prisma, token } = make(access(31));
     await expect(service.refreshToken({ refresh_token: token })).rejects.toThrow('30 minutes of inactivity');
     expect(prisma.session.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ ended_reason: 'IDLE_TIMEOUT' }) }));
-  });
-
-  it('refuses a user whose email is not verified', async () => {
-    const { service, prisma, token } = make(access(5));
-    prisma.user.findFirst.mockResolvedValue({ ...user, email_verified: false });
-    await expect(service.refreshToken({ refresh_token: token })).rejects.toThrow('verify your email');
   });
 
   it('refuses 12 hours after signing in', async () => {

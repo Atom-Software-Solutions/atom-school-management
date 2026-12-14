@@ -51,19 +51,9 @@ export class DashboardService {
             term = t;
         }
 
-        // The year's terms feed the dashboard's term picker, under the dashboard's own access rules.
-        const terms = year
-            ? await this.prisma.termTemplateItem.findMany({
-                where: { term_template_id: year.term_template_id },
-                orderBy: { ordinal: 'asc' },
-                select: { id: true, name: true, ordinal: true },
-            })
-            : [];
-
         return {
             year: year && { id: year.id, name: year.name, status: year.status, start_date: year.start_date, end_date: year.end_date },
             term,
-            terms,
             has_active_year: !!activeYear,
             has_any_year: years.length > 0,
         };
@@ -250,7 +240,6 @@ const INVOICE_STATUS_ORDER = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANC
 export interface DashboardScope {
     year: { id: string; name: string; status: string; start_date: Date; end_date: Date } | null;
     term: { id: string; name: string; start_date: Date | null; end_date: Date | null } | null;
-    terms: Array<{ id: string; name: string; ordinal: number }>;
     has_active_year: boolean;
     has_any_year: boolean;
 }

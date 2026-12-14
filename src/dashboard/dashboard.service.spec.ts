@@ -13,9 +13,6 @@ function makeService(years: ReturnType<typeof year>[], terms: Array<{ id: string
         const t = terms.find((x) => x.id === where.id && x.term_template_id === where.term_template_id);
         return t ? { id: t.id, name: t.id, start_date: null, end_date: null } : null;
       }),
-      findMany: jest.fn(async ({ where }) =>
-        terms.filter((x) => x.term_template_id === where.term_template_id)
-          .map((x, i) => ({ id: x.id, name: x.id, ordinal: i + 1 }))),
     },
   };
   return new DashboardService(prisma as any, {} as any);
@@ -51,14 +48,5 @@ describe('DashboardService.resolveScope', () => {
     const svc = makeService([y2025, y2026], [{ id: 'T1-2025', term_template_id: 'tpl-2025' }]);
     await expect(svc.resolveScope('school', '2026', 'T1-2025')).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.resolveScope('school', '2025', 'T1-2025')).resolves.toMatchObject({ term: { id: 'T1-2025' } });
-  });
-
-  it("lists only the scoped year's terms", async () => {
-    const svc = makeService([y2025, y2026], [
-      { id: 'T1-2025', term_template_id: 'tpl-2025' },
-      { id: 'T1-2026', term_template_id: 'tpl-2026' },
-    ]);
-    const s = await svc.resolveScope('school', '2026');
-    expect(s.terms.map((t) => t.id)).toEqual(['T1-2026']);
   });
 });

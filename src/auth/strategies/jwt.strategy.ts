@@ -11,7 +11,6 @@ import { AuthenticatedUser } from '../interfaces/authenticated-user.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RequestContext } from '../../common/request-context';
 import { LegalService } from '../../legal/legal.service';
-import { EMAIL_NOT_VERIFIED_MESSAGE } from '../email-verification';
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 
 /** Role of a staff member in a school they don't belong to: matches no @Roles, so every role-guarded route refuses. */
@@ -119,10 +118,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException('User not found or inactive');
-    }
-    // Sign-ins made before verification was required end here too
-    if (!user.email_verified) {
-      throw new UnauthorizedException(EMAIL_NOT_VERIFIED_MESSAGE);
     }
 
     let schoolId: string | null = null;
