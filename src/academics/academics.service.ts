@@ -444,6 +444,7 @@ export class AcademicsService {
     await this.assertIsAdminOfSchool(year.school_id, adminUserId);
     const items = year.term_template?.term_template_items || [];
     return items.map((it: any) => ({
+      id: it.id,
       ordinal: it.ordinal,
       name: it.name,
       startDate: it.start_date,

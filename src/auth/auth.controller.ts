@@ -311,6 +311,15 @@ export class AuthController {
     );
   }
 
+  @Limits.verificationEmail()
+  @Post('resend-verification/by-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend the verification link to an address that cannot sign in yet' })
+  @ApiResponse({ status: 200, description: 'Same answer whether or not the account exists' })
+  async resendVerificationByEmail(@Body() dto: ForgotPasswordDto) {
+    return this.authService.resendVerificationEmailByAddress(dto.email);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Limits.verificationEmail()
   @Post('resend-verification')

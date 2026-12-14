@@ -4,7 +4,7 @@ import { actingSchoolId, JwtStrategy, NO_SCHOOL_ROLE } from './jwt.strategy';
 
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-checks';
 
-const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true };
+const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true, email_verified: true };
 const activeSession = { id: 's0', is_active: true, expires_at: new Date(Date.now() + 1e6), kind: 'ACCESS', user_id: 'u1', created_at: new Date(), last_active_at: new Date(), active_seconds: 0, last_school_id: null };
 
 function strategy(memberships: { school_id: string; role: string }[], session: object | null = activeSession) {
@@ -49,6 +49,12 @@ describe('role per school', () => {
   it('gives no school context for a school they are not a member of', async () => {
     const u = await RequestContext.run(() => strategy(ms).validate({ query: { schoolId: 'C' } } as any, payload));
     expect(u.school_id).toBeNull();
+  });
+
+  it('refuses a user whose email is not verified', async () => {
+    const s = strategy(ms);
+    (s as any).prisma.user.findFirst.mockResolvedValue({ ...staff, email_verified: false });
+    await expect(RequestContext.run(() => s.validate({ params: {} } as any, payload))).rejects.toThrow('verify your email');
   });
 
   it('prefers the route over the header', () => {
