@@ -1,6 +1,6 @@
 # Class streams
 
-> **Progress: 90%** · 18 of 20 tasks done · auto-updated by `npm run plans:progress`
+> **Progress: 85%** · 12 of 14 tasks done · auto-updated by `npm run plans:progress`
 
 Some schools split a class into streams (S1 East, S1 West). Others don't. The School Admin chooses in the School profile.
 
