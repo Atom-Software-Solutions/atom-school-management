@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -31,6 +32,7 @@ import {
   resetEmailOnCooldown,
   SIGN_IN_WINDOW_MS,
 } from './sign-in-limits';
+import { EMAIL_NOT_VERIFIED, EMAIL_NOT_VERIFIED_MESSAGE } from './email-verification';
 import { authTimeOf, SESSION_END_MESSAGES, SESSION_LIMIT_MS, sessionLimitReached, type SessionEndReason } from './session-limits';
 
 @Injectable()
@@ -89,14 +91,9 @@ export class AuthService {
       );
     }
 
-    const { accessToken, refreshToken } = await this.issueTokens(user, new Date());
-    // Fetch memberships (schools the user is related to)
-    const memberships = await this.getUserMemberships(user.id);
-
+    // No sign-in here: the account can only be used once its email is verified.
     return {
-      access_token: accessToken,
-      refresh_token: refreshToken,
-      memberships,
+      message: 'Account created. Check your email for the link to verify it, then sign in.',
       user: {
         id: user.id,
         email: user.email,
@@ -223,6 +220,11 @@ export class AuthService {
     if (!user.is_active) {
       await failed('INACTIVE');
       throw new UnauthorizedException('Account is inactive');
+    }
+
+    // Checked after the password, so it reveals nothing to someone guessing. Not a failed attempt.
+    if (!user.email_verified) {
+      throw new ForbiddenException({ code: EMAIL_NOT_VERIFIED, message: EMAIL_NOT_VERIFIED_MESSAGE });
     }
 
     // Update last login time
@@ -406,6 +408,9 @@ export class AuthService {
       });
       if (!user || !user.is_active) {
         throw new UnauthorizedException('User not found or inactive');
+      }
+      if (!user.email_verified) {
+        throw new UnauthorizedException(EMAIL_NOT_VERIFIED_MESSAGE);
       }
 
       // A new pair for the same sign-in (the 12 hours still count from authTime)
@@ -633,6 +638,22 @@ export class AuthService {
         data: { is_active: false, revoked_at: new Date(), ended_reason: reason },
       })
       .catch(() => undefined);
+  }
+
+  /**
+   * Resend by email address, for people who can't sign in until they verify. Always the same answer,
+   * so it doesn't reveal which addresses have accounts; failures to send are only logged.
+   */
+  async resendVerificationEmailByAddress(email: string) {
+    const answer = { message: 'If that account exists and is not yet verified, a new verification link has been sent.' };
+    const user = await this.usersService.findByEmail(email);
+    if (!user || user.email_verified || !user.is_active) return answer;
+    try {
+      await this.resendVerificationEmail(user.id);
+    } catch (error) {
+      console.error('Failed to resend verification email:', error instanceof Error ? error.message : String(error));
+    }
+    return answer;
   }
 
   async resendVerificationEmail(userId: string) {

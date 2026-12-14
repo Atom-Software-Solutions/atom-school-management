@@ -1,12 +1,17 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
+import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertIsSuperAdmin } from './assert-is-super-admin';
 import { CreateSchoolAdminDto } from './dto/create-school-admin.dto';
 
 @Injectable()
 export class AdminService {
-    constructor(private prisma: PrismaService) { }
+    constructor(
+        private prisma: PrismaService,
+        private emailService: EmailService,
+    ) { }
 
     async createSchoolAdmin(dto: CreateSchoolAdminDto, user: any) {
         assertIsSuperAdmin(user);
@@ -32,6 +37,7 @@ export class AdminService {
                 role: 'SCHOOL_ADMIN',
                 is_active: true,
                 email_verified: false,
+                verification_token: randomUUID(),
             },
         });
 
@@ -43,6 +49,11 @@ export class AdminService {
                 is_super_admin: false,
             },
         }).catch(() => { });
+
+        // They can't sign in until they verify. Best-effort: they can request a new link from sign-in.
+        await this.emailService
+            .sendVerificationEmail(userRecord.email, userRecord.first_name, userRecord.verification_token!)
+            .catch((error) => console.error('Failed to send verification email:', error instanceof Error ? error.message : String(error)));
 
         return {
             message: 'School Admin created successfully.',
