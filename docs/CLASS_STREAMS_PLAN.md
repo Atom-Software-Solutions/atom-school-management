@@ -1,4 +1,4 @@
-# Class streams
+# Class streamz
 
 > **Progress: 85%** · 12 of 14 tasks done · auto-updated by `npm run plans:progress`
 
