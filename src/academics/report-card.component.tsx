@@ -388,7 +388,7 @@ function Comments({ comments }: { comments: ReportCardData['comments'] }) {
             fontSize: '14px'
         }}>
             <div><span style={{ fontWeight: '600' }}>Teacher's Remark:</span> {comments.teacher}</div>
-            <div><span style={{ fontWeight: '600' }}>Head Teacher/Dean Remark:</span> {comments.head}</div>
+            <div><span style={{ fontWeight: '600' }}>Head Teacher Remark:</span> {comments.head}</div>
         </div>
     );
 }
@@ -430,7 +430,7 @@ function Signatures() {
                 <span style={{
                     fontSize: '12px',
                     marginTop: '4px'
-                }}>Head Teacher / Dean</span>
+                }}>Head Teacher</span>
             </div>
         </div>
     );
