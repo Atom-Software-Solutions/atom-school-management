@@ -25,10 +25,21 @@ export class SchoolStructureController {
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     // Fetch years
-    const years = await this.prisma.academicYear.findMany({
+    const yearRows = await this.prisma.academicYear.findMany({
       where: { school_id: schoolId },
       orderBy: { name: 'asc' },
+      include: {
+        terms: {
+          orderBy: { term_template_item: { ordinal: 'asc' } },
+          select: { start_date: true, end_date: true, term_template_item: { select: { id: true, name: true, ordinal: true } } },
+        },
+      },
     });
+    // Each year carries its terms with this year's dates (id = template term id)
+    const years = yearRows.map(({ terms, ...y }) => ({
+      ...y,
+      terms: terms.map((t) => ({ ...t.term_template_item, start_date: t.start_date, end_date: t.end_date })),
+    }));
     // Fetch terms for all years
     const yearIds = years.map((y) => y.id);
     const terms = await this.prisma.termTemplateItem.findMany({

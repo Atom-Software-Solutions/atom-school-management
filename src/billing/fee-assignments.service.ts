@@ -1,4 +1,5 @@
-import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
+import { attendedFilter } from '../academics/enrollment-scope';
+import { loadYearTerm } from '../academics/year-terms';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -33,15 +34,18 @@ export class FeeAssignmentsService {
   async eligibleStudents(schoolId: string, feeStructureId: string) {
     const structure = await this.prisma.feeStructure.findFirst({
       where: { id: feeStructureId, school_id: schoolId },
-      select: { id: true, academic_year_id: true, classroom_definition_id: true },
+      select: { id: true, academic_year_id: true, classroom_definition_id: true, term_template_item_id: true },
     });
     if (!structure) throw new NotFoundException('Fee structure not found');
+    const term = structure.term_template_item_id
+      ? await loadYearTerm(this.prisma, structure.academic_year_id, structure.term_template_item_id)
+      : null;
 
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
         academic_year_id: structure.academic_year_id,
-        // A year's fees apply to everyone who attended that year, even if since promoted
-        ...IN_CLASS_THAT_YEAR,
+        // A term's fees apply to everyone in class during that term; a year's to everyone who attended it
+        ...attendedFilter(term),
         ...(structure.classroom_definition_id && { classroom_definition_id: structure.classroom_definition_id }),
         student: { school_id: schoolId, deleted_at: null },
       },

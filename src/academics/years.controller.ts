@@ -13,6 +13,7 @@ import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { AcademicsService } from './academics.service';
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateYearStatusDto } from './dto/update-year-status.dto';
+import { UpdateYearTermDto } from './dto/update-year-term.dto';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 
 @Controller()
@@ -40,8 +41,9 @@ export class YearsController {
     const adminUserId = req.user?.id as string;
     return this.academics.createYear(schoolId, adminUserId, {
       name: dto.name,
-      startDate: new Date(dto.startDate),
-      endDate: new Date(dto.endDate),
+      terms: dto.terms?.map((t) => ({ termId: t.termId, startDate: new Date(t.startDate), endDate: new Date(t.endDate) })),
+      startDate: dto.startDate ? new Date(dto.startDate) : undefined,
+      endDate: dto.endDate ? new Date(dto.endDate) : undefined,
       termTemplateId: dto.termTemplateId,
     });
   }
@@ -61,6 +63,20 @@ export class YearsController {
   ) {
     const adminUserId = req.user?.id as string;
     return this.academics.listTerms(yearId, adminUserId);
+  }
+
+  @Patch('years/:yearId/terms/:termId')
+  updateTerm(
+    @Param('yearId') yearId: string,
+    @Param('termId') termId: string,
+    @Body() dto: UpdateYearTermDto,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    const adminUserId = req.user?.id as string;
+    return this.academics.updateYearTerm(yearId, termId, adminUserId, {
+      startDate: new Date(dto.startDate),
+      endDate: new Date(dto.endDate),
+    });
   }
 
   @Patch('years/:yearId/status')

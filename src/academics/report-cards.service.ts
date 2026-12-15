@@ -3,7 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SchoolsService } from '../schools/schools.service';
 import { StudentsService } from '../students/students.service';
 import { AcademicsService } from './academics.service';
-import { IN_CLASS_THAT_YEAR } from './enrollment-scope';
+import { IN_CLASS_THAT_YEAR, attendedFilter } from './enrollment-scope';
+import { loadYearTerm } from './year-terms';
 import { headRemark, teacherRemark } from './report-remarks';
 import { division, gradeRemark, gradingKey, letterGrade } from './grading-scale';
 import { describePosition, positionOf, studentAverage, subjectFinalScore, type Position, type ScoredGrade } from './report-ranking';
@@ -373,7 +374,8 @@ export class ReportCardsService {
       : [own.id];
 
     const classmates = await this.prisma.studentEnrollment.findMany({
-      where: { academic_year_id: yearId, classroom_definition_id: { in: classIds }, ...IN_CLASS_THAT_YEAR },
+      // Positions are among classmates who were in the class during this term
+      where: { academic_year_id: yearId, classroom_definition_id: { in: classIds }, ...attendedFilter(await loadYearTerm(this.prisma, yearId, termId)) },
       select: { student_id: true, classroom_definition_id: true },
     });
     const grades = await this.prisma.grade.findMany({

@@ -1,4 +1,5 @@
-import { ATTENDED_STATUSES } from '../academics/enrollment-scope';
+import { attendedFilter } from '../academics/enrollment-scope';
+import { currentTermIndex } from '../academics/year-terms';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
 import { utcStartOfDay } from '../billing/invoice-generation.logic';
@@ -43,17 +44,40 @@ export class DashboardService {
         let term: DashboardScope['term'] = null;
         if (termId) {
             if (!year) throw new BadRequestException('A term needs an academic year');
-            const t = await this.prisma.termTemplateItem.findFirst({
-                where: { id: termId, term_template_id: year.term_template_id },
-                select: { id: true, name: true, start_date: true, end_date: true },
+            const t = await this.prisma.academicYearTerm.findUnique({
+                where: { academic_year_id_term_template_item_id: { academic_year_id: year.id, term_template_item_id: termId } },
+                select: { start_date: true, end_date: true, term_template_item: { select: { id: true, name: true } } },
             });
             if (!t) throw new BadRequestException('Term does not belong to the selected academic year');
-            term = t;
+            term = { id: t.term_template_item.id, name: t.term_template_item.name, start_date: t.start_date, end_date: t.end_date };
+        } else if (!yearId && year && year.start_date <= now && now <= year.end_date) {
+            // Opening the dashboard with nothing chosen: the term that's on today (in a holiday, the next one).
+            // Choosing a year (or "Whole year") sends yearId, which shows the whole year.
+            const dated = await this.prisma.academicYearTerm.findMany({
+                where: { academic_year_id: year.id },
+                orderBy: { term_template_item: { ordinal: 'asc' } },
+                select: { start_date: true, end_date: true, term_template_item: { select: { id: true, name: true } } },
+            });
+            const i = currentTermIndex(dated.map((d) => ({ start: d.start_date, end: d.end_date })), now);
+            if (i >= 0) {
+                const d = dated[i];
+                term = { id: d.term_template_item.id, name: d.term_template_item.name, start_date: d.start_date, end_date: d.end_date };
+            }
         }
+
+        // The year's terms feed the dashboard's term picker, under the dashboard's own access rules.
+        const terms = year
+            ? await this.prisma.termTemplateItem.findMany({
+                where: { term_template_id: year.term_template_id },
+                orderBy: { ordinal: 'asc' },
+                select: { id: true, name: true, ordinal: true },
+            })
+            : [];
 
         return {
             year: year && { id: year.id, name: year.name, status: year.status, start_date: year.start_date, end_date: year.end_date },
             term,
+            terms,
             has_active_year: !!activeYear,
             has_any_year: years.length > 0,
         };
@@ -65,7 +89,7 @@ export class DashboardService {
         const now = new Date();
         const since30 = new Date(utcStartOfDay(now).getTime() - 29 * DAY_MS);
         const activeEnrollment = scope.year
-            ? { academic_year_id: scope.year.id, status: { in: ATTENDED_STATUSES }, deleted_at: null }
+            ? { academic_year_id: scope.year.id, ...attendedFilter(scope.term) }
             : null;
 
         const [students, enrolled, classes, guardians, admins, sent, failed, finance] = await Promise.all([
@@ -198,8 +222,7 @@ export class DashboardService {
                     by: ['classroom_definition_id'],
                     where: {
                         academic_year_id: scope.year.id,
-                        status: { in: ATTENDED_STATUSES },
-                        deleted_at: null,
+                        ...attendedFilter(scope.term),
                         student: { school_id: schoolId, is_active: true, deleted_at: null },
                     },
                     _count: { student_id: true },
@@ -207,13 +230,30 @@ export class DashboardService {
                 : Promise.resolve([] as Array<{ classroom_definition_id: string; _count: { student_id: number } }>),
         ]);
 
-        const classes = byClass.length
+        // Streams count under their parent class (S1 East + S1 West → Senior 1)
+        const placed = byClass.length
             ? await this.prisma.classroomDefinition.findMany({
                 where: { school_id: schoolId, id: { in: byClass.map((c) => c.classroom_definition_id) } },
+                select: { id: true, name: true, ordinal: true, parent_id: true },
+            })
+            : [];
+        const parentIds = [...new Set(placed.map((c) => c.parent_id).filter((id): id is string => !!id))];
+        const parents = parentIds.length
+            ? await this.prisma.classroomDefinition.findMany({
+                where: { school_id: schoolId, id: { in: parentIds } },
                 select: { id: true, name: true, ordinal: true },
             })
             : [];
-        const classById = new Map(classes.map((c) => [c.id, c]));
+        const parentById = new Map(parents.map((c) => [c.id, c]));
+        const topOf = new Map(placed.map((c) => [c.id, (c.parent_id && parentById.get(c.parent_id)) || c]));
+        const totals = new Map<string, { cls: { id: string; name: string; ordinal: number }; students: number }>();
+        for (const c of byClass) {
+            const top = topOf.get(c.classroom_definition_id);
+            if (!top) continue;
+            const t = totals.get(top.id) ?? { cls: top, students: 0 };
+            t.students += c._count.student_id;
+            totals.set(top.id, t);
+        }
 
         return {
             generated_at: now.toISOString(),
@@ -223,12 +263,8 @@ export class DashboardService {
                 to_exclusive: window.toExclusive.toISOString(),
                 months: fillSeries(window.keys, regRows, 0).map((r) => ({ month: r.month, count: r.value })),
             },
-            enrollment_by_class: byClass
-                .filter((c) => classById.has(c.classroom_definition_id))
-                .map((c) => {
-                    const cls = classById.get(c.classroom_definition_id)!;
-                    return { classroom_id: cls.id, name: cls.name, ordinal: cls.ordinal, students: c._count.student_id };
-                })
+            enrollment_by_class: [...totals.values()]
+                .map(({ cls, students }) => ({ classroom_id: cls.id, name: cls.name, ordinal: cls.ordinal, students }))
                 .sort((a, b) => a.ordinal - b.ordinal || a.name.localeCompare(b.name)),
         };
     }
@@ -239,7 +275,8 @@ const INVOICE_STATUS_ORDER = ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'CANC
 
 export interface DashboardScope {
     year: { id: string; name: string; status: string; start_date: Date; end_date: Date } | null;
-    term: { id: string; name: string; start_date: Date | null; end_date: Date | null } | null;
+    term: { id: string; name: string; start_date: Date; end_date: Date } | null;
+    terms: Array<{ id: string; name: string; ordinal: number }>;
     has_active_year: boolean;
     has_any_year: boolean;
 }

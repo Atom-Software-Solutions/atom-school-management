@@ -32,13 +32,9 @@ export class BillingOptionsController {
           status: true,
           start_date: true,
           end_date: true,
-          term_template: {
-            select: {
-              term_template_items: {
-                orderBy: { ordinal: 'asc' },
-                select: { id: true, name: true, ordinal: true, start_date: true, end_date: true },
-              },
-            },
+          terms: {
+            orderBy: { term_template_item: { ordinal: 'asc' } },
+            select: { start_date: true, end_date: true, term_template_item: { select: { id: true, name: true, ordinal: true } } },
           },
         },
       }),
@@ -56,7 +52,10 @@ export class BillingOptionsController {
 
     return {
       currency: school?.currency ?? 'UGX',
-      years: years.map(({ term_template, ...y }) => ({ ...y, terms: term_template.term_template_items })),
+      years: years.map(({ terms, ...y }) => ({
+        ...y,
+        terms: terms.map((t) => ({ ...t.term_template_item, start_date: t.start_date, end_date: t.end_date })),
+      })),
       classrooms,
       categories,
     };
