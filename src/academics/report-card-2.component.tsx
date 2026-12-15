@@ -174,7 +174,7 @@ function Comments({ comments }: { comments?: ReportCardData['comments'] }) {
     return (
         <div style={{ marginBottom: 16, fontSize: 14 }}>
             <div><strong>Teacher's Remark:</strong> {comments.teacher ?? ''}</div>
-            <div><strong>Head Teacher/Dean Remark:</strong> {comments.head ?? ''}</div>
+            <div><strong>Head Teacher Remark:</strong> {comments.head ?? ''}</div>
         </div>
     );
 }
@@ -192,7 +192,7 @@ export default function ReportCard2({ data, config }: { data: ReportCardData; co
             <Comments comments={data.comments} />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 80, marginBottom: 16 }}>
                 <div style={{ textAlign: 'center' }}><div style={{ borderTop: '2px solid #9ca3af', width: 160, height: 0 }} /><div style={{ fontSize: 12, marginTop: 4 }}>Class Teacher</div></div>
-                <div style={{ textAlign: 'center' }}><div style={{ borderTop: '2px solid #9ca3af', width: 160, height: 0 }} /><div style={{ fontSize: 12, marginTop: 4 }}>Head Teacher / Dean</div></div>
+                <div style={{ textAlign: 'center' }}><div style={{ borderTop: '2px solid #9ca3af', width: 160, height: 0 }} /><div style={{ fontSize: 12, marginTop: 4 }}>Head Teacher</div></div>
             </div>
             {data.grading && data.grading.length > 0 && (
                 <div style={{ marginTop: 32, paddingTop: 16, borderTop: '1px solid #ccc', fontSize: 12, color: '#374151' }}>
