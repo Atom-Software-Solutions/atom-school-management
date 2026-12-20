@@ -1,26 +1,8 @@
 import { Limits } from '../common/throttle';
 import { requestOrigin } from './request-origin';
-import {
-  Controller,
-  Post,
-  Body,
-  HttpCode,
-  HttpStatus,
-  UseGuards,
-  Get,
-  Request,
-  Query,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, Get, Request, Query, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request as ExpressRequest, Response } from 'express';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiQuery,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -42,7 +24,7 @@ const acceptanceMeta = (req: ExpressRequest): AcceptanceMeta => ({
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) { }
+  constructor(private authService: AuthService) {}
 
   @Limits.accountEmail()
   @Post('register')
@@ -72,12 +54,7 @@ export class AuthController {
     schema: {
       example: {
         statusCode: 400,
-        message: [
-          'Email must be a valid email address',
-          'Password must be at least 8 characters long',
-          'First name is required',
-          'Last name is required',
-        ],
+        message: ['Email must be a valid email address', 'Password must be at least 8 characters long', 'First name is required', 'Last name is required'],
         error: 'Bad Request',
       },
     },
@@ -138,9 +115,7 @@ export class AuthController {
     },
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async getProfile(
-    @Request() req: AuthenticatedRequest,
-  ): Promise<ProfileResponseDto> {
+  async getProfile(@Request() req: AuthenticatedRequest): Promise<ProfileResponseDto> {
     const user = req.user;
     if (!user) {
       throw new Error('User not authenticated');
@@ -185,9 +160,7 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Unauthorized' })
   async logout(@Request() req: any) {
     const authHeader = req.headers['authorization'] || '';
-    const token = authHeader.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : undefined;
+    const token = authHeader.startsWith('Bearer ') ? authHeader.substring(7) : undefined;
     if (token) {
       const decoded: any = this.authService['jwtService'].decode(token);
       await this.authService.revokeSessionByJti(decoded?.jti);
@@ -248,8 +221,7 @@ export class AuthController {
     description: 'Password reset email sent (if account exists)',
     schema: {
       example: {
-        message:
-          'If an account with that email exists, a password reset link has been sent.',
+        message: 'If an account with that email exists, a password reset link has been sent.',
       },
     },
   })
@@ -297,18 +269,11 @@ export class AuthController {
     description: 'Current password incorrect, or new password same as current',
   })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  async changePassword(
-    @Request() req: AuthenticatedRequest,
-    @Body() changePasswordDto: ChangePasswordDto,
-  ) {
+  async changePassword(@Request() req: AuthenticatedRequest, @Body() changePasswordDto: ChangePasswordDto) {
     if (!req.user) {
       throw new UnauthorizedException('User not authenticated');
     }
-    return this.authService.changePassword(
-      req.user.id,
-      changePasswordDto,
-      this.authService.currentSignIn(req.headers['authorization']),
-    );
+    return this.authService.changePassword(req.user.id, changePasswordDto, this.authService.currentSignIn(req.headers['authorization']));
   }
 
   @UseGuards(JwtAuthGuard)

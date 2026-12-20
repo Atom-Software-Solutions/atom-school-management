@@ -6,9 +6,9 @@ import { GuardiansController } from './guardians.controller';
 import { GuardiansService } from './guardians.service';
 
 @Module({
-    imports: [EmailModule],
-    controllers: [GuardiansController, GuardianMessagesController],
-    providers: [GuardiansService, GuardianMessagesService],
-    exports: [GuardiansService, GuardianMessagesService],
+  imports: [EmailModule],
+  controllers: [GuardiansController, GuardianMessagesController],
+  providers: [GuardiansService, GuardianMessagesService],
+  exports: [GuardiansService, GuardianMessagesService],
 })
-export class GuardiansModule { }
+export class GuardiansModule {}

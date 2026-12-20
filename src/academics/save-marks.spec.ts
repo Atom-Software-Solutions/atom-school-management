@@ -8,7 +8,9 @@ describe('ResultsService.saveMarks', () => {
       schoolAdmin: { findUnique: jest.fn(async () => ({ id: 'rel' })) },
       assessment: {
         findUnique: jest.fn(async () => ({
-          id: 'a1', max_score: 50, academic_year: { school_id: o.schoolOfAssessment ?? 'sch' },
+          id: 'a1',
+          max_score: 50,
+          academic_year: { school_id: o.schoolOfAssessment ?? 'sch' },
           component: { subject_id: 'sub', subject: { name: 'Maths' } },
         })),
       },
@@ -27,10 +29,19 @@ describe('ResultsService.saveMarks', () => {
   };
 
   it('creates new marks, corrects existing ones and clears removed ones in one transaction', async () => {
-    const { service, prisma } = setup({ existing: [{ id: 'g2', student_id: 's2' }, { id: 'g3', student_id: 's3' }] });
+    const { service, prisma } = setup({
+      existing: [
+        { id: 'g2', student_id: 's2' },
+        { id: 'g3', student_id: 's3' },
+      ],
+    });
     const res = await service.saveMarks('sch', 'u', {
       assessmentId: 'a1',
-      marks: [{ studentId: 's1', score: 45 }, { studentId: 's2', score: 30 }, { studentId: 's3', score: null }],
+      marks: [
+        { studentId: 's1', score: 45 },
+        { studentId: 's2', score: 30 },
+        { studentId: 's3', score: null },
+      ],
     });
     expect(res).toEqual({ saved: 2, cleared: 1 });
     expect(prisma.grade.create.mock.calls[0][0].data).toMatchObject({ student_id: 's1', score: 45, percentage: 90, letter_grade: 'A+' });
@@ -42,7 +53,13 @@ describe('ResultsService.saveMarks', () => {
   it('saves nothing when a score is over the maximum, and names the student', async () => {
     const { service, prisma } = setup();
     await expect(
-      service.saveMarks('sch', 'u', { assessmentId: 'a1', marks: [{ studentId: 's1', score: 20 }, { studentId: 's2', score: 51 }] }),
+      service.saveMarks('sch', 'u', {
+        assessmentId: 'a1',
+        marks: [
+          { studentId: 's1', score: 20 },
+          { studentId: 's2', score: 51 },
+        ],
+      }),
     ).rejects.toThrow(/most this assessment allows is 50.*Stu s2 \(51\)/);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });

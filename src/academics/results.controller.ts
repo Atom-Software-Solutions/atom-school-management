@@ -1,13 +1,4 @@
-import {
-  Controller,
-  ForbiddenException,
-  Get,
-  Param,
-  Query,
-  Req,
-  StreamableFile,
-  UseGuards
-} from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Param, Query, Req, StreamableFile, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { PdfGenerationService } from './pdf-generation.service';
@@ -23,7 +14,7 @@ export class ResultsController {
     private readonly resultsService: ResultsService,
     private readonly reportCardsService: ReportCardsService,
     private readonly pdfGenerationService: PdfGenerationService,
-  ) { }
+  ) {}
 
   @Get('by-identity')
   async getStudentResultsByIdentity(
@@ -34,13 +25,7 @@ export class ResultsController {
     @Req() req: any,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.resultsService.getStudentResultsByIdentity(
-      schoolId,
-      req.user.id,
-      yearId,
-      termId,
-      identity,
-    );
+    return this.resultsService.getStudentResultsByIdentity(schoolId, req.user.id, yearId, termId, identity);
   }
 
   @Get('by-classroom')
@@ -52,13 +37,7 @@ export class ResultsController {
     @Req() req: any,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.resultsService.getResultsByClassroom(
-      schoolId,
-      req.user.id,
-      yearId,
-      termId,
-      definitionId,
-    );
+    return this.resultsService.getResultsByClassroom(schoolId, req.user.id, yearId, termId, definitionId);
   }
 
   @Get('report-cards/by-identity')
@@ -70,13 +49,7 @@ export class ResultsController {
     @Req() req: any,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.reportCardsService.getReportCardByIdentity(
-      schoolId,
-      req.user.id,
-      yearId,
-      termId,
-      identity,
-    );
+    return this.reportCardsService.getReportCardByIdentity(schoolId, req.user.id, yearId, termId, identity);
   }
 
   @Get('report-cards/by-identity/pdf')
@@ -90,13 +63,7 @@ export class ResultsController {
     if (!req.user) throw new ForbiddenException('Authentication required');
 
     // Get the report card data
-    const reportCardData = await this.reportCardsService.getReportCardByIdentity(
-      schoolId,
-      req.user.id,
-      yearId,
-      termId,
-      identity,
-    );
+    const reportCardData = await this.reportCardsService.getReportCardByIdentity(schoolId, req.user.id, yearId, termId, identity);
 
     // Transform the data to the format expected by PDF generation service
     const pdfData = this.transformReportCardDataToPDF(reportCardData);
@@ -141,25 +108,26 @@ export class ResultsController {
       subjects: reportCardData.subjects.map((subject: any) => {
         const assessments = Array.isArray(subject.assessments)
           ? subject.assessments.map((a: any) => {
-            const parsedScore = parseNumeric(a.score);
-            const parsedMax = parseNumeric(a.max_score);
-            return {
-              type: a.type,
-              score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
-              max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
-            };
-          })
+              const parsedScore = parseNumeric(a.score);
+              const parsedMax = parseNumeric(a.max_score);
+              return {
+                type: a.type,
+                score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
+                max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
+              };
+            })
           : undefined;
 
         const cat = assessments?.find((a: any) => a.type === 'CAT')?.score ?? round1(parseNumeric(subject.cat));
         const mot = assessments?.find((a: any) => a.type === 'MIDTERM')?.score ?? round1(parseNumeric(subject.mot));
         const eot = assessments?.find((a: any) => a.type === 'END_OF_TERM')?.score ?? round1(parseNumeric(subject.eot));
         const motEot = round1(computeMotEot({ assessments, mot, eot, motEot: subject.motEot })) ?? round1(parseNumeric(subject.motEot));
-        const score = typeof subject.score === 'number'
-          ? round1(subject.score)
-          : (typeof cat === 'number' || typeof motEot === 'number')
-            ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
-            : round1(parseNumeric(subject.average ?? subject.score));
+        const score =
+          typeof subject.score === 'number'
+            ? round1(subject.score)
+            : typeof cat === 'number' || typeof motEot === 'number'
+              ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
+              : round1(parseNumeric(subject.average ?? subject.score));
 
         return {
           name: subject.name,

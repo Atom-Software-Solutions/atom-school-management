@@ -62,9 +62,7 @@ export function nextOwner(members: { user_id: string; role: string; joined_at: D
 
 /** Who has seen a message: other members whose read point is at or after it */
 export function seenBy(message: { sender_id: string; created_at: Date }, members: { user_id: string; last_read_at: Date | null }[]): string[] {
-  return members
-    .filter((m) => m.user_id !== message.sender_id && m.last_read_at && m.last_read_at >= message.created_at)
-    .map((m) => m.user_id);
+  return members.filter((m) => m.user_id !== message.sender_id && m.last_read_at && m.last_read_at >= message.created_at).map((m) => m.user_id);
 }
 
 /** Reactions grouped for display: [{ emoji, count, userIds, mine }] in the fixed order */

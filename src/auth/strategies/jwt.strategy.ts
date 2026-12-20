@@ -19,8 +19,7 @@ export const NO_SCHOOL_ROLE = 'NONE';
 /** Roles that aren't tied to school memberships. */
 const NON_MEMBER_ROLES = ['SUPER_ADMIN', 'PARENT', 'STUDENT'];
 
-const asId = (v: unknown): string | undefined =>
-  typeof v === 'string' && v.trim() ? v.trim() : undefined;
+const asId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 /**
  * The school a request acts in, most specific first: the route (`/schools/:schoolId/...`),
@@ -56,7 +55,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   /** Records activity on the session for the support view. Any problem here is ignored: sign-in must never fail because of it. */
-  private trackActivity(session: { id: string; created_at: Date; last_active_at: Date | null; active_seconds: number; last_school_id: string | null } | null, schoolId: string | null) {
+  private trackActivity(
+    session: { id: string; created_at: Date; last_active_at: Date | null; active_seconds: number; last_school_id: string | null } | null,
+    schoolId: string | null,
+  ) {
     try {
       if (!session?.id || !(session.created_at instanceof Date)) return;
       const next = nextActivity(session, new Date());
@@ -82,13 +84,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const session = await this.prisma.session.findUnique({
       where: { jti: payload.jti },
     });
-    if (
-      !session ||
-      !session.is_active ||
-      session.expires_at < new Date() ||
-      session.kind !== 'ACCESS' ||
-      session.user_id !== payload.sub
-    ) {
+    if (!session || !session.is_active || session.expires_at < new Date() || session.kind !== 'ACCESS' || session.user_id !== payload.sub) {
       throw new UnauthorizedException('Session is not active');
     }
 
@@ -171,10 +167,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     // Terms past their deadline block everything except sign-in, the terms and support
     const path = String((req as any)?.originalUrl ?? (req as any)?.url ?? '');
-    await this.legal.assertAccepted(
-      { id: user.id, role, accountRole: user.role, createdAt: user.created_at, schoolId },
-      path,
-    );
+    await this.legal.assertAccepted({ id: user.id, role, accountRole: user.role, createdAt: user.created_at, schoolId }, path);
     // Read-only once the subscription's grace period has ended (only when SUBSCRIPTION_ENFORCEMENT is on)
     await this.subscriptions.assertWritable({
       schoolId,

@@ -2,7 +2,12 @@ import { BadRequestException } from '@nestjs/common';
 import { DashboardService } from './dashboard.service';
 
 const year = (id: string, status: string, start: string, end: string) => ({
-  id, name: id, status, start_date: new Date(start), end_date: new Date(end), term_template_id: `tpl-${id}`,
+  id,
+  name: id,
+  status,
+  start_date: new Date(start),
+  end_date: new Date(end),
+  term_template_id: `tpl-${id}`,
 });
 
 function makeService(
@@ -23,8 +28,8 @@ function makeService(
     },
     termTemplateItem: {
       findMany: jest.fn(async ({ where }) =>
-        terms.filter((x) => x.term_template_id === where.term_template_id)
-          .map((x, i) => ({ id: x.id, name: x.id, ordinal: i + 1 }))),
+        terms.filter((x) => x.term_template_id === where.term_template_id).map((x, i) => ({ id: x.id, name: x.id, ordinal: i + 1 })),
+      ),
     },
   };
   return new DashboardService(prisma as any, {} as any);
@@ -63,10 +68,13 @@ describe('DashboardService.resolveScope', () => {
   });
 
   it("lists only the scoped year's terms", async () => {
-    const svc = makeService([y2025, y2026], [
-      { id: 'T1-2025', term_template_id: 'tpl-2025' },
-      { id: 'T1-2026', term_template_id: 'tpl-2026' },
-    ]);
+    const svc = makeService(
+      [y2025, y2026],
+      [
+        { id: 'T1-2025', term_template_id: 'tpl-2025' },
+        { id: 'T1-2026', term_template_id: 'tpl-2026' },
+      ],
+    );
     const s = await svc.resolveScope('school', '2026');
     expect(s.terms.map((t) => t.id)).toEqual(['T1-2026']);
   });

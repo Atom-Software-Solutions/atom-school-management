@@ -14,7 +14,8 @@ export class SchoolAcceptanceDto extends UserAcceptanceDto {
   @IsString() @MinLength(2) @MaxLength(120) signatoryName: string;
   /** e.g. "Director", "Head Teacher" */
   @IsString() @MinLength(2) @MaxLength(80) signatoryTitle: string;
-  @IsBoolean() @Equals(true, { message: 'Please confirm you are authorised to accept for the school' })
+  @IsBoolean()
+  @Equals(true, { message: 'Please confirm you are authorised to accept for the school' })
   confirmedAuthority: boolean;
 }
 
@@ -89,7 +90,19 @@ export class LegalAdminController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   async csv(@Res() res: Response, @Query('schoolId') schoolId?: string) {
     const rows = await this.legal.acceptances(schoolId || undefined);
-    const cols = ['kind', 'school', 'school_code', 'document', 'version', 'content_hash', 'accepted_by', 'signatory', 'accepted_at', 'ip_address', 'user_agent'] as const;
+    const cols = [
+      'kind',
+      'school',
+      'school_code',
+      'document',
+      'version',
+      'content_hash',
+      'accepted_by',
+      'signatory',
+      'accepted_at',
+      'ip_address',
+      'user_agent',
+    ] as const;
     const body = [cols.join(','), ...rows.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n');
     res.setHeader('Content-Disposition', `attachment; filename="atom-acceptances${schoolId ? `-${schoolId}` : ''}.csv"`);
     res.send(body);

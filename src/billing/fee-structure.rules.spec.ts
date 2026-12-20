@@ -22,10 +22,7 @@ describe('fee-structure rules', () => {
   });
 
   it('detects locked field changes', () => {
-    expect(lockedFieldChanges(current, { amount: '450000.01', fee_category_id: 'c2' })).toEqual([
-      'fee_category_id',
-      'amount',
-    ]);
+    expect(lockedFieldChanges(current, { amount: '450000.01', fee_category_id: 'c2' })).toEqual(['fee_category_id', 'amount']);
   });
 
   it('treats empty string and null as the same', () => {
@@ -35,8 +32,15 @@ describe('fee-structure rules', () => {
 
   it('maps terms by ordinal', () => {
     const map = mapTermsByOrdinal(
-      [{ id: 'a1', ordinal: 1 }, { id: 'a2', ordinal: 2 }, { id: 'a3', ordinal: 3 }],
-      [{ id: 'b1', ordinal: 1 }, { id: 'b2', ordinal: 2 }],
+      [
+        { id: 'a1', ordinal: 1 },
+        { id: 'a2', ordinal: 2 },
+        { id: 'a3', ordinal: 3 },
+      ],
+      [
+        { id: 'b1', ordinal: 1 },
+        { id: 'b2', ordinal: 2 },
+      ],
     );
     expect(map.get('a1')).toBe('b1');
     expect(map.get('a2')).toBe('b2');

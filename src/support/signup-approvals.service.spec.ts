@@ -53,9 +53,7 @@ describe('SignupApprovalsService', () => {
     expect(sent.html.match(/<a /g)).toHaveLength(1);
     expect(sent.html).not.toMatch(/approve\?|decision=/i);
     expect(sent.html).toContain('2 other sign-ups are also waiting');
-    expect(prisma.user.update).toHaveBeenLastCalledWith(
-      expect.objectContaining({ data: { approval_notified_at: expect.any(Date) } }),
-    );
+    expect(prisma.user.update).toHaveBeenLastCalledWith(expect.objectContaining({ data: { approval_notified_at: expect.any(Date) } }));
   });
 
   it('a failed support email does not throw and leaves it for the retry job', async () => {
@@ -95,8 +93,6 @@ describe('SignupApprovalsService', () => {
 
   it('refuses unknown users and repeat decisions', async () => {
     await expect(make(null).service.decide('s', 'nope', 'APPROVE')).rejects.toBeInstanceOf(NotFoundException);
-    await expect(
-      make({ ...pendingUser, approval_status: 'APPROVED' }).service.decide('s', 'u1', 'APPROVE'),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(make({ ...pendingUser, approval_status: 'APPROVED' }).service.decide('s', 'u1', 'APPROVE')).rejects.toBeInstanceOf(BadRequestException);
   });
 });

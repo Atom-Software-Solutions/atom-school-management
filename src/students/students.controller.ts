@@ -31,10 +31,7 @@ import { cloudinaryConfig, imageUrlProblem } from '../uploads/cloudinary.logic';
 
 // File validation constants
 const MAX_FILE_SIZE = parseInt(process.env.MAX_IMPORT_FILE_SIZE || '5242880'); // 5MB default
-const ALLOWED_MIME_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-];
+const ALLOWED_MIME_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
 const ALLOWED_EXTENSIONS = ['.xlsx'];
 
 // File validation helper
@@ -57,16 +54,11 @@ function validateFileSize(buffer: Buffer | undefined): FileValidationError {
   return { valid: true };
 }
 
-function validateFileType(
-  mimeType: string | undefined,
-  originalName: string | undefined,
-): FileValidationError {
+function validateFileType(mimeType: string | undefined, originalName: string | undefined): FileValidationError {
   if (!originalName) {
     return { valid: false, error: 'File name is required' };
   }
-  const extension = originalName
-    .toLowerCase()
-    .substring(originalName.lastIndexOf('.'));
+  const extension = originalName.toLowerCase().substring(originalName.lastIndexOf('.'));
   if (!ALLOWED_EXTENSIONS.includes(extension)) {
     return {
       valid: false,
@@ -87,11 +79,7 @@ function parseDateDDMMYYYY(dateStr: string): Date | null {
   const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
   if (isNaN(d.getTime())) return null;
   // Validate that input matches parsed date (prevent invalid dates like 31-02-2020)
-  if (
-    d.getDate() !== parseInt(day) ||
-    d.getMonth() !== parseInt(month) - 1 ||
-    d.getFullYear() !== parseInt(year)
-  ) {
+  if (d.getDate() !== parseInt(day) || d.getMonth() !== parseInt(month) - 1 || d.getFullYear() !== parseInt(year)) {
     return null;
   }
   return d;
@@ -107,35 +95,25 @@ function assertSchoolImage(url: string | null | undefined, schoolId: string | un
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN')
 export class StudentsController {
-  constructor(private readonly studentsService: StudentsService) { }
+  constructor(private readonly studentsService: StudentsService) {}
 
-  private resolveTenantSchoolId(
-    req: AuthenticatedRequest,
-    providedSchoolId?: string,
-  ): string {
+  private resolveTenantSchoolId(req: AuthenticatedRequest, providedSchoolId?: string): string {
     const tenantSchoolId = req.user?.school_id as string | undefined;
     if (!tenantSchoolId) {
       throw new BadRequestException('Missing tenant school context');
     }
     if (providedSchoolId && providedSchoolId !== tenantSchoolId) {
-      throw new BadRequestException(
-        'schoolId does not match authenticated tenant',
-      );
+      throw new BadRequestException('schoolId does not match authenticated tenant');
     }
     return tenantSchoolId;
   }
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
-  list(
-    @Query('schoolId') schoolId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  list(@Query('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     if (!schoolId || typeof schoolId !== 'string' || schoolId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: schoolId',
-      );
+      throw new BadRequestException('Missing required query parameter: schoolId');
     }
     return this.studentsService.listBySchool(schoolId, adminUserId);
   }
@@ -168,15 +146,10 @@ export class StudentsController {
   }
 
   @Get('new')
-  listNew(
-    @Query('schoolId') schoolId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  listNew(@Query('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     if (!schoolId || typeof schoolId !== 'string' || schoolId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: schoolId',
-      );
+      throw new BadRequestException('Missing required query parameter: schoolId');
     }
     return this.studentsService.listUnenrolledStudents(schoolId, adminUserId);
   }
@@ -189,16 +162,10 @@ export class StudentsController {
       stopAtFirstError: false,
     }),
   )
-  create(
-    @Query('schoolId') schoolId: string,
-    @Body() body: CreateStudentDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  create(@Query('schoolId') schoolId: string, @Body() body: CreateStudentDto, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     if (!schoolId || schoolId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: schoolId',
-      );
+      throw new BadRequestException('Missing required query parameter: schoolId');
     }
     const firstName = (body?.firstName ?? '').toString().trim();
     const lastName = (body?.lastName ?? '').toString().trim();
@@ -217,9 +184,7 @@ export class StudentsController {
     }
     if (phone !== undefined && phone !== '') {
       if (!/^\+?\d{10,}$/.test(phone)) {
-        throw new BadRequestException(
-          'phone must be at least 10 digits, optionally prefixed with +',
-        );
+        throw new BadRequestException('phone must be at least 10 digits, optionally prefixed with +');
       }
     }
 
@@ -268,18 +233,12 @@ export class StudentsController {
       stopAtFirstError: false,
     }),
   )
-  update(
-    @Param('id') id: string,
-    @Body() body: UpdateStudentDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  update(@Param('id') id: string, @Body() body: UpdateStudentDto, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     if (body?.phone !== undefined && body.phone !== null) {
       const phone = body.phone.toString().trim();
       if (phone !== '' && !/^\+?\d{10,}$/.test(phone)) {
-        throw new BadRequestException(
-          'phone must be at least 10 digits, optionally prefixed with +',
-        );
+        throw new BadRequestException('phone must be at least 10 digits, optionally prefixed with +');
       }
     }
     if (body?.email !== undefined && body.email !== null) {
@@ -293,9 +252,7 @@ export class StudentsController {
       if (raw && raw !== '') {
         const d = parseDateDDMMYYYY(raw);
         if (!d) {
-          throw new BadRequestException(
-            'dateOfBirth must be in DD-MM-YYYY format',
-          );
+          throw new BadRequestException('dateOfBirth must be in DD-MM-YYYY format');
         }
       }
     }
@@ -306,11 +263,7 @@ export class StudentsController {
   }
 
   @Patch(':id/identifiers')
-  updateIdentifiers(
-    @Param('id') id: string,
-    @Body() body: { studentNo?: string; regNo?: string },
-    @Request() req: AuthenticatedRequest,
-  ) {
+  updateIdentifiers(@Param('id') id: string, @Body() body: { studentNo?: string; regNo?: string }, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     const studentNo = body?.studentNo?.toString().trim();
     const regNo = body?.regNo?.toString().trim();
@@ -346,29 +299,17 @@ export class StudentsController {
   @Get('import/template')
   downloadTemplate(@Res() res: ExpressResponse) {
     const buffer = this.studentsService.generateImportTemplate();
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="students_template.xlsx"',
-    );
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', 'attachment; filename="students_template.xlsx"');
     return res.send(buffer);
   }
 
   @Post('import/validate')
   @UseInterceptors(FileInterceptor('file'))
-  validateImport(
-    @Query('schoolId') schoolId: string,
-    @UploadedFile() file: any,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  validateImport(@Query('schoolId') schoolId: string, @UploadedFile() file: any, @Request() req: AuthenticatedRequest) {
     const adminUserId = req.user?.id as string;
     if (!schoolId || schoolId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: schoolId',
-      );
+      throw new BadRequestException('Missing required query parameter: schoolId');
     }
     // Validate file size
     const sizeValidation = validateFileSize(file?.buffer);
@@ -391,24 +332,18 @@ export class StudentsController {
     }
 
     const buffer = file?.buffer || Buffer.alloc(0);
-    return this.studentsService
-      .validateImportFile(schoolId, adminUserId, buffer)
-      .then(async (result) => {
-        // If validation failed, return 422
-        if (!result.valid) {
-          throw new UnprocessableEntityException({
-            message: 'There were validation errors with your request.',
-            errors: result.errors,
-          });
-        }
-        // Only import when validation fully passed
-        const importResult = await this.studentsService.importStudents(
-          schoolId,
-          adminUserId,
-          buffer,
-        );
-        return { ...result, ...importResult };
-      });
+    return this.studentsService.validateImportFile(schoolId, adminUserId, buffer).then(async (result) => {
+      // If validation failed, return 422
+      if (!result.valid) {
+        throw new UnprocessableEntityException({
+          message: 'There were validation errors with your request.',
+          errors: result.errors,
+        });
+      }
+      // Only import when validation fully passed
+      const importResult = await this.studentsService.importStudents(schoolId, adminUserId, buffer);
+      return { ...result, ...importResult };
+    });
   }
 
   @Post(':id/promote')
@@ -427,23 +362,15 @@ export class StudentsController {
   ) {
     const adminUserId = req.user?.id as string;
     const tenantSchoolId = this.resolveTenantSchoolId(req, schoolId);
-    if (!body?.fromEnrollmentId || !body?.toYearId || !body?.toDefinitionId)
-      throw new BadRequestException(
-        'Missing fromEnrollmentId/toYearId/toDefinitionId',
-      );
+    if (!body?.fromEnrollmentId || !body?.toYearId || !body?.toDefinitionId) throw new BadRequestException('Missing fromEnrollmentId/toYearId/toDefinitionId');
     // Move ordinal check to service layer
-    return this.studentsService.promoteStudentWithOrdinalCheck(
-      id,
-      adminUserId,
-      tenantSchoolId,
-      {
-        fromEnrollmentId: body.fromEnrollmentId,
-        toYearId: body.toYearId,
-        toDefinitionId: body.toDefinitionId,
-        actionDate: body.actionDate ? new Date(body.actionDate) : undefined,
-        narration: body.narration,
-      },
-    );
+    return this.studentsService.promoteStudentWithOrdinalCheck(id, adminUserId, tenantSchoolId, {
+      fromEnrollmentId: body.fromEnrollmentId,
+      toYearId: body.toYearId,
+      toDefinitionId: body.toDefinitionId,
+      actionDate: body.actionDate ? new Date(body.actionDate) : undefined,
+      narration: body.narration,
+    });
   }
 
   /** The student finishes their level (last class of O-Level / A-Level) and isn't in a class after */
@@ -478,10 +405,7 @@ export class StudentsController {
   ) {
     const adminUserId = req.user?.id as string;
     const tenantSchoolId = this.resolveTenantSchoolId(req, schoolId);
-    if (!body?.fromEnrollmentId || !body?.toYearId || !body?.toDefinitionId)
-      throw new BadRequestException(
-        'Missing fromEnrollmentId/toYearId/toDefinitionId',
-      );
+    if (!body?.fromEnrollmentId || !body?.toYearId || !body?.toDefinitionId) throw new BadRequestException('Missing fromEnrollmentId/toYearId/toDefinitionId');
     return this.studentsService.retainStudent(id, adminUserId, tenantSchoolId, {
       fromEnrollmentId: body.fromEnrollmentId,
       toYearId: body.toYearId,
@@ -504,15 +428,10 @@ export class StudentsController {
     const adminUserId = req.user?.id as string;
     const tenantSchoolId = this.resolveTenantSchoolId(req, schoolId);
     const includeInactiveBool = includeInactive === 'true';
-    return this.studentsService.getEnrollmentHistory(
-      id,
-      adminUserId,
-      tenantSchoolId,
-      {
-        yearId: yearId || undefined,
-        includeInactive: includeInactiveBool,
-      },
-    );
+    return this.studentsService.getEnrollmentHistory(id, adminUserId, tenantSchoolId, {
+      yearId: yearId || undefined,
+      includeInactive: includeInactiveBool,
+    });
   }
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
@@ -529,16 +448,9 @@ export class StudentsController {
       throw new BadRequestException('Missing required query parameter: classroomDefinitionId');
     }
     if (!academicYearId || academicYearId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: academicYearId',
-      );
+      throw new BadRequestException('Missing required query parameter: academicYearId');
     }
-    return this.studentsService.getEnrolledStudentsByClassroom(
-      tenantSchoolId,
-      academicYearId,
-      adminUserId,
-      classroomDefinitionId.trim(),
-    );
+    return this.studentsService.getEnrolledStudentsByClassroom(tenantSchoolId, academicYearId, adminUserId, classroomDefinitionId.trim());
   }
 
   /** The student's class moves (promote / repeat / complete), newest first, with who made them */
@@ -550,16 +462,10 @@ export class StudentsController {
   @Get('identity/:identity')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'SUPER_ADMIN')
-  async getByIdentity(
-    @Param('identity') identity: string,
-    @Query('schoolId') schoolId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async getByIdentity(@Param('identity') identity: string, @Query('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     if (!schoolId || typeof schoolId !== 'string' || schoolId.trim() === '') {
-      throw new BadRequestException(
-        'Missing required query parameter: schoolId',
-      );
+      throw new BadRequestException('Missing required query parameter: schoolId');
     }
     // Pass schoolId and user info to service for permission check
     return this.studentsService.getByIdentity(identity, schoolId, req.user);

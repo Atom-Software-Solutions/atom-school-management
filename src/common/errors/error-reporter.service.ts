@@ -15,8 +15,7 @@ export const REPORT_DEDUPE_MS = 15 * 60 * 1000;
 /** And never more than this many emails per hour, e.g. when the database is down. */
 export const MAX_REPORTS_PER_HOUR = 20;
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export const newErrorReference = () => `ERR-${randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -42,9 +41,7 @@ export class ErrorReporterService {
     this.logger.error(`${reference} ${ctx.method ?? ''} ${ctx.path ?? ''} ${e?.name ?? 'Error'} ${e?.code ?? ''}`, e?.stack);
 
     if (this.shouldEmail(`${e?.code ?? e?.name}|${ctx.method}|${ctx.path}`)) {
-      void this.sendEmail(reference, e, ctx).catch((mailErr) =>
-        this.logger.error(`${reference}: could not email the error report`, mailErr as Error),
-      );
+      void this.sendEmail(reference, e, ctx).catch((mailErr) => this.logger.error(`${reference}: could not email the error report`, mailErr as Error));
     }
     return reference;
   }
@@ -62,11 +59,7 @@ export class ErrorReporterService {
     return true;
   }
 
-  private async sendEmail(
-    reference: string,
-    e: { name?: string; code?: string; message?: string; stack?: string; meta?: unknown },
-    ctx: ErrorReportContext,
-  ) {
+  private async sendEmail(reference: string, e: { name?: string; code?: string; message?: string; stack?: string; meta?: unknown }, ctx: ErrorReportContext) {
     const who = RequestContext.get();
     const to = this.config.get<string>('SUPPORT_EMAIL') || 'info.atomsoftware@gmail.com';
     const env = this.config.get<string>('NODE_ENV') || 'development';

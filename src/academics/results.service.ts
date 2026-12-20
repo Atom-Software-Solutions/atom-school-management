@@ -2,13 +2,7 @@ import { ATTENDED_STATUSES, attendedFilter } from './enrollment-scope';
 import { loadYearTerm } from './year-terms';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { ComponentType } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
@@ -31,7 +25,7 @@ export class ResultsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pdfGenerationService: PdfGenerationService,
-  ) { }
+  ) {}
 
   /** The year's dates for a term; null without a term (the whole year applies). */
   private termOf(yearId: string, termId?: string | null) {
@@ -43,14 +37,10 @@ export class ResultsService {
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });
-    if (!rel)
-      throw new ForbiddenException('Insufficient permissions for this school');
+    if (!rel) throw new ForbiddenException('Insufficient permissions for this school');
   }
 
-  private async assertCanViewStudent(
-    studentId: string,
-    user: AuthenticatedUser,
-  ) {
+  private async assertCanViewStudent(studentId: string, user: AuthenticatedUser) {
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
     });
@@ -67,9 +57,7 @@ export class ResultsService {
     // Parents can only view their own children within the same school
     if (user.role === 'PARENT') {
       if (!user.school_id || user.school_id !== student.school_id) {
-        throw new ForbiddenException(
-          'Insufficient permissions for this student',
-        );
+        throw new ForbiddenException('Insufficient permissions for this student');
       }
 
       const guardians = await this.prisma.guardian.findMany({
@@ -84,14 +72,10 @@ export class ResultsService {
         },
       });
 
-      const canView = guardians.some((g: any) =>
-        g.students?.some((sg: any) => sg.student_id === student.id),
-      );
+      const canView = guardians.some((g: any) => g.students?.some((sg: any) => sg.student_id === student.id));
 
       if (!canView) {
-        throw new ForbiddenException(
-          'Insufficient permissions for this student',
-        );
+        throw new ForbiddenException('Insufficient permissions for this student');
       }
 
       return student;
@@ -114,11 +98,7 @@ export class ResultsService {
   // SUBJECT MANAGEMENT
   // ==========================================
 
-  async listSubjects(
-    schoolId: string,
-    adminUserId: string,
-    includeInactive = false,
-  ) {
+  async listSubjects(schoolId: string, adminUserId: string, includeInactive = false) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const subjectsRaw = await this.prisma.subject.findMany({
       where: {
@@ -139,11 +119,7 @@ export class ResultsService {
     });
   }
 
-  async createSubject(
-    schoolId: string,
-    adminUserId: string,
-    data: CreateSubjectDto,
-  ) {
+  async createSubject(schoolId: string, adminUserId: string, data: CreateSubjectDto) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     try {
@@ -184,11 +160,7 @@ export class ResultsService {
     }
   }
 
-  async createSubjects(
-    schoolId: string,
-    adminUserId: string,
-    dataArray: CreateSubjectDto[],
-  ) {
+  async createSubjects(schoolId: string, adminUserId: string, dataArray: CreateSubjectDto[]) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     if (!Array.isArray(dataArray) || dataArray.length === 0) {
@@ -233,9 +205,7 @@ export class ResultsService {
         });
         results.push(subject);
       } catch (e: any) {
-        errors.push(
-          `Subject ${i + 1} (${data.name}): ${e?.message || 'Failed to create'}`,
-        );
+        errors.push(`Subject ${i + 1} (${data.name}): ${e?.message || 'Failed to create'}`);
       }
     }
 
@@ -257,11 +227,7 @@ export class ResultsService {
     return subject;
   }
 
-  async updateSubject(
-    subjectId: string,
-    adminUserId: string,
-    data: UpdateSubjectDto,
-  ) {
+  async updateSubject(subjectId: string, adminUserId: string, data: UpdateSubjectDto) {
     const subject = await this.prisma.subject.findUnique({
       where: { id: subjectId },
     });
@@ -272,8 +238,7 @@ export class ResultsService {
     const updateData: any = {};
     if (data.name !== undefined) updateData.name = data.name.trim();
     if (data.code !== undefined) updateData.code = data.code?.trim() || null;
-    if (data.description !== undefined)
-      updateData.description = data.description?.trim() || null;
+    if (data.description !== undefined) updateData.description = data.description?.trim() || null;
     if (data.level !== undefined) updateData.level = data.level?.trim() || null;
     if (data.isActive !== undefined) updateData.is_active = data.isActive;
 
@@ -288,9 +253,7 @@ export class ResultsService {
       });
     } catch (e: any) {
       if (e?.code === 'P2002') {
-        throw new BadRequestException(
-          'A subject with this name already exists for this school',
-        );
+        throw new BadRequestException('A subject with this name already exists for this school');
       }
       throw e;
     }
@@ -310,9 +273,7 @@ export class ResultsService {
     });
 
     if (assessmentCount > 0) {
-      throw new BadRequestException(
-        'Cannot delete subject with existing assessments',
-      );
+      throw new BadRequestException('Cannot delete subject with existing assessments');
     }
 
     return this.prisma.subject.delete({
@@ -323,13 +284,7 @@ export class ResultsService {
   // ==========================================
   // ASSESSMENT MANAGEMENT
   // ==========================================
-  async listAssessments(
-    schoolId: string,
-    adminUserId: string,
-    yearId: string,
-    termTemplateItemId: string,
-    componentId?: string,
-  ) {
+  async listAssessments(schoolId: string, adminUserId: string, yearId: string, termTemplateItemId: string, componentId?: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     const where: any = {
@@ -353,13 +308,7 @@ export class ResultsService {
     return rows;
   }
 
-  async listAssessmentsByDefinition(
-    schoolId: string,
-    adminUserId: string,
-    yearId: string,
-    termItemId: string,
-    definitionId: string,
-  ) {
+  async listAssessmentsByDefinition(schoolId: string, adminUserId: string, yearId: string, termItemId: string, definitionId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     const where: any = {
@@ -412,12 +361,7 @@ export class ResultsService {
    * assessment per class, so each keeps its own marks and positions. Everything is checked before
    * anything is created, so it's all or nothing for the usual problems.
    */
-  async createAssessmentForClasses(
-    schoolId: string,
-    adminUserId: string,
-    data: CreateAssessmentDto,
-    classIds: string[],
-  ) {
+  async createAssessmentForClasses(schoolId: string, adminUserId: string, data: CreateAssessmentDto, classIds: string[]) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const ids = [...new Set(classIds)];
     if (!ids.length) throw new BadRequestException('Choose at least one class');
@@ -455,18 +399,14 @@ export class ResultsService {
       const names = classes.filter((c) => existing.some((e) => e.classroom_definition_id === c.id)).map((c) => c.name);
       throw new BadRequestException(`This assessment already exists for ${names.join(', ')}. Untick ${names.length > 1 ? 'them' : 'it'} and try again.`);
     }
-    const created: Awaited<ReturnType<ResultsService["createAssessment"]>>[] = [];
+    const created: Awaited<ReturnType<ResultsService['createAssessment']>>[] = [];
     for (const id of ids) {
       created.push(await this.createAssessment(schoolId, adminUserId, { ...data, classroomDefinitionId: id }));
     }
     return created;
   }
 
-  async createAssessment(
-    schoolId: string,
-    adminUserId: string,
-    data: CreateAssessmentDto,
-  ) {
+  async createAssessment(schoolId: string, adminUserId: string, data: CreateAssessmentDto) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Verify academic year exists and belongs to school
@@ -484,9 +424,7 @@ export class ResultsService {
     });
     if (!termItem) throw new NotFoundException('Term template item not found');
     if (termItem.term_template_id !== year.term_template_id) {
-      throw new BadRequestException(
-        'Term item does not belong to the academic year term template',
-      );
+      throw new BadRequestException('Term item does not belong to the academic year term template');
     }
 
     // Verify component exists and belongs to a subject in this school
@@ -504,12 +442,9 @@ export class ResultsService {
     const classroomDef = await this.prisma.classroomDefinition.findUnique({
       where: { id: (data as any).classroomDefinitionId },
     });
-    if (!classroomDef)
-      throw new NotFoundException('Classroom definition not found');
+    if (!classroomDef) throw new NotFoundException('Classroom definition not found');
     if (classroomDef.school_id !== schoolId) {
-      throw new ForbiddenException(
-        'Classroom definition does not belong to this school',
-      );
+      throw new ForbiddenException('Classroom definition does not belong to this school');
     }
 
     // Check for duplicate assessment (same year, term item, component, classroom, name, and type)
@@ -524,9 +459,7 @@ export class ResultsService {
       },
     });
     if (existing) {
-      throw new BadRequestException(
-        'An assessment with this name and type already exists for this component and term',
-      );
+      throw new BadRequestException('An assessment with this name and type already exists for this component and term');
     }
 
     return this.prisma.assessment.create({
@@ -570,11 +503,7 @@ export class ResultsService {
     return assessment;
   }
 
-  async updateAssessment(
-    assessmentId: string,
-    adminUserId: string,
-    data: UpdateAssessmentDto,
-  ) {
+  async updateAssessment(assessmentId: string, adminUserId: string, data: UpdateAssessmentDto) {
     const assessment = await this.prisma.assessment.findUnique({
       where: { id: assessmentId },
       include: {
@@ -587,19 +516,13 @@ export class ResultsService {
 
     // Prevent updating immutable fields (yearId, termTemplateItemId, classroomDefinitionId)
     const dataAsAny = data as any;
-    if (
-      dataAsAny.yearId !== undefined ||
-      dataAsAny.termTemplateItemId !== undefined ||
-      dataAsAny.termItemId !== undefined
-    ) {
+    if (dataAsAny.yearId !== undefined || dataAsAny.termTemplateItemId !== undefined || dataAsAny.termItemId !== undefined) {
       throw new BadRequestException(
         'yearId and termTemplateItemId are immutable after creation. Delete and recreate the assessment if term context must change.',
       );
     }
     if (dataAsAny.classroomDefinitionId !== undefined) {
-      throw new BadRequestException(
-        'classroomDefinitionId is immutable after creation. Delete and recreate the assessment to change classroom context.',
-      );
+      throw new BadRequestException('classroomDefinitionId is immutable after creation. Delete and recreate the assessment to change classroom context.');
     }
 
     const updateData: any = {};
@@ -607,12 +530,8 @@ export class ResultsService {
     if (data.type !== undefined) updateData.type = data.type;
     if (data.maxScore !== undefined) updateData.max_score = data.maxScore;
     if (data.weight !== undefined) updateData.weight = data.weight;
-    if (data.assessmentDate !== undefined)
-      updateData.date = data.assessmentDate
-        ? new Date(data.assessmentDate)
-        : null;
-    if (data.dueDate !== undefined)
-      updateData.due_date = data.dueDate ? new Date(data.dueDate) : null;
+    if (data.assessmentDate !== undefined) updateData.date = data.assessmentDate ? new Date(data.assessmentDate) : null;
+    if (data.dueDate !== undefined) updateData.due_date = data.dueDate ? new Date(data.dueDate) : null;
 
     if (Object.keys(updateData).length === 0) {
       throw new BadRequestException('No fields to update');
@@ -620,8 +539,7 @@ export class ResultsService {
 
     // Check for duplicate assessment if name or type is being updated
     if (data.name !== undefined || data.type !== undefined) {
-      const checkName =
-        data.name !== undefined ? data.name.trim() : assessment.name;
+      const checkName = data.name !== undefined ? data.name.trim() : assessment.name;
       const checkType = data.type !== undefined ? data.type : assessment.type;
       const existing = await this.prisma.assessment.findFirst({
         where: {
@@ -634,9 +552,7 @@ export class ResultsService {
         },
       });
       if (existing) {
-        throw new BadRequestException(
-          'An assessment with this name and type already exists for this subject and term',
-        );
+        throw new BadRequestException('An assessment with this name and type already exists for this subject and term');
       }
     }
 
@@ -670,9 +586,7 @@ export class ResultsService {
     });
 
     if (gradeCount > 0) {
-      throw new BadRequestException(
-        'Cannot delete assessment with existing grades',
-      );
+      throw new BadRequestException('Cannot delete assessment with existing grades');
     }
 
     return this.prisma.assessment.delete({
@@ -680,10 +594,7 @@ export class ResultsService {
     });
   }
 
-  async getEnrolledStudentsForAssessment(
-    assessmentId: string,
-    adminUserId: string,
-  ) {
+  async getEnrolledStudentsForAssessment(assessmentId: string, adminUserId: string) {
     // 1. Lookup assessment
     const assessment = await this.prisma.assessment.findUnique({
       where: { id: assessmentId },
@@ -708,8 +619,7 @@ export class ResultsService {
       academic_year_id: assessment.academic_year_id,
       // Students in the class during the assessment's term
       ...attendedFilter(await this.termOf(assessment.academic_year_id, assessment.term_template_item_id)),
-      student_id:
-        gradedStudentIds.length > 0 ? { notIn: gradedStudentIds } : undefined,
+      student_id: gradedStudentIds.length > 0 ? { notIn: gradedStudentIds } : undefined,
     };
 
     if (assessment.classroom_definition_id) {
@@ -813,17 +723,26 @@ export class ResultsService {
 
     const ids = [...new Set(data.marks.map((m) => m.studentId))];
     if (ids.length !== data.marks.length) throw new BadRequestException('A student appears twice in the marks.');
-    const students = await this.prisma.student.findMany({ where: { id: { in: ids }, school_id: schoolId }, select: { id: true, first_name: true, last_name: true } });
+    const students = await this.prisma.student.findMany({
+      where: { id: { in: ids }, school_id: schoolId },
+      select: { id: true, first_name: true, last_name: true },
+    });
     if (students.length !== ids.length) throw new BadRequestException('One or more students are not in this school.');
     const nameOf = new Map(students.map((s) => [s.id, `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim()]));
 
     const over = data.marks.filter((m) => m.score !== null && m.score > maxScore);
     if (over.length) {
-      const who = over.slice(0, 3).map((m) => `${nameOf.get(m.studentId)} (${m.score})`).join(', ');
+      const who = over
+        .slice(0, 3)
+        .map((m) => `${nameOf.get(m.studentId)} (${m.score})`)
+        .join(', ');
       throw new BadRequestException(`The most this assessment allows is ${maxScore}. Check: ${who}${over.length > 3 ? ` and ${over.length - 3} more` : ''}.`);
     }
 
-    const existing = await this.prisma.grade.findMany({ where: { assessment_id: data.assessmentId, student_id: { in: ids } }, select: { id: true, student_id: true } });
+    const existing = await this.prisma.grade.findMany({
+      where: { assessment_id: data.assessmentId, student_id: { in: ids } },
+      select: { id: true, student_id: true },
+    });
     const existingOf = new Map(existing.map((g) => [g.student_id, g.id]));
 
     let saved = 0;
@@ -869,11 +788,7 @@ export class ResultsService {
   // GRADE MANAGEMENT
   // ==========================================
 
-  async createGrade(
-    schoolId: string,
-    adminUserId: string,
-    data: CreateGradeDto,
-  ) {
+  async createGrade(schoolId: string, adminUserId: string, data: CreateGradeDto) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Verify student exists and belongs to school
@@ -901,14 +816,11 @@ export class ResultsService {
     // Validate score doesn't exceed max score from assessment
     const maxScore = Number(assessment.max_score ?? 100);
     if (data.score > maxScore) {
-      throw new BadRequestException(
-        `Score cannot exceed maximum score of ${maxScore}`,
-      );
+      throw new BadRequestException(`Score cannot exceed maximum score of ${maxScore}`);
     }
 
     const percentage = this.calculatePercentage(data.score, maxScore);
-    const letterGrade =
-      data.letterGrade || this.calculateLetterGrade(percentage);
+    const letterGrade = data.letterGrade || this.calculateLetterGrade(percentage);
 
     try {
       return await this.prisma.grade.create({
@@ -926,19 +838,13 @@ export class ResultsService {
       });
     } catch (e: any) {
       if (e?.code === 'P2002') {
-        throw new BadRequestException(
-          'Grade already exists for this student and assessment',
-        );
+        throw new BadRequestException('Grade already exists for this student and assessment');
       }
       throw e;
     }
   }
 
-  async bulkCreateGrades(
-    schoolId: string,
-    adminUserId: string,
-    data: BulkCreateGradesDto,
-  ) {
+  async bulkCreateGrades(schoolId: string, adminUserId: string, data: BulkCreateGradesDto) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Verify assessment exists
@@ -964,9 +870,7 @@ export class ResultsService {
     });
 
     if (students.length !== studentIds.length) {
-      throw new BadRequestException(
-        'One or more students not found or do not belong to this school',
-      );
+      throw new BadRequestException('One or more students not found or do not belong to this school');
     }
 
     const results: any[] = [];
@@ -978,22 +882,17 @@ export class ResultsService {
     const maxScore = Number(assessment.max_score ?? 100);
     const startTime = Date.now();
 
-    this.logger.log(
-      `Starting bulk grade creation for assessment ${data.assessmentId} with ${data.grades.length} grades`,
-    );
+    this.logger.log(`Starting bulk grade creation for assessment ${data.assessmentId} with ${data.grades.length} grades`);
 
     // Create grades with transaction support
     try {
       const gradesToCreate = data.grades.map((gradeData) => {
         if (gradeData.score > maxScore) {
-          throw new BadRequestException(
-            `Student ${gradeData.studentId}: Score ${gradeData.score} exceeds maximum score of ${maxScore}`,
-          );
+          throw new BadRequestException(`Student ${gradeData.studentId}: Score ${gradeData.score} exceeds maximum score of ${maxScore}`);
         }
 
         const percentage = this.calculatePercentage(gradeData.score, maxScore);
-        const letterGrade =
-          gradeData.letterGrade || this.calculateLetterGrade(percentage);
+        const letterGrade = gradeData.letterGrade || this.calculateLetterGrade(percentage);
 
         return {
           school_id: schoolId,
@@ -1009,22 +908,14 @@ export class ResultsService {
       });
 
       // Use transaction for atomic operations
-      const createdGrades = await this.prisma.$transaction(
-        gradesToCreate.map((gradeData) =>
-          this.prisma.grade.create({ data: gradeData }),
-        ),
-      );
+      const createdGrades = await this.prisma.$transaction(gradesToCreate.map((gradeData) => this.prisma.grade.create({ data: gradeData })));
 
       results.push(...createdGrades);
       const duration = Date.now() - startTime;
-      this.logger.log(
-        `Bulk grade creation completed successfully. Created ${results.length} grades in ${duration}ms`,
-      );
+      this.logger.log(`Bulk grade creation completed successfully. Created ${results.length} grades in ${duration}ms`);
     } catch (e: any) {
       // If transaction fails, attempt individual creation to identify specific failures
-      this.logger.warn(
-        `Bulk transaction failed (${e?.message}), attempting individual grade creation for error tracking`,
-      );
+      this.logger.warn(`Bulk transaction failed (${e?.message}), attempting individual grade creation for error tracking`);
 
       for (const gradeData of data.grades) {
         try {
@@ -1037,12 +928,8 @@ export class ResultsService {
             continue;
           }
 
-          const percentage = this.calculatePercentage(
-            gradeData.score,
-            maxScore,
-          );
-          const letterGrade =
-            gradeData.letterGrade || this.calculateLetterGrade(percentage);
+          const percentage = this.calculatePercentage(gradeData.score, maxScore);
+          const letterGrade = gradeData.letterGrade || this.calculateLetterGrade(percentage);
 
           const grade = await this.prisma.grade.create({
             data: {
@@ -1059,10 +946,7 @@ export class ResultsService {
           });
           results.push(grade);
         } catch (innerE: any) {
-          const errorInfo = this.formatGradeErrorMessage(
-            gradeData.studentId,
-            innerE,
-          );
+          const errorInfo = this.formatGradeErrorMessage(gradeData.studentId, innerE);
           errorDetails.push(errorInfo);
           this.logger.warn(
             `Failed to create grade for student
@@ -1081,10 +965,7 @@ export class ResultsService {
     };
   }
 
-  private formatGradeErrorMessage(
-    studentId: string,
-    error: any,
-  ): { studentId: string; message: string; statusCode: number } {
+  private formatGradeErrorMessage(studentId: string, error: any): { studentId: string; message: string; statusCode: number } {
     let message: string;
     let statusCode: number;
 
@@ -1132,11 +1013,7 @@ export class ResultsService {
     return grade;
   }
 
-  async updateGrade(
-    gradeId: string,
-    adminUserId: string,
-    data: UpdateGradeDto,
-  ) {
+  async updateGrade(gradeId: string, adminUserId: string, data: UpdateGradeDto) {
     const grade = await this.prisma.grade.findUnique({
       where: { id: gradeId },
       include: {
@@ -1156,16 +1033,12 @@ export class ResultsService {
     if (data.score !== undefined) {
       const maxScore = Number(grade.assessment.max_score ?? 100);
       if (data.score > maxScore) {
-        throw new BadRequestException(
-          `Score cannot exceed maximum score of ${maxScore}`,
-        );
+        throw new BadRequestException(`Score cannot exceed maximum score of ${maxScore}`);
       }
       updateData.score = data.score;
       updateData.percentage = this.calculatePercentage(data.score, maxScore);
       if (!data.letterGrade) {
-        updateData.letter_grade = this.calculateLetterGrade(
-          updateData.percentage,
-        );
+        updateData.letter_grade = this.calculateLetterGrade(updateData.percentage);
       }
     }
 
@@ -1204,13 +1077,7 @@ export class ResultsService {
   // STUDENT ACADEMIC HISTORY
   // ==========================================
 
-  async getStudentGrades(
-    studentId: string,
-    adminUserId: string,
-    yearId?: string,
-    termItemId?: string,
-    subjectId?: string,
-  ) {
+  async getStudentGrades(studentId: string, adminUserId: string, yearId?: string, termItemId?: string, subjectId?: string) {
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
     });
@@ -1218,36 +1085,15 @@ export class ResultsService {
 
     await this.assertIsAdminOfSchool(student.school_id, adminUserId);
 
-    return this.getStudentGradesInternal(
-      student,
-      yearId,
-      termItemId,
-      subjectId,
-    );
+    return this.getStudentGradesInternal(student, yearId, termItemId, subjectId);
   }
 
-  async getStudentGradesForViewer(
-    studentId: string,
-    user: AuthenticatedUser,
-    yearId?: string,
-    termItemId?: string,
-    subjectId?: string,
-  ) {
+  async getStudentGradesForViewer(studentId: string, user: AuthenticatedUser, yearId?: string, termItemId?: string, subjectId?: string) {
     const student = await this.assertCanViewStudent(studentId, user);
-    return this.getStudentGradesInternal(
-      student,
-      yearId,
-      termItemId,
-      subjectId,
-    );
+    return this.getStudentGradesInternal(student, yearId, termItemId, subjectId);
   }
 
-  private async getStudentGradesInternal(
-    student: any,
-    yearId?: string,
-    termItemId?: string,
-    subjectId?: string,
-  ) {
+  private async getStudentGradesInternal(student: any, yearId?: string, termItemId?: string, subjectId?: string) {
     const where: any = {
       student_id: student.id,
       school_id: student.school_id,
@@ -1281,22 +1127,13 @@ export class ResultsService {
 
     // Sort by assessment date descending (manual sort since nested orderBy may not work)
     return grades.sort((a: any, b: any) => {
-      const dateA = a.assessment?.date
-        ? new Date(a.assessment.date).getTime()
-        : 0;
-      const dateB = b.assessment?.date
-        ? new Date(b.assessment.date).getTime()
-        : 0;
+      const dateA = a.assessment?.date ? new Date(a.assessment.date).getTime() : 0;
+      const dateB = b.assessment?.date ? new Date(b.assessment.date).getTime() : 0;
       return dateB - dateA;
     });
   }
 
-  async getStudentAcademicSummary(
-    studentId: string,
-    adminUserId: string,
-    yearId: string,
-    termItemId: string,
-  ) {
+  async getStudentAcademicSummary(studentId: string, adminUserId: string, yearId: string, termItemId: string) {
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
     });
@@ -1307,42 +1144,28 @@ export class ResultsService {
     return this.getStudentAcademicSummaryInternal(student, yearId, termItemId);
   }
 
-  async getStudentAcademicSummaryForViewer(
-    studentId: string,
-    user: AuthenticatedUser,
-    yearId: string,
-    termItemId: string,
-  ) {
+  async getStudentAcademicSummaryForViewer(studentId: string, user: AuthenticatedUser, yearId: string, termItemId: string) {
     const student = await this.assertCanViewStudent(studentId, user);
     return this.getStudentAcademicSummaryInternal(student, yearId, termItemId);
   }
 
-  private async getStudentAcademicSummaryInternal(
-    student: any,
-    yearId: string,
-    termItemId: string,
-  ) {
+  private async getStudentAcademicSummaryInternal(student: any, yearId: string, termItemId: string) {
     // Verify academic year exists
     const year = await this.prisma.academicYear.findUnique({
       where: { id: yearId },
     });
     if (!year) throw new NotFoundException('Academic year not found');
     if (year.school_id !== student.school_id) {
-      throw new ForbiddenException(
-        'Academic year does not belong to this school',
-      );
+      throw new ForbiddenException('Academic year does not belong to this school');
     }
 
     // Verify term item exists and belongs to the academic year's term template
     const termItem = await this.prisma.termTemplateItem.findUnique({
       where: { id: termItemId },
     });
-    if (!termItem)
-      throw new NotFoundException('Term not found for given year and id');
+    if (!termItem) throw new NotFoundException('Term not found for given year and id');
     if (termItem.term_template_id !== year.term_template_id) {
-      throw new NotFoundException(
-        'Term item does not belong to the academic year template',
-      );
+      throw new NotFoundException('Term item does not belong to the academic year template');
     }
 
     // Get all grades for this student in this term (using assessment academic_year_id + term_template_item_id)
@@ -1387,8 +1210,7 @@ export class ResultsService {
         };
       }
 
-      const weightedScore =
-        Number(grade.percentage) * Number(grade.assessment.weight);
+      const weightedScore = Number(grade.percentage) * Number(grade.assessment.weight);
       subjectAverages[subjectId].totalScore += weightedScore;
       subjectAverages[subjectId].totalWeight += Number(grade.assessment.weight);
       subjectAverages[subjectId].grades.push(grade);
@@ -1401,18 +1223,13 @@ export class ResultsService {
       return {
         subject: subj.subject,
         average: roundedAvg,
-        letterGrade:
-          subj.totalWeight > 0 ? this.calculateLetterGrade(roundedAvg) : null,
+        letterGrade: subj.totalWeight > 0 ? this.calculateLetterGrade(roundedAvg) : null,
         grades: subj.grades,
       };
     });
 
     // Calculate overall average
-    const overallAverageRaw =
-      subjectResults.length > 0
-        ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) /
-        subjectResults.length
-        : 0;
+    const overallAverageRaw = subjectResults.length > 0 ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) / subjectResults.length : 0;
 
     const overallAverage = Number(overallAverageRaw.toFixed(2));
 
@@ -1433,10 +1250,7 @@ export class ResultsService {
         name: year.name,
       },
       overallAverage,
-      overallLetterGrade:
-        subjectResults.length > 0
-          ? this.calculateLetterGrade(overallAverage)
-          : null,
+      overallLetterGrade: subjectResults.length > 0 ? this.calculateLetterGrade(overallAverage) : null,
       subjects: subjectResults,
       totalSubjects: subjectResults.length,
     };
@@ -1446,11 +1260,7 @@ export class ResultsService {
   // REPORT CARD GENERATION
   // ==========================================
 
-  async generateReportCard(
-    schoolId: string,
-    adminUserId: string,
-    data: GenerateReportCardDto,
-  ) {
+  async generateReportCard(schoolId: string, adminUserId: string, data: GenerateReportCardDto) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Determine target students
@@ -1488,21 +1298,16 @@ export class ResultsService {
     });
     if (!year) throw new NotFoundException('Academic year not found');
     if (year.school_id !== schoolId) {
-      throw new ForbiddenException(
-        'Academic year does not belong to this school',
-      );
+      throw new ForbiddenException('Academic year does not belong to this school');
     }
 
     // Verify term item exists and belongs to the year
     const termItem2 = await this.prisma.termTemplateItem.findUnique({
       where: { id: data.termTemplateItemId },
     });
-    if (!termItem2)
-      throw new NotFoundException('Term not found for given year and id');
+    if (!termItem2) throw new NotFoundException('Term not found for given year and id');
     if (termItem2.term_template_id !== year.term_template_id) {
-      throw new NotFoundException(
-        'Term item does not belong to the academic year template',
-      );
+      throw new NotFoundException('Term item does not belong to the academic year template');
     }
 
     // Get school name
@@ -1538,12 +1343,7 @@ export class ResultsService {
         }
 
         // Get academic summary
-        const summary = await this.getStudentAcademicSummary(
-          studentId,
-          adminUserId,
-          data.academicYearId,
-          data.termTemplateItemId,
-        );
+        const summary = await this.getStudentAcademicSummary(studentId, adminUserId, data.academicYearId, data.termTemplateItemId);
 
         // Calculate rank if requested
         let rank: number | null = null;
@@ -1551,18 +1351,16 @@ export class ResultsService {
 
         if (data.includeRank) {
           // Get all students in the same classroom definition for this term
-          const enrollment = await this.prisma.studentEnrollment.findFirst(
-            {
-              where: {
-                student_id: studentId,
-                academic_year_id: data.academicYearId,
-                ...attendedFilter(await this.termOf(data.academicYearId, data.termTemplateItemId)),
-              },
-              include: {
-                classroom_definition: true,
-              },
+          const enrollment = await this.prisma.studentEnrollment.findFirst({
+            where: {
+              student_id: studentId,
+              academic_year_id: data.academicYearId,
+              ...attendedFilter(await this.termOf(data.academicYearId, data.termTemplateItemId)),
             },
-          );
+            include: {
+              classroom_definition: true,
+            },
+          });
 
           if (enrollment) {
             // Get all active enrollments in the same classroom definition
@@ -1582,12 +1380,7 @@ export class ResultsService {
             // Calculate averages for all classmates
             const classAverages = await Promise.all(
               classmates.map(async (enr: any) => {
-                const classSummary = await this.getStudentAcademicSummary(
-                  enr.student_id,
-                  adminUserId,
-                  data.academicYearId,
-                  data.termTemplateItemId,
-                );
+                const classSummary = await this.getStudentAcademicSummary(enr.student_id, adminUserId, data.academicYearId, data.termTemplateItemId);
                 return {
                   studentId: enr.student_id,
                   average: classSummary.overallAverage,
@@ -1599,9 +1392,7 @@ export class ResultsService {
             classAverages.sort((a, b) => b.average - a.average);
 
             // Find rank
-            const studentIndex = classAverages.findIndex(
-              (c) => c.studentId === studentId,
-            );
+            const studentIndex = classAverages.findIndex((c) => c.studentId === studentId);
             rank = studentIndex >= 0 ? studentIndex + 1 : null;
           }
         }
@@ -1672,12 +1463,7 @@ export class ResultsService {
     await this.assertIsAdminOfSchool(reportCard.school_id, adminUserId);
 
     // Get the academic summary using stored term template item id
-    const summary = await this.getStudentAcademicSummary(
-      reportCard.student_id,
-      adminUserId,
-      reportCard.academic_year_id,
-      reportCard.term_template_item_id,
-    );
+    const summary = await this.getStudentAcademicSummary(reportCard.student_id, adminUserId, reportCard.academic_year_id, reportCard.term_template_item_id);
 
     return {
       ...reportCard,
@@ -1696,10 +1482,7 @@ export class ResultsService {
     return this.listStudentReportCardsInternal(student);
   }
 
-  async listStudentReportCardsForViewer(
-    studentId: string,
-    user: AuthenticatedUser,
-  ) {
+  async listStudentReportCardsForViewer(studentId: string, user: AuthenticatedUser) {
     const student = await this.assertCanViewStudent(studentId, user);
     return this.listStudentReportCardsInternal(student);
   }
@@ -1733,12 +1516,7 @@ export class ResultsService {
     });
   }
 
-  async listGradesForAssessmentAndClassroom(
-    schoolId: string,
-    adminUserId: string,
-    assessmentId: string,
-    classroomDefinitionId: string,
-  ) {
+  async listGradesForAssessmentAndClassroom(schoolId: string, adminUserId: string, assessmentId: string, classroomDefinitionId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Find grades for the assessment and classroom
@@ -1763,11 +1541,7 @@ export class ResultsService {
     });
   }
 
-  async listGradesForAssessment(
-    schoolId: string,
-    adminUserId: string,
-    assessmentId: string,
-  ) {
+  async listGradesForAssessment(schoolId: string, adminUserId: string, assessmentId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     return this.prisma.grade.findMany({
       where: {
@@ -1782,19 +1556,11 @@ export class ResultsService {
     });
   }
 
-  async getStudentResultsByIdentity(
-    schoolId: string,
-    adminUserId: string,
-    yearId: string,
-    termItemId: string,
-    identity: string,
-  ) {
+  async getStudentResultsByIdentity(schoolId: string, adminUserId: string, yearId: string, termItemId: string, identity: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     if (!identity) {
-      throw new BadRequestException(
-        'Student identity (studentNo or regNo) is required',
-      );
+      throw new BadRequestException('Student identity (studentNo or regNo) is required');
     }
 
     // Find student by student_no OR reg_no
@@ -1807,17 +1573,10 @@ export class ResultsService {
     if (!student) throw new NotFoundException('Student not found');
 
     // Get grades for this student in the specified year and term
-    const grades = await this.getStudentGradesInternal(
-      student,
-      yearId,
-      termItemId,
-    );
+    const grades = await this.getStudentGradesInternal(student, yearId, termItemId);
 
     // Calculate subject-level weighted averages
-    const subjectAverages: Record<
-      string,
-      { subject: any; totalScore: number; totalWeight: number }
-    > = {};
+    const subjectAverages: Record<string, { subject: any; totalScore: number; totalWeight: number }> = {};
     for (const g of grades) {
       const weight = Number(g.assessment?.weight ?? 1);
       const percentage = Number(g.percentage ?? 0);
@@ -1832,26 +1591,17 @@ export class ResultsService {
       subjectAverages[subjectId].totalScore += percentage * weight;
       subjectAverages[subjectId].totalWeight += weight;
     }
-    const subjectResults = Object.entries(subjectAverages).map(
-      ([subjectId, agg]) => {
-        const avg = agg.totalWeight > 0 ? agg.totalScore / agg.totalWeight : 0;
-        return {
-          subject: agg.subject,
-          average: Number(avg.toFixed(2)),
-          letterGrade: this.calculateLetterGrade(avg),
-        };
-      },
-    );
-    const overallAverageRaw =
-      subjectResults.length > 0
-        ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) /
-        subjectResults.length
-        : 0;
+    const subjectResults = Object.entries(subjectAverages).map(([subjectId, agg]) => {
+      const avg = agg.totalWeight > 0 ? agg.totalScore / agg.totalWeight : 0;
+      return {
+        subject: agg.subject,
+        average: Number(avg.toFixed(2)),
+        letterGrade: this.calculateLetterGrade(avg),
+      };
+    });
+    const overallAverageRaw = subjectResults.length > 0 ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) / subjectResults.length : 0;
     const overallAverage = Number(overallAverageRaw.toFixed(2));
-    const overallLetterGrade =
-      subjectResults.length > 0
-        ? this.calculateLetterGrade(overallAverage)
-        : null;
+    const overallLetterGrade = subjectResults.length > 0 ? this.calculateLetterGrade(overallAverage) : null;
 
     return {
       student: {
@@ -1868,18 +1618,14 @@ export class ResultsService {
           id: g.assessment?.id,
           name: g.assessment?.name,
           type: g.assessment?.type,
-          subject: g.assessment?.subject
-            ? { id: g.assessment.subject.id, name: g.assessment.subject.name }
-            : null,
+          subject: g.assessment?.subject ? { id: g.assessment.subject.id, name: g.assessment.subject.name } : null,
           component: g.assessment?.component
             ? {
-              id: g.assessment.component.id,
-              name: g.assessment.component.name,
-              subject: g.assessment.component.subject
-                ? { id: g.assessment.component.subject.id, name: g.assessment.component.subject.name }
-                : null,
-              max_score: g.assessment?.max_score,
-            }
+                id: g.assessment.component.id,
+                name: g.assessment.component.name,
+                subject: g.assessment.component.subject ? { id: g.assessment.component.subject.id, name: g.assessment.component.subject.name } : null,
+                max_score: g.assessment?.max_score,
+              }
             : null,
         },
         score: g.score,
@@ -1893,13 +1639,7 @@ export class ResultsService {
     };
   }
 
-  async getResultsByClassroom(
-    schoolId: string,
-    adminUserId: string,
-    yearId: string,
-    termItemId: string,
-    definitionId: string,
-  ) {
+  async getResultsByClassroom(schoolId: string, adminUserId: string, yearId: string, termItemId: string, definitionId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // A class split into streams: the whole class, i.e. all its streams together
@@ -1996,10 +1736,7 @@ export class ResultsService {
     const results = enrollments.map((enrollment: any) => {
       const studentGrades = gradesByStudent[enrollment.student_id] || [];
       // Group by subject
-      const subjectAverages: Record<
-        string,
-        { subject: any; totalScore: number; totalWeight: number }
-      > = {};
+      const subjectAverages: Record<string, { subject: any; totalScore: number; totalWeight: number }> = {};
       for (const g of studentGrades) {
         const weight = Number(g.assessment?.weight ?? 1);
         const percentage = Number(g.percentage ?? 0);
@@ -2015,22 +1752,15 @@ export class ResultsService {
         subjectAverages[subjectId].totalScore += percentage * weight;
         subjectAverages[subjectId].totalWeight += weight;
       }
-      const subjectResults = Object.entries(subjectAverages).map(
-        ([subjectId, agg]) => {
-          const avg =
-            agg.totalWeight > 0 ? agg.totalScore / agg.totalWeight : 0;
-          return {
-            subject: agg.subject,
-            average: Number(avg.toFixed(2)),
-            letterGrade: this.calculateLetterGrade(avg),
-          };
-        },
-      );
-      const overallAverageRaw =
-        subjectResults.length > 0
-          ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) /
-          subjectResults.length
-          : 0;
+      const subjectResults = Object.entries(subjectAverages).map(([subjectId, agg]) => {
+        const avg = agg.totalWeight > 0 ? agg.totalScore / agg.totalWeight : 0;
+        return {
+          subject: agg.subject,
+          average: Number(avg.toFixed(2)),
+          letterGrade: this.calculateLetterGrade(avg),
+        };
+      });
+      const overallAverageRaw = subjectResults.length > 0 ? subjectResults.reduce((sum, subj) => sum + subj.average, 0) / subjectResults.length : 0;
       const overallAverage = Number(overallAverageRaw.toFixed(2));
       return {
         student: {
@@ -2044,26 +1774,19 @@ export class ResultsService {
         stream: streamOf.get(enrollment.classroom_definition_id) ?? null,
         subjects: subjectResults,
         overallAverage,
-        overallLetterGrade:
-          subjectResults.length > 0
-            ? this.calculateLetterGrade(overallAverage)
-            : null,
+        overallLetterGrade: subjectResults.length > 0 ? this.calculateLetterGrade(overallAverage) : null,
         grades: studentGrades.map((g: any) => ({
           assessment: {
             // Each stream has its own copy of a test; they share one column (see below)
             id: columnOf.get(g.assessment?.id) ?? g.assessment?.id,
             name: g.assessment?.name,
-            subject: g.assessment?.subject
-              ? { id: g.assessment.subject.id, name: g.assessment.subject.name }
-              : null,
+            subject: g.assessment?.subject ? { id: g.assessment.subject.id, name: g.assessment.subject.name } : null,
             component: g.assessment?.component
               ? {
-                id: g.assessment.component.id,
-                name: g.assessment.component.name,
-                subject: g.assessment.component.subject
-                  ? { id: g.assessment.component.subject.id, name: g.assessment.component.subject.name }
-                  : null,
-              }
+                  id: g.assessment.component.id,
+                  name: g.assessment.component.name,
+                  subject: g.assessment.component.subject ? { id: g.assessment.component.subject.id, name: g.assessment.component.subject.name } : null,
+                }
               : null,
           },
           score: g.score,
@@ -2112,17 +1835,12 @@ export class ResultsService {
       where: {
         subject_id: data.subjectId,
         // Same name, or the same code when one is given (two papers without a code don't clash)
-        OR: [
-          { name: data.name.trim() },
-          ...(data.code?.trim() ? [{ code: data.code.trim() }] : []),
-        ],
+        OR: [{ name: data.name.trim() }, ...(data.code?.trim() ? [{ code: data.code.trim() }] : [])],
         is_active: true,
       },
     });
     if (existing) {
-      throw new BadRequestException(
-        'A component with this name or code already exists for this subject',
-      );
+      throw new BadRequestException('A component with this name or code already exists for this subject');
     }
 
     return this.prisma.assessmentComponent.create({
@@ -2136,10 +1854,7 @@ export class ResultsService {
     });
   }
 
-  async listAssessmentComponents(
-    subjectId: string,
-    adminUserId: string,
-  ) {
+  async listAssessmentComponents(subjectId: string, adminUserId: string) {
     // Verify subject exists and get school_id
     const subject = await this.prisma.subject.findUnique({
       where: { id: subjectId },
@@ -2215,12 +1930,7 @@ export class ResultsService {
     });
   }
 
-  async updateSubjectPaper(
-    subjectId: string,
-    componentId: string,
-    adminUserId: string,
-    data: { name?: string; code?: string; type?: ComponentType },
-  ) {
+  async updateSubjectPaper(subjectId: string, componentId: string, adminUserId: string, data: { name?: string; code?: string; type?: ComponentType }) {
     await this.paperOfSubject(subjectId, componentId);
     if (data.name !== undefined && !data.name.trim()) throw new BadRequestException('Give the paper a name');
     if (data.name?.trim()) {
@@ -2238,17 +1948,12 @@ export class ResultsService {
     if (others === 0) throw new BadRequestException('A subject needs at least one paper. Add another before removing this one.');
     const used = await this.prisma.assessment.count({ where: { component_id: componentId } });
     if (used > 0) {
-      throw new BadRequestException(
-        `${paper.name} has ${used} assessment${used === 1 ? '' : 's'}, so it can't be removed. Delete those assessments first.`,
-      );
+      throw new BadRequestException(`${paper.name} has ${used} assessment${used === 1 ? '' : 's'}, so it can't be removed. Delete those assessments first.`);
     }
     return this.deleteAssessmentComponent(componentId, adminUserId);
   }
 
-  async deleteAssessmentComponent(
-    componentId: string,
-    adminUserId: string,
-  ) {
+  async deleteAssessmentComponent(componentId: string, adminUserId: string) {
     const component = await this.prisma.assessmentComponent.findUnique({
       where: { id: componentId },
       include: { subject: true },
@@ -2261,9 +1966,7 @@ export class ResultsService {
       where: { component_id: componentId },
     });
     if (assessmentCount > 0) {
-      throw new BadRequestException(
-        'Cannot delete component with existing assessments',
-      );
+      throw new BadRequestException('Cannot delete component with existing assessments');
     }
 
     return this.prisma.assessmentComponent.delete({
@@ -2271,11 +1974,7 @@ export class ResultsService {
     });
   }
 
-  async listAssessmentsByComponent(
-    schoolId: string,
-    adminUserId: string,
-    componentId: string,
-  ) {
+  async listAssessmentsByComponent(schoolId: string, adminUserId: string, componentId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Verify component exists and belongs to a subject in this school

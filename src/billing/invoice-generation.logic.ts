@@ -68,9 +68,7 @@ export function selectLines(termId: string | null, structures: GenStructure[], c
   const lines: GenLine[] = [];
 
   for (const s of structures) {
-    const termMatches = s.term_template_item_id
-      ? s.term_template_item_id === termId
-      : !ctx.alreadyBilledStructureIds.has(s.id);
+    const termMatches = s.term_template_item_id ? s.term_template_item_id === termId : !ctx.alreadyBilledStructureIds.has(s.id);
     if (!termMatches) continue;
 
     const assignment = assignmentByStructure.get(s.id);
@@ -110,12 +108,7 @@ export function computeTotals(lines: Array<Pick<GenLine, 'quantity' | 'unit_amou
 }
 
 /** Earliest line due date, else term start + grace days, else today + grace days. */
-export function resolveDueDate(
-  lines: Array<{ due_date: Date | null }>,
-  termStart: Date | null,
-  today: Date,
-  graceDays = 14,
-): Date {
+export function resolveDueDate(lines: Array<{ due_date: Date | null }>, termStart: Date | null, today: Date, graceDays = 14): Date {
   const dated = lines.map((l) => l.due_date).filter((d): d is Date => !!d);
   if (dated.length) return new Date(Math.min(...dated.map((d) => d.getTime())));
   const base = termStart ?? today;
@@ -123,10 +116,7 @@ export function resolveDueDate(
 }
 
 /** Overdue is derived, never stored. */
-export function isOverdue(
-  inv: { status: string; due_date: Date; total_amount: Decimal; amount_paid: Decimal },
-  now: Date,
-): boolean {
+export function isOverdue(inv: { status: string; due_date: Date; total_amount: Decimal; amount_paid: Decimal }, now: Date): boolean {
   if (inv.status !== 'ISSUED' && inv.status !== 'PARTIALLY_PAID') return false;
   if (!inv.total_amount.minus(inv.amount_paid).gt(ZERO)) return false;
   return inv.due_date.getTime() < utcStartOfDay(now).getTime();

@@ -1,13 +1,5 @@
 import { Prisma } from '@prisma/client';
-import {
-  computeTotals,
-  formatDocumentNumber,
-  GenStructure,
-  GenStudentContext,
-  isOverdue,
-  resolveDueDate,
-  selectLines,
-} from './invoice-generation.logic';
+import { computeTotals, formatDocumentNumber, GenStructure, GenStudentContext, isOverdue, resolveDueDate, selectLines } from './invoice-generation.logic';
 
 const D = (v: string | number) => new Prisma.Decimal(v);
 
@@ -34,28 +26,36 @@ const ctx = (over: Partial<GenStudentContext> = {}): GenStudentContext => ({
 
 describe('selectLines', () => {
   it('includes mandatory school-wide and matching-class fees for the term', () => {
-    const lines = selectLines('T1', [
-      s({ id: 'a' }),
-      s({ id: 'b', classroom_definition_id: 'P5' }),
-      s({ id: 'c', classroom_definition_id: 'P6' }),
-      s({ id: 'd', term_template_item_id: 'T2' }),
-    ], ctx());
+    const lines = selectLines(
+      'T1',
+      [
+        s({ id: 'a' }),
+        s({ id: 'b', classroom_definition_id: 'P5' }),
+        s({ id: 'c', classroom_definition_id: 'P6' }),
+        s({ id: 'd', term_template_item_id: 'T2' }),
+      ],
+      ctx(),
+    );
     expect(lines.map((l) => l.fee_structure_id)).toEqual(['a', 'b']);
   });
 
   it('includes optional fees only with an assignment, applying override and waiver', () => {
-    const lines = selectLines('T1', [
-      s({ id: 'bus', is_mandatory: false, amount: D('80000') }),
-      s({ id: 'lunch', is_mandatory: false }),
-    ], ctx({ assignments: [{ fee_structure_id: 'bus', amount_override: D('60000'), waived_amount: D('10000') }] }));
+    const lines = selectLines(
+      'T1',
+      [s({ id: 'bus', is_mandatory: false, amount: D('80000') }), s({ id: 'lunch', is_mandatory: false })],
+      ctx({ assignments: [{ fee_structure_id: 'bus', amount_override: D('60000'), waived_amount: D('10000') }] }),
+    );
     expect(lines).toHaveLength(1);
     expect(lines[0].unit_amount.toFixed(2)).toBe('60000.00');
     expect(lines[0].line_total.toFixed(2)).toBe('50000.00');
   });
 
   it('caps a waiver at the line amount', () => {
-    const [line] = selectLines('T1', [s({ id: 'x', amount: D('5000') })],
-      ctx({ assignments: [{ fee_structure_id: 'x', amount_override: null, waived_amount: D('9000') }] }));
+    const [line] = selectLines(
+      'T1',
+      [s({ id: 'x', amount: D('5000') })],
+      ctx({ assignments: [{ fee_structure_id: 'x', amount_override: null, waived_amount: D('9000') }] }),
+    );
     expect(line.waived_amount.toFixed(2)).toBe('5000.00');
     expect(line.line_total.toFixed(2)).toBe('0.00');
   });
@@ -80,8 +80,7 @@ describe('totals and dates', () => {
 
   it('picks the earliest line due date, else term start + grace', () => {
     const today = new Date('2026-01-01');
-    expect(resolveDueDate([{ due_date: new Date('2026-03-01') }, { due_date: new Date('2026-02-01') }], null, today))
-      .toEqual(new Date('2026-02-01'));
+    expect(resolveDueDate([{ due_date: new Date('2026-03-01') }, { due_date: new Date('2026-02-01') }], null, today)).toEqual(new Date('2026-02-01'));
     expect(resolveDueDate([{ due_date: null }], new Date('2026-02-01'), today)).toEqual(new Date('2026-02-15'));
   });
 

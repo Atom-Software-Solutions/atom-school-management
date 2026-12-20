@@ -46,10 +46,11 @@ export class ActivityService {
     return users
       .map((u) => {
         const mine = byUser.get(u.id) ?? [];
-        const lastSeen = mine.reduce<Date | null>((latest, s) => {
-          const t = s.last_active_at ?? s.created_at;
-          return !latest || t > latest ? t : latest;
-        }, null) ?? u.last_login;
+        const lastSeen =
+          mine.reduce<Date | null>((latest, s) => {
+            const t = s.last_active_at ?? s.created_at;
+            return !latest || t > latest ? t : latest;
+          }, null) ?? u.last_login;
         const onNow = mine.some(
           (s) => s.is_active && !s.revoked_at && s.expires_at > now && now.getTime() - (s.last_active_at ?? s.created_at).getTime() <= ON_NOW_MS,
         );
@@ -58,7 +59,12 @@ export class ActivityService {
           id: u.id,
           name: `${u.first_name} ${u.last_name}`.trim(),
           failedSignIns30d: myFailures.length,
-          flags: flagsFor(recentPlaces.filter((p) => p.user_id === u.id), myFailures, now, countryOf),
+          flags: flagsFor(
+            recentPlaces.filter((p) => p.user_id === u.id),
+            myFailures,
+            now,
+            countryOf,
+          ),
           email: u.email,
           accountRole: u.role,
           isActive: u.is_active,
@@ -82,9 +88,7 @@ export class ActivityService {
       take: 50,
     });
     const schoolIds = [...new Set(sessions.map((s) => s.last_school_id).filter((x): x is string => !!x))];
-    const schools = schoolIds.length
-      ? await this.prisma.school.findMany({ where: { id: { in: schoolIds } }, select: { id: true, name: true } })
-      : [];
+    const schools = schoolIds.length ? await this.prisma.school.findMany({ where: { id: { in: schoolIds } }, select: { id: true, name: true } }) : [];
     const failures = await this.prisma.loginAttempt.findMany({
       where: { user_id: userId },
       orderBy: { created_at: 'desc' },
@@ -93,7 +97,10 @@ export class ActivityService {
     // A session is from a "new country" when none of this person's earlier sessions were from it
     const isNewCountry = (i: number) => {
       const c = countryOf(sessions[i].location);
-      const earlier = sessions.slice(i + 1).map((x) => countryOf(x.location)).filter(Boolean);
+      const earlier = sessions
+        .slice(i + 1)
+        .map((x) => countryOf(x.location))
+        .filter(Boolean);
       return !!c && earlier.length > 0 && !earlier.includes(c);
     };
     return {

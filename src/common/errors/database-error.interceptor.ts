@@ -1,16 +1,9 @@
-import {
-  CallHandler,
-  ExecutionContext,
-  Injectable,
-  InternalServerErrorException,
-  NestInterceptor,
-} from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, InternalServerErrorException, NestInterceptor } from '@nestjs/common';
 import { Observable, catchError, throwError } from 'rxjs';
 import { clientErrorFor, isDatabaseError } from './db-errors';
 import { ErrorReporterService } from './error-reporter.service';
 
-export const GENERIC_ERROR_MESSAGE =
-  "Something went wrong on our side. We've been notified and will look into it.";
+export const GENERIC_ERROR_MESSAGE = "Something went wrong on our side. We've been notified and will look into it.";
 
 /** The response for an unexpected error: no database details, just a reference for support. */
 export function unexpectedErrorException(reference: string) {

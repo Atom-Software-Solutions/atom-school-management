@@ -21,8 +21,7 @@ export function cleanStreamName(raw: string | undefined | null): string {
 }
 
 /** The active streams of a class. */
-export const activeStreamsOf = <T extends StreamClass>(classes: T[], classId: string): T[] =>
-  classes.filter((c) => c.parent_id === classId && !c.is_archived);
+export const activeStreamsOf = <T extends StreamClass>(classes: T[], classId: string): T[] => classes.filter((c) => c.parent_id === classId && !c.is_archived);
 
 /**
  * Why students can't be enrolled straight into this class, or null when they can.

@@ -38,16 +38,13 @@ const dto = (role: any) => ({
 });
 
 describe('UsersService.create role rules', () => {
-  it.each(['TEACHER', 'BURSAR', 'SCHOOL_ADMIN'])(
-    'gives a %s a school membership',
-    async (role) => {
-      const { service, prisma } = makeService();
-      await service.create(dto(role), 'school-1', 'admin-1', 'SCHOOL_ADMIN');
-      expect(prisma.schoolAdmin.create).toHaveBeenCalledWith({
-        data: { school_id: 'school-1', user_id: 'new-user', role, is_super_admin: false },
-      });
-    },
-  );
+  it.each(['TEACHER', 'BURSAR', 'SCHOOL_ADMIN'])('gives a %s a school membership', async (role) => {
+    const { service, prisma } = makeService();
+    await service.create(dto(role), 'school-1', 'admin-1', 'SCHOOL_ADMIN');
+    expect(prisma.schoolAdmin.create).toHaveBeenCalledWith({
+      data: { school_id: 'school-1', user_id: 'new-user', role, is_super_admin: false },
+    });
+  });
 
   it('does not give a PARENT a staff membership', async () => {
     const { service, prisma } = makeService();
@@ -57,17 +54,13 @@ describe('UsersService.create role rules', () => {
 
   it('stops a school admin from creating a SUPER_ADMIN', async () => {
     const { service } = makeService();
-    await expect(
-      service.create(dto('SUPER_ADMIN'), 'school-1', 'admin-1', 'SCHOOL_ADMIN'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.create(dto('SUPER_ADMIN'), 'school-1', 'admin-1', 'SCHOOL_ADMIN')).rejects.toThrow(ForbiddenException);
   });
 
   it('stops a non-member from creating users for a school', async () => {
     const { service, prisma } = makeService();
     prisma.schoolAdmin.findUnique.mockResolvedValue(null);
-    await expect(
-      service.create(dto('TEACHER'), 'school-2', 'admin-1', 'SCHOOL_ADMIN'),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.create(dto('TEACHER'), 'school-2', 'admin-1', 'SCHOOL_ADMIN')).rejects.toThrow(ForbiddenException);
   });
 });
 

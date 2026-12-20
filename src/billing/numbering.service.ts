@@ -12,10 +12,7 @@ type Tx = Prisma.TransactionClient;
 @Injectable()
 export class NumberingService {
   /** Reserves `count` consecutive numbers and returns them formatted. */
-  async reserve(
-    tx: Tx,
-    params: { schoolId: string; schoolCode: string; kind: 'INVOICE' | 'RECEIPT'; year: number; count?: number },
-  ): Promise<string[]> {
+  async reserve(tx: Tx, params: { schoolId: string; schoolCode: string; kind: 'INVOICE' | 'RECEIPT'; year: number; count?: number }): Promise<string[]> {
     const count = params.count ?? 1;
     if (count < 1) return [];
     const rows = await tx.$queryRaw<Array<{ first: number }>>`
@@ -26,8 +23,6 @@ export class NumberingService {
       RETURNING ("next_value" - ${count})::int AS "first"`;
     const first = Number(rows[0].first);
     const prefix = params.kind === 'INVOICE' ? 'INV' : 'RCT';
-    return Array.from({ length: count }, (_, i) =>
-      formatDocumentNumber(params.schoolCode, prefix, params.year, first + i),
-    );
+    return Array.from({ length: count }, (_, i) => formatDocumentNumber(params.schoolCode, prefix, params.year, first + i));
   }
 }

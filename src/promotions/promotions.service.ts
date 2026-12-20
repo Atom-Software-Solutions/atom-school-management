@@ -77,7 +77,10 @@ export class PromotionsService {
       select: { student_id: true, academic_year_id: true, classroom_definition: { select: { name: true } } },
     });
 
-    const averages = await this.averages(active.map((e) => e.student.id), fromYearId);
+    const averages = await this.averages(
+      active.map((e) => e.student.id),
+      fromYearId,
+    );
 
     return {
       fromYear: { id: fromYear.id, name: fromYear.name, start_date: fromYear.start_date, end_date: fromYear.end_date },
@@ -100,9 +103,7 @@ export class PromotionsService {
         /** Average mark (%) across all of this year's assessments; null when no marks yet */
         average: averages.get(e.student.id)?.average ?? null,
         marksCount: averages.get(e.student.id)?.count ?? 0,
-        placedIn: placed
-          .filter((p) => p.student_id === e.student.id)
-          .map((p) => ({ yearId: p.academic_year_id, className: p.classroom_definition.name })),
+        placedIn: placed.filter((p) => p.student_id === e.student.id).map((p) => ({ yearId: p.academic_year_id, className: p.classroom_definition.name })),
       })),
     };
   }
@@ -145,7 +146,13 @@ export class PromotionsService {
       const problem = decisionProblem(d.action, step.outcome, fromClass.name);
       if (problem) return fail(problem);
       const ok = (message: string, toEnrollmentId?: string): PromotionResult => ({
-        studentId: d.studentId, name, action: d.action, ok: true, message, fromEnrollmentId: e.id, toEnrollmentId,
+        studentId: d.studentId,
+        name,
+        action: d.action,
+        ok: true,
+        message,
+        fromEnrollmentId: e.id,
+        toEnrollmentId,
       });
       try {
         const base = { fromEnrollmentId: e.id, actionDate };
@@ -154,19 +161,25 @@ export class PromotionsService {
           return ok(`Completed ${fromClass.name}`);
         }
         if (d.action === 'RETAIN') {
-          const r: any = await this.students.retainStudent(d.studentId, adminUserId, schoolId, { ...base, toYearId: dto.toYearId!, toDefinitionId: fromClass.id });
+          const r: any = await this.students.retainStudent(d.studentId, adminUserId, schoolId, {
+            ...base,
+            toYearId: dto.toYearId!,
+            toDefinitionId: fromClass.id,
+          });
           return ok(`Repeats ${fromClass.name}`, r?.retainedTo?.id);
         }
         // Into the stream chosen for this student, else the default (same-named stream, or a class without streams)
         const target = step.targets.find((t) => t.id === (d.toDefinitionId ?? step.defaultTarget?.id));
         if (!target) {
           return fail(
-            d.toDefinitionId
-              ? `That class isn't one of ${step.next!.name}'s streams`
-              : `Choose which stream of ${step.next!.name} this student goes into`,
+            d.toDefinitionId ? `That class isn't one of ${step.next!.name}'s streams` : `Choose which stream of ${step.next!.name} this student goes into`,
           );
         }
-        const r: any = await this.students.promoteStudentWithOrdinalCheck(d.studentId, adminUserId, schoolId, { ...base, toYearId: dto.toYearId!, toDefinitionId: target.id });
+        const r: any = await this.students.promoteStudentWithOrdinalCheck(d.studentId, adminUserId, schoolId, {
+          ...base,
+          toYearId: dto.toYearId!,
+          toDefinitionId: target.id,
+        });
         return ok(`Promoted to ${target.name}`, r?.promotedTo?.id);
       } catch (err) {
         return fail(err instanceof Error ? err.message : 'Something went wrong');
@@ -202,20 +215,38 @@ export class PromotionsService {
       });
       const name = from ? `${from.student.first_name} ${from.student.last_name}` : 'Unknown student';
       const fail = (message: string) => results.push({ fromEnrollmentId: m.fromEnrollmentId, ok: false, name, message });
-      if (!from || from.student.school_id !== schoolId) { fail('Not found'); continue; }
-      if (!from.end_date || !['promoted', 'retained', 'completed'].includes(from.status)) { fail('Already back in their old class'); continue; }
-      if (now.getTime() - from.updated_at.getTime() > UNDO_WINDOW_MS) { fail('Too long ago to undo (24 hours)'); continue; }
+      if (!from || from.student.school_id !== schoolId) {
+        fail('Not found');
+        continue;
+      }
+      if (!from.end_date || !['promoted', 'retained', 'completed'].includes(from.status)) {
+        fail('Already back in their old class');
+        continue;
+      }
+      if (now.getTime() - from.updated_at.getTime() > UNDO_WINDOW_MS) {
+        fail('Too long ago to undo (24 hours)');
+        continue;
+      }
       let to: { id: string; student_id: string; end_date: Date | null } | null = null;
       if (m.toEnrollmentId) {
         to = await this.prisma.studentEnrollment.findUnique({ where: { id: m.toEnrollmentId }, select: { id: true, student_id: true, end_date: true } });
-        if (!to || to.student_id !== from.student_id) { fail('Their new class placement was not found'); continue; }
-        if (to.end_date) { fail('They have moved on from the new class since, so this can no longer be undone'); continue; }
+        if (!to || to.student_id !== from.student_id) {
+          fail('Their new class placement was not found');
+          continue;
+        }
+        if (to.end_date) {
+          fail('They have moved on from the new class since, so this can no longer be undone');
+          continue;
+        }
       }
       // Reopening must not clash with another open placement in that year
       const clash = await this.prisma.studentEnrollment.findFirst({
         where: { student_id: from.student_id, academic_year_id: from.academic_year_id, end_date: null, deleted_at: null, id: { not: from.id } },
       });
-      if (clash) { fail('They already have another class that year'); continue; }
+      if (clash) {
+        fail('They already have another class that year');
+        continue;
+      }
       await this.prisma.$transaction(async (tx) => {
         if (to) await tx.studentEnrollment.delete({ where: { id: to.id } });
         await tx.studentEnrollment.update({ where: { id: from.id }, data: { status: 'active', end_date: null } });
@@ -269,8 +300,7 @@ export class PromotionsService {
       }),
     ]);
     if (!fromYear || fromYear.school_id !== schoolId) throw new NotFoundException('Academic year not found');
-    const n = (classId: string, status: string) =>
-      counts.find((c) => c.classroom_definition_id === classId && c.status === status)?._count._all ?? 0;
+    const n = (classId: string, status: string) => counts.find((c) => c.classroom_definition_id === classId && c.status === status)?._count._all ?? 0;
     return {
       year: { id: fromYear.id, name: fromYear.name },
       classes: classes
@@ -284,11 +314,7 @@ export class PromotionsService {
             level: c.level,
             outcome: step.outcome,
             // "Senior 3 East", or "Senior 3 (choose a stream)" when the next class has streams but none matches
-            nextClass: step.next
-              ? step.defaultTarget
-                ? step.defaultTarget.name
-                : `${step.next.name} (choose a stream)`
-              : null,
+            nextClass: step.next ? (step.defaultTarget ? step.defaultTarget.name : `${step.next.name} (choose a stream)`) : null,
             /** Still in the class (not yet promoted, repeated or completed) */
             remaining: n(c.id, 'active'),
             promoted: n(c.id, 'promoted'),

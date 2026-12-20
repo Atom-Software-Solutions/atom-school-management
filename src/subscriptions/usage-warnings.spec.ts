@@ -23,8 +23,11 @@ describe('usage warning levels', () => {
   });
 
   it('the out-of-credits email says what still works', () => {
-    const e = warningEmail({ kind: 'CREDITS', level: 100, used: 1500, limit: 1500 }, { school: 'Ntare', firstName: 'Ann', resetsOn: '1 January', hasTopup: false, app: '' });
-    expect(e.subject).toBe('Ntare has used all of this month\'s message credits');
+    const e = warningEmail(
+      { kind: 'CREDITS', level: 100, used: 1500, limit: 1500 },
+      { school: 'Ntare', firstName: 'Ann', resetsOn: '1 January', hasTopup: false, app: '' },
+    );
+    expect(e.subject).toBe("Ntare has used all of this month's message credits");
     expect(e.html).toContain('Email messages still send');
     expect(e.html).toContain('1 January');
   });

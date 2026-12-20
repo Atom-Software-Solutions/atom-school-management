@@ -29,21 +29,13 @@ export class FeeAssignmentsController {
   }
 
   @Get('fee-structures/:id/eligible-students')
-  async eligible(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async eligible(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.eligibleStudents(schoolId, id);
   }
 
   @Post('fee-assignments')
-  async assign(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Body() dto: CreateFeeAssignmentsDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async assign(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: CreateFeeAssignmentsDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.assign(schoolId, req.user!.id, dto);
   }
@@ -60,11 +52,7 @@ export class FeeAssignmentsController {
   }
 
   @Post('fee-assignments/:id/remove')
-  async remove(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async remove(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.remove(schoolId, id);
   }

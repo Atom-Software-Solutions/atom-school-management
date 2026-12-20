@@ -2,10 +2,20 @@
 
 /** Bookkeeping, or already a record of something else: not shown as changes */
 export const NOT_AUDITED_MODELS = new Set([
-  'AuditEvent', 'Session', 'NumberSequence', 'ChatConversation', 'ChatMessage', 'ChatFeedback',
-  'SubscriptionProviderEvent', 'SubscriptionAuditLog', 'AccountLifecycleEvent', 'PlacementEvent', 'CreditLedgerEntry',
+  'AuditEvent',
+  'Session',
+  'NumberSequence',
+  'ChatConversation',
+  'ChatMessage',
+  'ChatFeedback',
+  'SubscriptionProviderEvent',
+  'SubscriptionAuditLog',
+  'AccountLifecycleEvent',
+  'PlacementEvent',
+  'CreditLedgerEntry',
   // Staff chat: message text never goes into the audit trail
-  'StaffChatMessage', 'StaffChatReaction',
+  'StaffChatMessage',
+  'StaffChatReaction',
 ]);
 
 /** Never stored, even as "before" values */
@@ -76,11 +86,23 @@ export function recordLabel(row: Record<string, unknown> | null | undefined): st
 /** "StudentGuardian" → "student guardian" */
 export const modelWords = (model: string) => model.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
-const FIELD_WORDS: Record<string, string> = { first_name: 'first name', last_name: 'last name', date_of_birth: 'date of birth', avatar_url: 'photo', reg_no: 'reg no', student_no: 'student no', logo_url: 'logo' };
+const FIELD_WORDS: Record<string, string> = {
+  first_name: 'first name',
+  last_name: 'last name',
+  date_of_birth: 'date of birth',
+  avatar_url: 'photo',
+  reg_no: 'reg no',
+  student_no: 'student no',
+  logo_url: 'logo',
+};
 const fieldWords = (f: string) => FIELD_WORDS[f] ?? f.replace(/_id$/, '').replace(/_/g, ' ');
 
 /** One readable sentence for the task. Specific wording for a few tasks; otherwise from its main change. */
-export function describe(method: string, path: string, changes: Change[]): { description: string; action: 'CREATE' | 'UPDATE' | 'DELETE' | 'ACTION'; main: Change | null } {
+export function describe(
+  method: string,
+  path: string,
+  changes: Change[],
+): { description: string; action: 'CREATE' | 'UPDATE' | 'DELETE' | 'ACTION'; main: Change | null } {
   const main = changes.find((c) => c.op === 'CREATE') ?? changes.find((c) => c.op === 'UPDATE') ?? changes[0] ?? null;
   const n = changes.length;
   for (const r of NAMED_TASKS) {
@@ -110,8 +132,16 @@ const NAMED_TASKS: { method: string; path: RegExp; text: (c: Change[]) => string
   { method: 'POST', path: /^\/api\/students\/[^/]+\/promote$/, text: (c) => `Promoted ${firstLabel(c, 'Student') ?? 'a student'}` },
   { method: 'POST', path: /^\/api\/students\/[^/]+\/retain$/, text: (c) => `Kept ${firstLabel(c, 'Student') ?? 'a student'} in the same class (repeat)` },
   { method: 'POST', path: /^\/api\/students\/[^/]+\/leave$/, text: (c) => `Marked ${firstLabel(c, 'Student') ?? 'a student'} as left the school` },
-  { method: 'POST', path: /^\/api\/platform\/activity\/sessions\/[^/]+\/revoke$/, text: (c) => `Signed out a session of ${firstLabel(c, 'Session') ?? 'a user'}` },
-  { method: 'POST', path: /^\/api\/platform\/activity\/users\/[^/]+\/revoke-all$/, text: (c) => `Signed ${firstLabel(c, 'Session') ?? 'a user'} out everywhere` },
+  {
+    method: 'POST',
+    path: /^\/api\/platform\/activity\/sessions\/[^/]+\/revoke$/,
+    text: (c) => `Signed out a session of ${firstLabel(c, 'Session') ?? 'a user'}`,
+  },
+  {
+    method: 'POST',
+    path: /^\/api\/platform\/activity\/users\/[^/]+\/revoke-all$/,
+    text: (c) => `Signed ${firstLabel(c, 'Session') ?? 'a user'} out everywhere`,
+  },
 ];
 const firstLabel = (c: Change[], model: string) => c.find((x) => x.model === model && x.label)?.label ?? null;
 
@@ -136,8 +166,13 @@ export function sensitiveView(method: string, path: string) {
 /** Requests never recorded as tasks (signing in, chat with the assistant, scheduled jobs) */
 export const NOT_AUDITED_PATHS = [
   // Staff chat messages, reactions and read points: everyday conversation, not changes to records
-  /^\/api\/chats\/[^/]+\/(messages|read|upload-ticket)$/, /^\/api\/chats\/messages\//,
-  /^\/api\/auth\//, /^\/api\/assistant\//, /^\/api\/internal\//, /^\/api\/uploads\/image-ticket$/];
+  /^\/api\/chats\/[^/]+\/(messages|read|upload-ticket)$/,
+  /^\/api\/chats\/messages\//,
+  /^\/api\/auth\//,
+  /^\/api\/assistant\//,
+  /^\/api\/internal\//,
+  /^\/api\/uploads\/image-ticket$/,
+];
 
 /** Largest number of changes kept on one entry (a year-end promotion can touch hundreds) */
 export const MAX_CHANGES = 200;

@@ -7,7 +7,15 @@ const s2 = { id: 'd2', school_id: 'sch', name: 'Senior 2', ordinal: 20 };
 const s3 = { id: 'd3', school_id: 'sch', name: 'Senior 3', ordinal: 30 };
 
 const setup = () => {
-  const from = { id: 'e1', student_id: 'st1', classroom_definition_id: 'd1', start_date: new Date('2026-01-10'), end_date: null, academic_year: y2026, classroom_definition: s1 };
+  const from = {
+    id: 'e1',
+    student_id: 'st1',
+    classroom_definition_id: 'd1',
+    start_date: new Date('2026-01-10'),
+    end_date: null,
+    academic_year: y2026,
+    classroom_definition: s1,
+  };
   const defs: Record<string, typeof s1> = { d1: s1, d2: s2, d3: s3 };
   const tx: any = {
     studentEnrollment: {
@@ -25,7 +33,12 @@ const setup = () => {
     classroomDefinition: {
       findUnique: tx.classroomDefinition.findUnique,
       // next class by order, with gaps in the numbers
-      findFirst: jest.fn(async ({ where }) => Object.values(defs).filter((d) => d.ordinal > where.ordinal.gt).sort((a, b) => a.ordinal - b.ordinal)[0] ?? null),
+      findFirst: jest.fn(
+        async ({ where }) =>
+          Object.values(defs)
+            .filter((d) => d.ordinal > where.ordinal.gt)
+            .sort((a, b) => a.ordinal - b.ordinal)[0] ?? null,
+      ),
       findMany: jest.fn(async () => []),
     },
     student: { update: jest.fn(async ({ data }) => data) },

@@ -1,12 +1,7 @@
 import { LEAVE_REASON_LABELS, type LeaveReason, standingOf } from './student-standing';
 import { IN_CLASS_THAT_YEAR } from '../academics/enrollment-scope';
 import { assertActingSchool } from '../common/request-context';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,11 +14,7 @@ function parseDateDDMMYYYY(dateStr: string): Date | null {
   const d = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
   if (isNaN(d.getTime())) return null;
   // Validate that input matches parsed date (prevent invalid dates like 31-02-2020)
-  if (
-    d.getDate() !== parseInt(day) ||
-    d.getMonth() !== parseInt(month) - 1 ||
-    d.getFullYear() !== parseInt(year)
-  ) {
+  if (d.getDate() !== parseInt(day) || d.getMonth() !== parseInt(month) - 1 || d.getFullYear() !== parseInt(year)) {
     return null;
   }
   return d;
@@ -31,7 +22,7 @@ function parseDateDDMMYYYY(dateStr: string): Date | null {
 
 @Injectable()
 export class StudentsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
   async verifyAdminOfSchool(schoolId: string, userId: string) {
     await this.assertIsAdminOfSchool(schoolId, userId);
   }
@@ -122,12 +113,7 @@ export class StudentsService {
    * withdrawn on that date (they drop off current class lists and new invoices); any placement in a
    * later year that hasn't started is removed, since they'll never attend it. History is kept.
    */
-  async markAsLeft(
-    studentId: string,
-    adminUserId: string,
-    schoolId: string,
-    params: { date: Date; reason: LeaveReason; note?: string },
-  ) {
+  async markAsLeft(studentId: string, adminUserId: string, schoolId: string, params: { date: Date; reason: LeaveReason; note?: string }) {
     const student = await this.findOwned(studentId, adminUserId);
     if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
     if (Number.isNaN(params.date.getTime())) throw new BadRequestException('Choose a valid date');
@@ -155,9 +141,15 @@ export class StudentsService {
         await tx.studentEnrollment.update({ where: { id: e.id }, data: { status: 'withdrawn', end_date: end, reason: note } });
         await tx.placementEvent.create({
           data: {
-            school_id: schoolId, student_id: student.id, action: 'LEAVE',
-            from_enrollment_id: e.id, from_class: e.classroom_definition.name, from_year: e.academic_year.name,
-            effective_date: params.date, note, actor_id: adminUserId,
+            school_id: schoolId,
+            student_id: student.id,
+            action: 'LEAVE',
+            from_enrollment_id: e.id,
+            from_class: e.classroom_definition.name,
+            from_year: e.academic_year.name,
+            effective_date: params.date,
+            note,
+            actor_id: adminUserId,
           },
         });
       }
@@ -235,22 +227,16 @@ export class StudentsService {
             continue;
           }
           if (target.includes('email')) {
-            throw new BadRequestException(
-              'A student with this email already exists',
-            );
+            throw new BadRequestException('A student with this email already exists');
           }
           if (target.includes('phone')) {
-            throw new BadRequestException(
-              'A student with this phone already exists',
-            );
+            throw new BadRequestException('A student with this phone already exists');
           }
         }
         throw e;
       }
     }
-    throw new BadRequestException(
-      'Failed to generate unique student identifiers. Please retry.',
-    );
+    throw new BadRequestException('Failed to generate unique student identifiers. Please retry.');
   }
 
   private async findOwned(studentId: string, adminUserId: string) {
@@ -318,25 +304,17 @@ export class StudentsService {
       if (e?.code === 'P2002' && Array.isArray(e?.meta?.target)) {
         const target = e.meta.target as string[];
         if (target.includes('email')) {
-          throw new BadRequestException(
-            'A student with this email already exists',
-          );
+          throw new BadRequestException('A student with this email already exists');
         }
         if (target.includes('phone')) {
-          throw new BadRequestException(
-            'A student with this phone already exists',
-          );
+          throw new BadRequestException('A student with this phone already exists');
         }
       }
       throw e;
     }
   }
 
-  async updateIdentifiers(
-    studentId: string,
-    adminUserId: string,
-    data: { studentNo?: string; regNo?: string },
-  ) {
+  async updateIdentifiers(studentId: string, adminUserId: string, data: { studentNo?: string; regNo?: string }) {
     const student = await this.findOwned(studentId, adminUserId);
     const updateData: any = {};
     if (data.studentNo !== undefined) updateData.student_no = data.studentNo;
@@ -353,14 +331,10 @@ export class StudentsService {
       if (e?.code === 'P2002' && Array.isArray(e?.meta?.target)) {
         const target = e.meta.target as string[];
         if (target.includes('student_no')) {
-          throw new BadRequestException(
-            'A student with this studentNo already exists in this school',
-          );
+          throw new BadRequestException('A student with this studentNo already exists in this school');
         }
         if (target.includes('reg_no')) {
-          throw new BadRequestException(
-            'A student with this regNo already exists in this school',
-          );
+          throw new BadRequestException('A student with this regNo already exists in this school');
         }
       }
       throw e;
@@ -382,8 +356,14 @@ export class StudentsService {
       where: { school_id: student.school_id, student_id: studentId, status: { not: 'DRAFT' } },
       orderBy: { issue_date: 'desc' },
       select: {
-        id: true, invoice_number: true, status: true, issue_date: true, due_date: true,
-        total_amount: true, amount_paid: true, currency: true,
+        id: true,
+        invoice_number: true,
+        status: true,
+        issue_date: true,
+        due_date: true,
+        total_amount: true,
+        amount_paid: true,
+        currency: true,
         academic_year: { select: { name: true } },
         term_template_item: { select: { name: true } },
       },
@@ -396,8 +376,15 @@ export class StudentsService {
       where: { school_id: student.school_id, student_id: studentId },
       orderBy: { received_at: 'desc' },
       select: {
-        id: true, receipt_number: true, reference: true, amount: true, currency: true, status: true,
-        payment_method: true, received_at: true, reversed_at: true,
+        id: true,
+        receipt_number: true,
+        reference: true,
+        amount: true,
+        currency: true,
+        status: true,
+        payment_method: true,
+        received_at: true,
+        reversed_at: true,
         invoice: { select: { id: true, invoice_number: true } },
       },
     });
@@ -405,16 +392,7 @@ export class StudentsService {
 
   generateImportTemplate(): Buffer {
     const worksheet = XLSX.utils.aoa_to_sheet([
-      [
-        'First Name',
-        'Last Name',
-        'Email',
-        'Phone',
-        'Gender (M/F)',
-        'Date Of Birth (DD-MM-YYYY)',
-        'Religion',
-        'Address',
-      ],
+      ['First Name', 'Last Name', 'Email', 'Phone', 'Gender (M/F)', 'Date Of Birth (DD-MM-YYYY)', 'Religion', 'Address'],
     ]);
     // Freeze header row
     (worksheet as any)['!freeze'] = { xSplit: 0, ySplit: 1 };
@@ -490,30 +468,16 @@ export class StudentsService {
     for (let i = 1; i < lines.length; i++) {
       const values = this.parseCsvLine(lines[i]);
       const row: any = {};
-      const genderIdx =
-        headerMap['gender'] !== undefined
-          ? headerMap['gender']
-          : headerMap['gender (m/f)'];
-      if (headerMap['firstname'] !== undefined)
-        row.firstName = (values[headerMap['firstname']] || '').trim();
-      if (headerMap['lastname'] !== undefined)
-        row.lastName = (values[headerMap['lastname']] || '').trim();
-      if (headerMap['email'] !== undefined)
-        row.email = (values[headerMap['email']] || '').trim() || undefined;
-      if (headerMap['phone'] !== undefined)
-        row.phone = (values[headerMap['phone']] || '').trim() || undefined;
-      if (genderIdx !== undefined)
-        row.gender = (values[genderIdx] || '').trim() || undefined;
-      if (headerMap['status'] !== undefined)
-        row.status = (values[headerMap['status']] || '').trim() || undefined;
-      if (headerMap['dateofbirth'] !== undefined)
-        row.dateOfBirth =
-          (values[headerMap['dateofbirth']] || '').trim() || undefined;
-      if (headerMap['religion'] !== undefined)
-        row.religion =
-          (values[headerMap['religion']] || '').trim() || undefined;
-      if (headerMap['address'] !== undefined)
-        row.address = (values[headerMap['address']] || '').trim() || undefined;
+      const genderIdx = headerMap['gender'] !== undefined ? headerMap['gender'] : headerMap['gender (m/f)'];
+      if (headerMap['firstname'] !== undefined) row.firstName = (values[headerMap['firstname']] || '').trim();
+      if (headerMap['lastname'] !== undefined) row.lastName = (values[headerMap['lastname']] || '').trim();
+      if (headerMap['email'] !== undefined) row.email = (values[headerMap['email']] || '').trim() || undefined;
+      if (headerMap['phone'] !== undefined) row.phone = (values[headerMap['phone']] || '').trim() || undefined;
+      if (genderIdx !== undefined) row.gender = (values[genderIdx] || '').trim() || undefined;
+      if (headerMap['status'] !== undefined) row.status = (values[headerMap['status']] || '').trim() || undefined;
+      if (headerMap['dateofbirth'] !== undefined) row.dateOfBirth = (values[headerMap['dateofbirth']] || '').trim() || undefined;
+      if (headerMap['religion'] !== undefined) row.religion = (values[headerMap['religion']] || '').trim() || undefined;
+      if (headerMap['address'] !== undefined) row.address = (values[headerMap['address']] || '').trim() || undefined;
       rows.push(row);
     }
     return rows;
@@ -563,33 +527,18 @@ export class StudentsService {
       raw: true,
     });
     return rows.map((r: any) => {
-      const firstName = String(
-        r['First Name'] || r.firstName || r['firstName'] || '',
-      ).trim();
-      const lastName = String(
-        r['Last Name'] || r.lastName || r['lastName'] || '',
-      ).trim();
-      const email =
-        String(r['Email'] || r.email || r['email'] || '').trim() || undefined;
-      const phone =
-        String(r['Phone'] || r.phone || r['phone'] || '').trim() || undefined;
-      const rawGender = String(
-        r['Gender (M/F)'] || r['Gender'] || r.gender || r['gender'] || '',
-      ).trim();
+      const firstName = String(r['First Name'] || r.firstName || r['firstName'] || '').trim();
+      const lastName = String(r['Last Name'] || r.lastName || r['lastName'] || '').trim();
+      const email = String(r['Email'] || r.email || r['email'] || '').trim() || undefined;
+      const phone = String(r['Phone'] || r.phone || r['phone'] || '').trim() || undefined;
+      const rawGender = String(r['Gender (M/F)'] || r['Gender'] || r.gender || r['gender'] || '').trim();
       const gender = rawGender ? rawGender.charAt(0).toUpperCase() : undefined;
-      const status =
-        String(r['Status'] || r.status || r['status'] || '').trim() ||
-        undefined;
-      const religion =
-        String(r['Religion'] || r.religion || r['religion'] || '').trim() ||
-        undefined;
-      const address =
-        String(r['Address'] || r.address || r['address'] || '').trim() ||
-        undefined;
+      const status = String(r['Status'] || r.status || r['status'] || '').trim() || undefined;
+      const religion = String(r['Religion'] || r.religion || r['religion'] || '').trim() || undefined;
+      const address = String(r['Address'] || r.address || r['address'] || '').trim() || undefined;
 
       // Normalize Excel date serials, Date objects, or strings into DD-MM-YYYY
-      const dateCell =
-        r['Date Of Birth (DD-MM-YYYY)'] || r.dateOfBirth || r['dateOfBirth'];
+      const dateCell = r['Date Of Birth (DD-MM-YYYY)'] || r.dateOfBirth || r['dateOfBirth'];
       let dateOfBirth: string | undefined = undefined;
       if (dateCell !== undefined && dateCell !== null && dateCell !== '') {
         if (typeof dateCell === 'number') {
@@ -630,11 +579,7 @@ export class StudentsService {
     });
   }
 
-  async validateImportFile(
-    schoolId: string,
-    adminUserId: string,
-    buffer: Buffer,
-  ) {
+  async validateImportFile(schoolId: string, adminUserId: string, buffer: Buffer) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     if (!buffer || buffer.length === 0) {
       return { valid: false, errors: ['No file uploaded'], total: 0 };
@@ -660,19 +605,10 @@ export class StudentsService {
         date_of_birth: true,
       },
     });
-    const existingEmails = new Set<string>(
-      existing.map((e) => (e.email || '').toLowerCase()).filter((v) => v),
-    );
-    const existingPhones = new Set<string>(
-      existing.map((e) => e.phone!).filter(Boolean),
-    );
+    const existingEmails = new Set<string>(existing.map((e) => (e.email || '').toLowerCase()).filter((v) => v));
+    const existingPhones = new Set<string>(existing.map((e) => e.phone!).filter(Boolean));
     const existingNames = new Set<string>(
-      existing
-        .map(
-          (e) =>
-            `${e.first_name}|${e.last_name}|${e.date_of_birth?.toISOString().split('T')[0]}`,
-        )
-        .filter((v) => v !== '||'),
+      existing.map((e) => `${e.first_name}|${e.last_name}|${e.date_of_birth?.toISOString().split('T')[0]}`).filter((v) => v !== '||'),
     );
 
     // Track duplicates inside the file
@@ -692,49 +628,34 @@ export class StudentsService {
           errors.push(`Row ${line}: dateOfBirth must be in DD-MM-YYYY format`);
         }
       }
-      if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email))
-        errors.push(`Row ${line}: email is invalid`);
-      if (row.phone && !/^\+?\d{10,}$/.test(row.phone))
-        errors.push(
-          `Row ${line}: phone must be at least 10 digits, optionally prefixed with +`,
-        );
-      if (row.gender && !/^[MF]$/i.test(row.gender))
-        errors.push(`Row ${line}: gender must be 'M' or 'F'`);
+      if (row.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) errors.push(`Row ${line}: email is invalid`);
+      if (row.phone && !/^\+?\d{10,}$/.test(row.phone)) errors.push(`Row ${line}: phone must be at least 10 digits, optionally prefixed with +`);
+      if (row.gender && !/^[MF]$/i.test(row.gender)) errors.push(`Row ${line}: gender must be 'M' or 'F'`);
 
       // Check firstName+lastName+dateOfBirth uniqueness
       const dob = row.dateOfBirth ? parseDateDDMMYYYY(row.dateOfBirth) : null;
       if (row.firstName && row.lastName && dob) {
         const nameKey = `${row.firstName}|${row.lastName}|${dob.toISOString().split('T')[0]}`;
-        if (fileNames.has(nameKey))
-          errors.push(
-            `Row ${line}: duplicate firstName+lastName+dateOfBirth in file`,
-          );
+        if (fileNames.has(nameKey)) errors.push(`Row ${line}: duplicate firstName+lastName+dateOfBirth in file`);
         else fileNames.add(nameKey);
-        if (existingNames.has(nameKey))
-          errors.push(
-            `Row ${line}: firstName+lastName+dateOfBirth already exists`,
-          );
+        if (existingNames.has(nameKey)) errors.push(`Row ${line}: firstName+lastName+dateOfBirth already exists`);
       }
 
       if (row.email) {
         const ekey = row.email.toLowerCase();
-        if (fileEmails.has(ekey))
-          errors.push(`Row ${line}: duplicate email in file`);
+        if (fileEmails.has(ekey)) errors.push(`Row ${line}: duplicate email in file`);
         else fileEmails.add(ekey);
-        if (existingEmails.has(ekey))
-          errors.push(`Row ${line}: email already exists`);
+        if (existingEmails.has(ekey)) errors.push(`Row ${line}: email already exists`);
       }
       if (row.phone) {
-        if (filePhones.has(row.phone))
-          errors.push(`Row ${line}: duplicate phone in file`);
+        if (filePhones.has(row.phone)) errors.push(`Row ${line}: duplicate phone in file`);
         else filePhones.add(row.phone);
-        if (existingPhones.has(row.phone))
-          errors.push(`Row ${line}: phone already exists for this school`);
+        if (existingPhones.has(row.phone)) errors.push(`Row ${line}: phone already exists for this school`);
       }
     });
     return {
       valid: errors.length === 0,
-      errors: errors.map(e => ({ field: null, message: e })),
+      errors: errors.map((e) => ({ field: null, message: e })),
       total: rows.length,
       processed: rows.length,
       failed: errors.length > 0 ? rows.length : 0,
@@ -771,19 +692,10 @@ export class StudentsService {
         date_of_birth: true,
       },
     });
-    const emails = new Set<string>(
-      existing.map((e) => (e.email || '').toLowerCase()).filter((v) => v),
-    );
-    const phones = new Set<string>(
-      existing.map((e) => e.phone!).filter(Boolean),
-    );
+    const emails = new Set<string>(existing.map((e) => (e.email || '').toLowerCase()).filter((v) => v));
+    const phones = new Set<string>(existing.map((e) => e.phone!).filter(Boolean));
     const names = new Set<string>(
-      existing
-        .map(
-          (e) =>
-            `${e.first_name}|${e.last_name}|${e.date_of_birth?.toISOString().split('T')[0]}`,
-        )
-        .filter((v) => v !== '||'),
+      existing.map((e) => `${e.first_name}|${e.last_name}|${e.date_of_birth?.toISOString().split('T')[0]}`).filter((v) => v !== '||'),
     );
 
     for (let i = 0; i < rows.length; i += 1) {
@@ -807,18 +719,14 @@ export class StudentsService {
         continue;
       }
       if (row.phone && !/^\+?\d{10,}$/.test(row.phone)) {
-        errors.push(
-          `Row ${line}: phone must be at least 10 digits, optionally prefixed with +`,
-        );
+        errors.push(`Row ${line}: phone must be at least 10 digits, optionally prefixed with +`);
         continue;
       }
 
       // Check firstName+lastName+dateOfBirth uniqueness
       const nameKey = `${row.firstName}|${row.lastName}|${dateOfBirth.toISOString().split('T')[0]}`;
       if (names.has(nameKey)) {
-        errors.push(
-          `Row ${line}: firstName+lastName+dateOfBirth already exists`,
-        );
+        errors.push(`Row ${line}: firstName+lastName+dateOfBirth already exists`);
         continue;
       }
 
@@ -852,11 +760,7 @@ export class StudentsService {
                 last_name: row.lastName,
                 email: row.email,
                 phone: row.phone,
-                gender: row.gender
-                  ? row.gender.toUpperCase() === 'M'
-                    ? 'Male'
-                    : 'Female'
-                  : undefined,
+                gender: row.gender ? (row.gender.toUpperCase() === 'M' ? 'Male' : 'Female') : undefined,
                 status: 'active',
                 date_of_birth: dateOfBirth,
                 religion: row.religion,
@@ -885,14 +789,8 @@ export class StudentsService {
                 errors.push(`Row ${line}: phone already exists`);
                 break;
               }
-              if (
-                ['first_name', 'last_name', 'date_of_birth'].every((k) =>
-                  target.includes(k),
-                )
-              ) {
-                errors.push(
-                  `Row ${line}: firstName+lastName+dateOfBirth already exists`,
-                );
+              if (['first_name', 'last_name', 'date_of_birth'].every((k) => target.includes(k))) {
+                errors.push(`Row ${line}: firstName+lastName+dateOfBirth already exists`);
                 break;
               }
             }
@@ -954,44 +852,33 @@ export class StudentsService {
     },
   ) {
     const student = await this.findOwned(studentId, adminUserId);
-    if (student.school_id !== schoolId)
-      throw new ForbiddenException('Student not accessible');
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
     const actionDate = params.actionDate ?? new Date();
     return this.prisma.$transaction(async (tx) => {
       const from = await (tx as any).studentEnrollment.findUnique({
         where: { id: params.fromEnrollmentId },
         include: { academic_year: true, classroom_definition: true },
       });
-      if (!from || from.student_id !== student.id)
-        throw new BadRequestException('Invalid fromEnrollmentId');
-      if (from.end_date)
-        throw new BadRequestException('Enrollment already closed');
+      if (!from || from.student_id !== student.id) throw new BadRequestException('Invalid fromEnrollmentId');
+      if (from.end_date) throw new BadRequestException('Enrollment already closed');
 
       const toYear = await (tx as any).academicYear.findUnique({
         where: { id: params.toYearId },
       });
-      if (!toYear || toYear.school_id !== schoolId)
-        throw new ForbiddenException('Target academic year not accessible');
+      if (!toYear || toYear.school_id !== schoolId) throw new ForbiddenException('Target academic year not accessible');
 
       const toDefinition = await (tx as any).classroomDefinition.findUnique({
         where: { id: params.toDefinitionId },
       });
-      if (!toDefinition || toDefinition.school_id !== schoolId)
-        throw new ForbiddenException(
-          'Target classroom definition not accessible',
-        );
+      if (!toDefinition || toDefinition.school_id !== schoolId) throw new ForbiddenException('Target classroom definition not accessible');
 
       // Ensure next-year (by date)
       if (!(toYear.start_date > from.academic_year.start_date)) {
-        throw new BadRequestException(
-          'Target academic year must be in a later year',
-        );
+        throw new BadRequestException('Target academic year must be in a later year');
       }
       // Disallow same classroom definition in later year
       if (params.toDefinitionId === from.classroom_definition_id) {
-        throw new BadRequestException(
-          'Cannot promote to the same classroom definition',
-        );
+        throw new BadRequestException('Cannot promote to the same classroom definition');
       }
       // Ensure no active enrollment in target year
       const overlap = await (tx as any).studentEnrollment.findFirst({
@@ -1001,24 +888,15 @@ export class StudentsService {
           end_date: null,
         },
       });
-      if (overlap)
-        throw new BadRequestException(
-          'Student already has an active enrollment in target academic year',
-        );
+      if (overlap) throw new BadRequestException('Student already has an active enrollment in target academic year');
       if (from.start_date && actionDate < from.start_date) {
-        throw new BadRequestException(
-          'Promotion date cannot precede enrollment startDate',
-        );
+        throw new BadRequestException('Promotion date cannot precede enrollment startDate');
       }
       if (toYear.start_date && actionDate < toYear.start_date) {
-        throw new BadRequestException(
-          'Promotion date must be within target academic year',
-        );
+        throw new BadRequestException('Promotion date must be within target academic year');
       }
       if (toYear.end_date && actionDate > toYear.end_date) {
-        throw new BadRequestException(
-          'Promotion date must be within target academic year',
-        );
+        throw new BadRequestException('Promotion date must be within target academic year');
       }
       const closed = await (tx as any).studentEnrollment.update({
         where: { id: from.id },
@@ -1037,11 +915,18 @@ export class StudentsService {
       });
       await (tx as any).placementEvent.create({
         data: {
-          school_id: schoolId, student_id: student.id, action: 'PROMOTE',
-          from_enrollment_id: from.id, to_enrollment_id: opened.id,
-          from_class: from.classroom_definition.name, from_year: from.academic_year.name,
-          to_class: toDefinition.name, to_year: toYear.name,
-          effective_date: actionDate, note: params.narration ?? null, actor_id: adminUserId,
+          school_id: schoolId,
+          student_id: student.id,
+          action: 'PROMOTE',
+          from_enrollment_id: from.id,
+          to_enrollment_id: opened.id,
+          from_class: from.classroom_definition.name,
+          from_year: from.academic_year.name,
+          to_class: toDefinition.name,
+          to_year: toYear.name,
+          effective_date: actionDate,
+          note: params.narration ?? null,
+          actor_id: adminUserId,
         },
       });
       return { promotedFrom: closed, promotedTo: opened };
@@ -1061,24 +946,20 @@ export class StudentsService {
     },
   ) {
     const student = await this.findOwned(studentId, adminUserId);
-    if (student.school_id !== schoolId)
-      throw new ForbiddenException('Student not accessible');
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
 
     // Fetch current enrollment and classroom definitions
     const fromEnrollment = await this.prisma.studentEnrollment.findUnique({
       where: { id: params.fromEnrollmentId },
       include: { classroom_definition: true, academic_year: true },
     });
-    if (!fromEnrollment || fromEnrollment.student_id !== student.id)
-      throw new BadRequestException('Invalid fromEnrollmentId');
-    if (fromEnrollment.end_date)
-      throw new BadRequestException('Enrollment already closed');
+    if (!fromEnrollment || fromEnrollment.student_id !== student.id) throw new BadRequestException('Invalid fromEnrollmentId');
+    if (fromEnrollment.end_date) throw new BadRequestException('Enrollment already closed');
 
     const toDefinition = await this.prisma.classroomDefinition.findUnique({
       where: { id: params.toDefinitionId },
     });
-    if (!toDefinition || toDefinition.school_id !== schoolId)
-      throw new ForbiddenException('Target classroom definition not accessible');
+    if (!toDefinition || toDefinition.school_id !== schoolId) throw new ForbiddenException('Target classroom definition not accessible');
 
     // The next class is the one that comes straight after in the school's class order, within the
     // same level (order numbers may have gaps, e.g. 10, 20, 30). Senior 4 ends O-Level, so it has no
@@ -1124,44 +1005,33 @@ export class StudentsService {
     },
   ) {
     const student = await this.findOwned(studentId, adminUserId);
-    if (student.school_id !== schoolId)
-      throw new ForbiddenException('Student not accessible');
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
     const actionDate = params.actionDate ?? new Date();
     return this.prisma.$transaction(async (tx) => {
       const from = await (tx as any).studentEnrollment.findUnique({
         where: { id: params.fromEnrollmentId },
         include: { academic_year: true, classroom_definition: true },
       });
-      if (!from || from.student_id !== student.id)
-        throw new BadRequestException('Invalid fromEnrollmentId');
-      if (from.end_date)
-        throw new BadRequestException('Enrollment already closed');
+      if (!from || from.student_id !== student.id) throw new BadRequestException('Invalid fromEnrollmentId');
+      if (from.end_date) throw new BadRequestException('Enrollment already closed');
 
       const toYear = await (tx as any).academicYear.findUnique({
         where: { id: params.toYearId },
       });
-      if (!toYear || toYear.school_id !== schoolId)
-        throw new ForbiddenException('Target academic year not accessible');
+      if (!toYear || toYear.school_id !== schoolId) throw new ForbiddenException('Target academic year not accessible');
 
       const toDefinition = await (tx as any).classroomDefinition.findUnique({
         where: { id: params.toDefinitionId },
       });
-      if (!toDefinition || toDefinition.school_id !== schoolId)
-        throw new ForbiddenException(
-          'Target classroom definition not accessible',
-        );
+      if (!toDefinition || toDefinition.school_id !== schoolId) throw new ForbiddenException('Target classroom definition not accessible');
 
       // Retention is also next academic year
       if (!(toYear.start_date > from.academic_year.start_date)) {
-        throw new BadRequestException(
-          'Target academic year must be in a later academic year',
-        );
+        throw new BadRequestException('Target academic year must be in a later academic year');
       }
       // Retaining means repeating the same class (a different class is a promotion or a move)
       if (params.toDefinitionId !== from.classroom_definition_id) {
-        throw new BadRequestException(
-          'A retained student repeats the same class. To move them to another class, promote them instead.',
-        );
+        throw new BadRequestException('A retained student repeats the same class. To move them to another class, promote them instead.');
       }
       const overlap = await (tx as any).studentEnrollment.findFirst({
         where: {
@@ -1170,24 +1040,15 @@ export class StudentsService {
           end_date: null,
         },
       });
-      if (overlap)
-        throw new BadRequestException(
-          'Student already has an active enrollment in target academic year',
-        );
+      if (overlap) throw new BadRequestException('Student already has an active enrollment in target academic year');
       if (from.start_date && actionDate < from.start_date) {
-        throw new BadRequestException(
-          'Retention date cannot precede enrollment startDate',
-        );
+        throw new BadRequestException('Retention date cannot precede enrollment startDate');
       }
       if (toYear.start_date && actionDate < toYear.start_date) {
-        throw new BadRequestException(
-          'Retention date must be within target academic year',
-        );
+        throw new BadRequestException('Retention date must be within target academic year');
       }
       if (toYear.end_date && actionDate > toYear.end_date) {
-        throw new BadRequestException(
-          'Retention date must be within target academic year',
-        );
+        throw new BadRequestException('Retention date must be within target academic year');
       }
       const closed = await (tx as any).studentEnrollment.update({
         where: { id: from.id },
@@ -1205,11 +1066,18 @@ export class StudentsService {
       });
       await (tx as any).placementEvent.create({
         data: {
-          school_id: schoolId, student_id: student.id, action: 'RETAIN',
-          from_enrollment_id: from.id, to_enrollment_id: opened.id,
-          from_class: from.classroom_definition.name, from_year: from.academic_year.name,
-          to_class: toDefinition.name, to_year: toYear.name,
-          effective_date: actionDate, note: params.narration ?? params.reason ?? null, actor_id: adminUserId,
+          school_id: schoolId,
+          student_id: student.id,
+          action: 'RETAIN',
+          from_enrollment_id: from.id,
+          to_enrollment_id: opened.id,
+          from_class: from.classroom_definition.name,
+          from_year: from.academic_year.name,
+          to_class: toDefinition.name,
+          to_year: toYear.name,
+          effective_date: actionDate,
+          note: params.narration ?? params.reason ?? null,
+          actor_id: adminUserId,
         },
       });
       return { retainedFrom: closed, retainedTo: opened };
@@ -1265,12 +1133,7 @@ export class StudentsService {
    * One student finishes their level (e.g. Senior 4 = end of O-Level): only from the last class of a
    * level; anyone else is promoted or retained.
    */
-  async completeStudent(
-    studentId: string,
-    adminUserId: string,
-    schoolId: string,
-    params: { fromEnrollmentId: string; actionDate?: Date },
-  ) {
+  async completeStudent(studentId: string, adminUserId: string, schoolId: string, params: { fromEnrollmentId: string; actionDate?: Date }) {
     const from = await this.prisma.studentEnrollment.findUnique({
       where: { id: params.fromEnrollmentId },
       include: { classroom_definition: true },
@@ -1285,12 +1148,7 @@ export class StudentsService {
     return this.completeEnrollment(studentId, adminUserId, schoolId, params);
   }
 
-  async completeEnrollment(
-    studentId: string,
-    adminUserId: string,
-    schoolId: string,
-    params: { fromEnrollmentId: string; actionDate?: Date },
-  ) {
+  async completeEnrollment(studentId: string, adminUserId: string, schoolId: string, params: { fromEnrollmentId: string; actionDate?: Date }) {
     const student = await this.findOwned(studentId, adminUserId);
     if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
     const from = await this.prisma.studentEnrollment.findUnique({
@@ -1310,9 +1168,14 @@ export class StudentsService {
       });
       await tx.placementEvent.create({
         data: {
-          school_id: schoolId, student_id: student.id, action: 'COMPLETE',
-          from_enrollment_id: from.id, from_class: from.classroom_definition.name, from_year: from.academic_year.name,
-          effective_date: actionDate, actor_id: adminUserId,
+          school_id: schoolId,
+          student_id: student.id,
+          action: 'COMPLETE',
+          from_enrollment_id: from.id,
+          from_class: from.classroom_definition.name,
+          from_year: from.academic_year.name,
+          effective_date: actionDate,
+          actor_id: adminUserId,
         },
       });
       return closed;
@@ -1320,15 +1183,9 @@ export class StudentsService {
     return { completed };
   }
 
-  async getEnrollmentHistory(
-    studentId: string,
-    adminUserId: string,
-    schoolId: string,
-    options: { yearId?: string; includeInactive?: boolean },
-  ) {
+  async getEnrollmentHistory(studentId: string, adminUserId: string, schoolId: string, options: { yearId?: string; includeInactive?: boolean }) {
     const student = await this.findOwned(studentId, adminUserId);
-    if (student.school_id !== schoolId)
-      throw new ForbiddenException('Student not accessible');
+    if (student.school_id !== schoolId) throw new ForbiddenException('Student not accessible');
     const where: any = { student_id: studentId };
     if (options?.yearId) {
       where.academic_year_id = options.yearId;
@@ -1356,12 +1213,7 @@ export class StudentsService {
     });
   }
 
-  async getEnrolledStudentsByClassroom(
-    schoolId: string,
-    academicYearId: string,
-    adminUserId: string,
-    classroomDefinitionId: string,
-  ) {
+  async getEnrolledStudentsByClassroom(schoolId: string, academicYearId: string, adminUserId: string, classroomDefinitionId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
 
     // Verify academic year belongs to school
@@ -1372,9 +1224,7 @@ export class StudentsService {
       throw new NotFoundException('Academic year not found');
     }
     if (academicYear.school_id !== schoolId) {
-      throw new ForbiddenException(
-        'Academic year does not belong to this school',
-      );
+      throw new ForbiddenException('Academic year does not belong to this school');
     }
 
     const classroom = await this.prisma.classroomDefinition.findUnique({
@@ -1498,11 +1348,7 @@ export class StudentsService {
     };
   }
 
-  async getByIdentity(
-    identity: string,
-    schoolId: string,
-    user: AuthenticatedUser,
-  ) {
+  async getByIdentity(identity: string, schoolId: string, user: AuthenticatedUser) {
     await this.assertIsAdminOfSchool(schoolId, user.id);
 
     const student = await this.prisma.student.findFirst({
@@ -1563,8 +1409,7 @@ export class StudentsService {
       },
       orderBy: [{ academic_year: { start_date: 'desc' } }, { start_date: 'desc' }],
     });
-    const current =
-      enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ?? enrollments[0];
+    const current = enrollments.find((e) => e.academic_year.start_date <= now && now <= e.academic_year.end_date) ?? enrollments[0];
     if (current) return { ...current, status: 'active' as const };
     // Not in a class now: say whether their last class was completed (e.g. Senior 4 = O-Level) or they left
     const completed = await this.prisma.studentEnrollment.findFirst({

@@ -9,4 +9,4 @@ import { RolesGuard } from '../auth/guards/roles.guard';
   providers: [StudentsService, JwtAuthGuard, RolesGuard],
   exports: [StudentsService],
 })
-export class StudentsModule { }
+export class StudentsModule {}

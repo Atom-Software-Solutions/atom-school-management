@@ -1,16 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  Request,
-  ForbiddenException,
-  ValidationPipe,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -40,21 +28,12 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly lifecycle: AccountLifecycleService,
-  ) { }
+  ) {}
 
   @Post()
-  create(
-    @Body() createUserDto: CreateUserDto,
-    @TenantId() tenantId: string | null | undefined,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  create(@Body() createUserDto: CreateUserDto, @TenantId() tenantId: string | null | undefined, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.usersService.create(
-      createUserDto,
-      tenantId,
-      req.user.id,
-      req.user.role,
-    );
+    return this.usersService.create(createUserDto, tenantId, req.user.id, req.user.role);
   }
 
   @Get()
@@ -64,11 +43,7 @@ export class UsersController {
 
   @Get(':id')
   @Roles('SUPER_ADMIN', 'SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'PARENT', 'STUDENT')
-  findOne(
-    @Param('id') id: string,
-    @TenantId() tenantId: string | null | undefined,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  findOne(@Param('id') id: string, @TenantId() tenantId: string | null | undefined, @Request() req: AuthenticatedRequest) {
     assertAdminOrSelf(req, id);
     return this.usersService.findOne(id, tenantId);
   }
@@ -83,22 +58,12 @@ export class UsersController {
     @Request() req: AuthenticatedRequest,
   ) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.usersService.resetUserPassword(
-      id,
-      dto?.newPassword,
-      req.user.id,
-      tenantId,
-    );
+    return this.usersService.resetUserPassword(id, dto?.newPassword, req.user.id, tenantId);
   }
 
   @Patch(':id')
   @Roles('SUPER_ADMIN', 'SCHOOL_ADMIN', 'TEACHER', 'BURSAR', 'PARENT', 'STUDENT')
-  update(
-    @Param('id') id: string,
-    @Body() updateUserDto: UpdateUserDto,
-    @TenantId() tenantId: string | null | undefined,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto, @TenantId() tenantId: string | null | undefined, @Request() req: AuthenticatedRequest) {
     assertAdminOrSelf(req, id);
     return this.usersService.update(id, updateUserDto, tenantId);
   }
@@ -117,11 +82,7 @@ export class UsersController {
 
   /** School admins remove a person from their school only; the account is untouched. */
   @Delete(':id/membership')
-  removeFromSchool(
-    @Param('id') id: string,
-    @TenantId() tenantId: string | null | undefined,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  removeFromSchool(@Param('id') id: string, @TenantId() tenantId: string | null | undefined, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.lifecycle.removeFromSchool({ id: req.user.id, role: req.user.role }, id, tenantId);
   }

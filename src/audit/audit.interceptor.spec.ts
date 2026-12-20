@@ -16,12 +16,26 @@ describe('writing audit entries', () => {
   const support = { id: 's1', role: 'SUPER_ADMIN', account_role: 'SUPER_ADMIN' };
 
   it('one entry for a task with changes, in the school being worked in', () => {
-    const create = run(admin, 'PATCH', '/api/students/x', [{ model: 'Student', id: 'x', op: 'UPDATE', label: 'Ann', before: { phone: '1' }, after: { phone: '2' } }], 'A');
-    expect(create.mock.calls[0][0].data).toMatchObject({ school_id: 'A', actor_id: 'a1', actor_support: false, action: 'UPDATE', description: 'Updated student Ann (phone)' });
+    const create = run(
+      admin,
+      'PATCH',
+      '/api/students/x',
+      [{ model: 'Student', id: 'x', op: 'UPDATE', label: 'Ann', before: { phone: '1' }, after: { phone: '2' } }],
+      'A',
+    );
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      school_id: 'A',
+      actor_id: 'a1',
+      actor_support: false,
+      action: 'UPDATE',
+      description: 'Updated student Ann (phone)',
+    });
   });
 
   it("support's change to a school is filed under that school (so its School Admin sees it)", () => {
-    const create = run(support, 'PATCH', '/api/schools/A', [{ model: 'School', id: 'A', op: 'UPDATE', label: 'Ntare', before: { address: 'x' }, after: { address: 'y' } }]);
+    const create = run(support, 'PATCH', '/api/schools/A', [
+      { model: 'School', id: 'A', op: 'UPDATE', label: 'Ntare', before: { address: 'x' }, after: { address: 'y' } },
+    ]);
     expect(create.mock.calls[0][0].data).toMatchObject({ school_id: 'A', actor_support: true });
   });
 

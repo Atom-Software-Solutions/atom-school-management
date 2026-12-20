@@ -1,0 +1,3 @@
+# Formatting-only commits, skipped by git blame
+# git config blame.ignoreRevsFile .git-blame-ignore-revs
+f883795dc0ec516e63506fe1689170f82aca9d52 # Prettier at width 160

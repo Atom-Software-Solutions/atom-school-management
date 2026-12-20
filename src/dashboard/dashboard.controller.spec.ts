@@ -14,10 +14,7 @@ describe('DashboardController tenant check', () => {
     },
   };
   const service = { getSummary: jest.fn(async (id: string) => ({ school: id })) };
-  const controller = new DashboardController(
-    service as unknown as DashboardService,
-    new SchoolAccessService(prisma as any),
-  );
+  const controller = new DashboardController(service as unknown as DashboardService, new SchoolAccessService(prisma as any));
   const req = (id: string, role = 'SCHOOL_ADMIN') => ({ user: { id, role } });
 
   beforeEach(() => service.getSummary.mockClear());

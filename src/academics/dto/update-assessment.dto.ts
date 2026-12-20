@@ -1,13 +1,6 @@
 import type { AssessmentType } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsOptional,
-  IsNumber,
-  IsDateString,
-  Min,
-  Max,
-} from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsDateString, Min, Max } from 'class-validator';
 
 /**
  * DTO for updating an assessment.

@@ -45,8 +45,28 @@ export function sessionEnd(
 export function deviceLabel(userAgent: string | null | undefined): string {
   if (!userAgent) return 'Unknown device';
   const ua = userAgent;
-  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iOS/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'unknown system';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\/|Opera/.test(ua)
+      ? 'Opera'
+      : /Chrome\//.test(ua)
+        ? 'Chrome'
+        : /Firefox\//.test(ua)
+          ? 'Firefox'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : 'Browser';
+  const os = /Android/.test(ua)
+    ? 'Android'
+    : /iPhone|iPad|iOS/.test(ua)
+      ? 'iPhone/iPad'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac OS X|Macintosh/.test(ua)
+          ? 'Mac'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : 'unknown system';
   return `${browser} on ${os}`;
 }
 
@@ -73,7 +93,12 @@ export function flagsFor(
   if (recentFailures >= FAILED_FLAG_COUNT) flags.push({ kind: 'FAILED_SIGN_INS', count: recentFailures });
   const sorted = [...sessions].sort((a, b) => +b.created_at - +a.created_at);
   const latest = countryOf(sorted[0]?.location);
-  const earlier = new Set(sorted.slice(1).map((s) => countryOf(s.location)).filter((c): c is string => !!c));
+  const earlier = new Set(
+    sorted
+      .slice(1)
+      .map((s) => countryOf(s.location))
+      .filter((c): c is string => !!c),
+  );
   if (latest && earlier.size && !earlier.has(latest)) flags.push({ kind: 'NEW_COUNTRY', country: latest });
   return flags;
 }

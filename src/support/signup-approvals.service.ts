@@ -9,8 +9,7 @@ export type ApprovalStatusValue = (typeof APPROVAL_STATUSES)[number];
 export const APPROVAL_DECISIONS = ['APPROVE', 'REJECT'] as const;
 export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number];
 
-export const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Only an approved account may create a school. */
 export const canCreateSchool = (status: string | null | undefined) => (status ?? 'APPROVED') === 'APPROVED';
@@ -43,9 +42,7 @@ export function signupNotificationHtml(s: {
     : '<span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#fff4e5;color:#b45309;font-size:12px;">Not verified yet</span>';
   const others = s.pendingCount - 1;
   const queue =
-    others > 0
-      ? `${others} other sign-up${others === 1 ? ' is' : 's are'} also waiting for review.`
-      : 'This is the only sign-up waiting for review.';
+    others > 0 ? `${others} other sign-up${others === 1 ? ' is' : 's are'} also waiting for review.` : 'This is the only sign-up waiting for review.';
   const action = s.reviewUrl
     ? `<a href="${escapeHtml(s.reviewUrl)}" style="display:inline-block;padding:12px 28px;background:#2196F3;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;font-size:15px;">Review sign-ups in Atom</a>`
     : '<span style="color:#374151;font-size:14px;">Open the Sign-ups page in Atom support to review it.</span>';

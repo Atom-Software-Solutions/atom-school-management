@@ -42,7 +42,9 @@ export function signParams(params: Record<string, string | number>, apiSecret: s
     .sort()
     .map((k) => `${k}=${params[k]}`)
     .join('&');
-  return createHash('sha1').update(toSign + apiSecret).digest('hex');
+  return createHash('sha1')
+    .update(toSign + apiSecret)
+    .digest('hex');
 }
 
 export interface UploadTicket {
@@ -94,7 +96,7 @@ export function imageUrlProblem(url: string | null | undefined, schoolId: string
   const rest = url.slice(prefix.length).split('?')[0];
   const parts = rest.split('/');
   const start = parts.findIndex((p, i) => p === 'atom' && parts[i + 1] === 'schools');
-  if (start < 0 || parts[start + 2] !== schoolId) return "That image belongs to a different school.";
+  if (start < 0 || parts[start + 2] !== schoolId) return 'That image belongs to a different school.';
   return null;
 }
 
@@ -173,7 +175,10 @@ export function chatAttachmentsProblem(list: ChatAttachment[] | undefined, schoo
     const prefix = `https://res.cloudinary.com/${cfg.cloudName}/${a.kind === 'image' ? 'image' : 'raw'}/upload/`;
     if (!a.url?.startsWith(prefix)) return 'Attachments must be uploaded through Atom.';
     // After /upload/ may come a version (v123); then the public id
-    const id = a.url.slice(prefix.length).split('?')[0].replace(/^v\d+\//, '');
+    const id = a.url
+      .slice(prefix.length)
+      .split('?')[0]
+      .replace(/^v\d+\//, '');
     if (!id.startsWith(folder) || id.includes('..')) return 'That attachment belongs to a different chat.';
     if (!(a.size > 0) || a.size > MAX_CHAT_UPLOAD_BYTES) return 'Attachments must be under 10 MB.';
     if (!a.name?.trim() || a.name.length > 200) return 'Each attachment needs a file name.';

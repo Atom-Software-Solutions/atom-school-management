@@ -14,7 +14,11 @@ describe('signing sessions out', () => {
   });
 
   it('refuses a session that has already ended, or a refresh token', async () => {
-    await expect(setup({ id: 's1', kind: 'ACCESS', is_active: false, revoked_at: new Date(), user_id: 'u1', user }).service.revokeSession('s1')).rejects.toThrow(/already ended/);
-    await expect(setup({ id: 's1', kind: 'REFRESH', is_active: true, revoked_at: null, user_id: 'u1', user }).service.revokeSession('s1')).rejects.toThrow(/not found/);
+    await expect(
+      setup({ id: 's1', kind: 'ACCESS', is_active: false, revoked_at: new Date(), user_id: 'u1', user }).service.revokeSession('s1'),
+    ).rejects.toThrow(/already ended/);
+    await expect(setup({ id: 's1', kind: 'REFRESH', is_active: true, revoked_at: null, user_id: 'u1', user }).service.revokeSession('s1')).rejects.toThrow(
+      /not found/,
+    );
   });
 });

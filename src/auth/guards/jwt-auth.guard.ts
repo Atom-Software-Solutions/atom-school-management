@@ -12,9 +12,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (err || !user) {
       // Extract a more specific message from the error or info object
       const msg =
-        err?.message ||
-        (typeof info === 'string' ? info : info?.message) ||
-        'Authentication token is missing or invalid. Please provide a valid Bearer token.';
+        err?.message || (typeof info === 'string' ? info : info?.message) || 'Authentication token is missing or invalid. Please provide a valid Bearer token.';
 
       throw new UnauthorizedException(msg);
     }

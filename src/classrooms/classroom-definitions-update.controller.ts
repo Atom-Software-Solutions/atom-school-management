@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  ForbiddenException,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { ClassroomsService } from './classrooms.service';
@@ -20,7 +9,7 @@ import type { AuthenticatedRequest } from '../common/middleware/tenant.middlewar
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN')
 export class ClassroomDefinitionsUpdateController {
-  constructor(private readonly classroomsService: ClassroomsService) { }
+  constructor(private readonly classroomsService: ClassroomsService) {}
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get(':id')
@@ -31,11 +20,7 @@ export class ClassroomDefinitionsUpdateController {
   }
 
   @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateClassroomDefinitionDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  update(@Param('id') id: string, @Body() dto: UpdateClassroomDefinitionDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const adminUserId = req.user.id;
     return this.classroomsService.updateDefinitionById(id, adminUserId, {

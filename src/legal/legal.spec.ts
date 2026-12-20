@@ -117,8 +117,7 @@ describe('isTermsExempt', () => {
   it('keeps sign-in, the terms and support open', () => {
     for (const p of ['/api/auth/login', '/api/auth/profile', '/api/legal/status', '/api/support/tickets', '/api/support/tickets/1'])
       expect(isTermsExempt(p)).toBe(true);
-    for (const p of ['/api/students', '/api/legalese', '/api/assistant/conversations', '/api/schools/1'])
-      expect(isTermsExempt(p)).toBe(false);
+    for (const p of ['/api/students', '/api/legalese', '/api/assistant/conversations', '/api/schools/1']) expect(isTermsExempt(p)).toBe(false);
   });
 });
 
@@ -232,8 +231,7 @@ describe('reminderKind', () => {
 describe('validateSchoolAcceptance (Create School)', () => {
   beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(d('2026-12-10')));
   afterEach(() => jest.useRealTimers());
-  const make = (docs: PublishedDoc[]) =>
-    new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
+  const make = (docs: PublishedDoc[]) => new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
   const body = { documentIds: ['tos1', 'dpa1'], signatoryName: 'Jane N', signatoryTitle: 'Director', confirmedAuthority: true };
 
   it('is not needed before the terms are published', async () => {
@@ -251,8 +249,7 @@ describe('validateSchoolAcceptance (Create School)', () => {
 describe('validateUserAcceptance (Register, invited user setting a password)', () => {
   beforeEach(() => jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(d('2026-12-10')));
   afterEach(() => jest.useRealTimers());
-  const make = (docs: PublishedDoc[]) =>
-    new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
+  const make = (docs: PublishedDoc[]) => new LegalService({ legalDocument: { findMany: jest.fn(async () => docs) } } as any, {} as any);
 
   it('records nothing before the user documents are published', async () => {
     await expect(make([TOS1, DPA1]).validateUserAcceptance(undefined, true)).resolves.toBe(false);

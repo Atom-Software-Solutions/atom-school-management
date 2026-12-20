@@ -46,7 +46,10 @@ describe('removeFromSchool', () => {
     expect(tx.user.update).not.toHaveBeenCalled(); // account untouched
     expect(tx.session.updateMany).toHaveBeenCalled();
     expect(tx.accountLifecycleEvent.create.mock.calls[0][0].data).toMatchObject({
-      action: 'REMOVED_FROM_SCHOOL', entity_id: 'teacher-1', school_id: 'school-1', actor_id: 'admin-1',
+      action: 'REMOVED_FROM_SCHOOL',
+      entity_id: 'teacher-1',
+      school_id: 'school-1',
+      actor_id: 'admin-1',
     });
   });
 
@@ -77,15 +80,15 @@ describe('changeRole', () => {
     expect(tx.schoolAdmin.update).toHaveBeenCalledWith({ where: { id: 'm-t' }, data: { role: 'BURSAR' } });
     expect(tx.user.update).not.toHaveBeenCalled(); // the account (and other schools) untouched
     expect(tx.accountLifecycleEvent.create.mock.calls[0][0].data).toMatchObject({
-      action: 'ROLE_CHANGED', reason: 'TEACHER -> BURSAR', school_id: 'school-1',
+      action: 'ROLE_CHANGED',
+      reason: 'TEACHER -> BURSAR',
+      school_id: 'school-1',
     });
   });
 
   it("won't demote the school's last admin", async () => {
     const { service, tx } = setup();
-    tx.schoolAdmin.findUnique
-      .mockResolvedValueOnce({ id: 'm-admin' })
-      .mockResolvedValueOnce({ id: 'm-a1', role: 'SCHOOL_ADMIN' });
+    tx.schoolAdmin.findUnique.mockResolvedValueOnce({ id: 'm-admin' }).mockResolvedValueOnce({ id: 'm-a1', role: 'SCHOOL_ADMIN' });
     tx.schoolAdmin.findMany.mockResolvedValue([{ user_id: 'admin-2' }]); // only the target is admin
     tx.schoolAdmin.update = jest.fn();
     await expect(service.changeRole(ADMIN, 'admin-2', 'school-1', 'TEACHER')).rejects.toThrow(/last admin/);
@@ -104,7 +107,9 @@ describe('deleteUser / deleteSchool', () => {
     prisma.user.findFirst.mockResolvedValue({ id: 'u1' });
     await service.deleteUser(SUPPORT, 'u1', 'Left the school');
     expect(tx.user.update.mock.calls[0][0].data).toMatchObject({
-      is_active: false, deleted_by: 'super-1', deletion_reason: 'Left the school',
+      is_active: false,
+      deleted_by: 'super-1',
+      deletion_reason: 'Left the school',
     });
     expect(tx.session.updateMany).toHaveBeenCalled();
   });
@@ -128,7 +133,10 @@ describe('restoreUser', () => {
   it('restores within 6 months, resets the password and emails a set-password link', async () => {
     const { service, prisma, tx, email } = setup();
     prisma.user.findUnique.mockResolvedValue({
-      id: 'u1', email: 'a@b.c', first_name: 'Ann', deleted_at: new Date('2026-09-01T00:00:00Z'),
+      id: 'u1',
+      email: 'a@b.c',
+      first_name: 'Ann',
+      deleted_at: new Date('2026-09-01T00:00:00Z'),
     });
     await service.restoreUser(SUPPORT, 'u1', 'School asked', 1042, now);
 
@@ -149,7 +157,10 @@ describe('restoreUser', () => {
   it('refuses a closed account even inside the window', async () => {
     const { service, prisma } = setup();
     prisma.user.findUnique.mockResolvedValue({
-      id: 'u1', email: 'closed+u1@closed.invalid', deleted_at: new Date('2026-11-01T00:00:00Z'), closed_at: new Date(),
+      id: 'u1',
+      email: 'closed+u1@closed.invalid',
+      deleted_at: new Date('2026-11-01T00:00:00Z'),
+      closed_at: new Date(),
     });
     await expect(service.restoreUser(SUPPORT, 'u1', 'x', undefined, now)).rejects.toThrow(/permanently closed/);
   });

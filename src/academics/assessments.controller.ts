@@ -1,17 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Delete,
-  ForbiddenException,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
@@ -23,7 +10,7 @@ import { ResultsService } from './results.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN', 'TEACHER')
 export class AssessmentsController {
-  constructor(private readonly resultsService: ResultsService) { }
+  constructor(private readonly resultsService: ResultsService) {}
 
   @Get()
   async list(
@@ -41,31 +28,15 @@ export class AssessmentsController {
     }
 
     if (definitionId) {
-      const res = await this.resultsService.listAssessmentsByDefinition(
-        schoolId,
-        req.user.id,
-        yearId,
-        termItemId,
-        definitionId,
-      );
+      const res = await this.resultsService.listAssessmentsByDefinition(schoolId, req.user.id, yearId, termItemId, definitionId);
       return res;
     }
-    const res = await this.resultsService.listAssessments(
-      schoolId,
-      req.user.id,
-      yearId,
-      termItemId,
-      componentId,
-    );
+    const res = await this.resultsService.listAssessments(schoolId, req.user.id, yearId, termItemId, componentId);
     return res;
   }
 
   @Post()
-  async create(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: CreateAssessmentDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async create(@Param('schoolId') schoolId: string, @Body() dto: CreateAssessmentDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     // Optionally, check for componentId here if you want extra validation
     if (!dto.componentId) {
@@ -89,33 +60,19 @@ export class AssessmentsController {
 
   /** Every student in the assessment's class with their mark, for entering and correcting marks */
   @Get(':id/mark-sheet')
-  async markSheet(
-    @Param('schoolId') schoolId: string,
-    @Param('id') id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async markSheet(@Param('schoolId') schoolId: string, @Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.getMarkSheet(schoolId, req.user.id, id);
   }
 
   @Get(':id/enrolled-students')
-  async getEnrolledStudents(
-    @Param('id') id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async getEnrolledStudents(@Param('id') id: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.resultsService.getEnrolledStudentsForAssessment(
-      id,
-      req.user.id,
-    );
+    return this.resultsService.getEnrolledStudentsForAssessment(id, req.user.id);
   }
 
   @Patch(':id')
-  async update(
-    @Param('id') id: string,
-    @Body() dto: UpdateAssessmentDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async update(@Param('id') id: string, @Body() dto: UpdateAssessmentDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const res = await this.resultsService.updateAssessment(id, req.user.id, dto);
     return res;
@@ -128,11 +85,7 @@ export class AssessmentsController {
   }
 
   @Get('by-component/:componentId')
-  async listByComponent(
-    @Param('schoolId') schoolId: string,
-    @Param('componentId') componentId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async listByComponent(@Param('schoolId') schoolId: string, @Param('componentId') componentId: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const res = await this.resultsService.listAssessmentsByComponent(schoolId, req.user.id, componentId);
     return res;

@@ -17,7 +17,10 @@ export class FeeAssignmentsService {
       include: {
         fee_structure: {
           select: {
-            id: true, name: true, amount: true, academic_year_id: true,
+            id: true,
+            name: true,
+            amount: true,
+            academic_year_id: true,
             term_template_item: { select: { id: true, name: true } },
             fee_category: { select: { id: true, name: true } },
           },
@@ -37,9 +40,7 @@ export class FeeAssignmentsService {
       select: { id: true, academic_year_id: true, classroom_definition_id: true, term_template_item_id: true },
     });
     if (!structure) throw new NotFoundException('Fee structure not found');
-    const term = structure.term_template_item_id
-      ? await loadYearTerm(this.prisma, structure.academic_year_id, structure.term_template_item_id)
-      : null;
+    const term = structure.term_template_item_id ? await loadYearTerm(this.prisma, structure.academic_year_id, structure.term_template_item_id) : null;
 
     const enrollments = await this.prisma.studentEnrollment.findMany({
       where: {
@@ -102,9 +103,7 @@ export class FeeAssignmentsService {
     const reason = dto.waiver_reason !== undefined ? dto.waiver_reason.trim() : current.waiver_reason;
     if (waived.gt(0) && !reason) throw new BadRequestException('A reason is required when waiving part of a fee');
     const override =
-      dto.amount_override !== undefined
-        ? dto.amount_override === null ? null : new Prisma.Decimal(dto.amount_override)
-        : current.amount_override;
+      dto.amount_override !== undefined ? (dto.amount_override === null ? null : new Prisma.Decimal(dto.amount_override)) : current.amount_override;
     const fee = override ?? (await this.prisma.feeStructure.findUniqueOrThrow({ where: { id: current.fee_structure_id }, select: { amount: true } })).amount;
     if (waived.gt(fee)) throw new BadRequestException(`The waiver can't be more than the fee (${fee.toFixed(2)})`);
 

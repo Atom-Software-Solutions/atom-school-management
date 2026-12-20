@@ -17,7 +17,9 @@ export class RecordPaymentDto {
   payment_method!: PaymentMethod;
 
   @ApiPropertyOptional({ description: 'Bank slip / mobile money transaction id. Generated when omitted.' })
-  @IsOptional() @IsString() @MaxLength(100)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
   reference?: string;
 
   @ApiProperty({ example: '2026-02-10', description: 'Date the money was received; cannot be in the future' })

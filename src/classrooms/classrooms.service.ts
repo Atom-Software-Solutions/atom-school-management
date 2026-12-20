@@ -1,20 +1,14 @@
 import { cleanStreamName, enrollTargetProblem, streamFullName } from './streams.logic';
 import { safeErrorMessage } from '../common/errors/db-errors';
 import { assertActingSchool } from '../common/request-context';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class ClassroomsService {
   private readonly logger = new Logger(ClassroomsService.name);
 
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
     let normalizedSchoolId = (schoolId ?? '').trim();
@@ -23,14 +17,10 @@ export class ClassroomsService {
     // Guard against malformed URLs where the Swagger-style placeholder "{schoolId}" wasn't replaced properly.
     // We've seen values like: "<uuid>schoolId}" (i.e. only "{" got replaced), which will always fail the lookup.
     if (normalizedSchoolId.toLowerCase().endsWith('schoolid}')) {
-      const match = normalizedSchoolId.match(
-        /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\{?schoolId\}$/i,
-      );
+      const match = normalizedSchoolId.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\{?schoolId\}$/i);
 
       if (match?.[1]) {
-        this.logger.warn(
-          `Malformed schoolId param detected (trailing "schoolId}"). Normalizing from ${normalizedSchoolId} -> ${match[1]}`,
-        );
+        this.logger.warn(`Malformed schoolId param detected (trailing "schoolId}"). Normalizing from ${normalizedSchoolId} -> ${match[1]}`);
         normalizedSchoolId = match[1];
       } else {
         throw new BadRequestException(
@@ -81,9 +71,7 @@ export class ClassroomsService {
     if (error?.code === 'P2002' && Array.isArray(error?.meta?.target)) {
       const target = error.meta.target as string[];
       if (target.includes(fieldName)) {
-        throw new BadRequestException(
-          `A classroom definition with this ${fieldName} already exists for this school`,
-        );
+        throw new BadRequestException(`A classroom definition with this ${fieldName} already exists for this school`);
       }
     }
     throw error;
@@ -99,20 +87,14 @@ export class ClassroomsService {
     });
   }
 
-  async createDefinition(
-    schoolId: string,
-    adminUserId: string,
-    data: { name: string; level?: string | null; ordinal: number },
-  ) {
+  async createDefinition(schoolId: string, adminUserId: string, data: { name: string; level?: string | null; ordinal: number }) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     // Ensure ordinal is unique within the school (ignore archived definitions)
     const existingOrdinal = await this.prisma.classroomDefinition.findFirst({
       where: { school_id: schoolId, ordinal: data.ordinal, is_archived: false, parent_id: null },
     });
     if (existingOrdinal) {
-      throw new BadRequestException(
-        'A classroom definition with this ordinal already exists for this school',
-      );
+      throw new BadRequestException('A classroom definition with this ordinal already exists for this school');
     }
     try {
       return await this.prisma.classroomDefinition.create({
@@ -125,11 +107,7 @@ export class ClassroomsService {
       });
     } catch (e: any) {
       // Check for Prisma unique constraint error on name
-      if (
-        e?.code === 'P2002' &&
-        Array.isArray(e?.meta?.target) &&
-        e.meta.target.includes('name')
-      ) {
+      if (e?.code === 'P2002' && Array.isArray(e?.meta?.target) && e.meta.target.includes('name')) {
         // Find the existing definition by name
         const existing = await this.prisma.classroomDefinition.findUnique({
           where: {
@@ -154,8 +132,7 @@ export class ClassroomsService {
 
   async getDefinitionById(id: string, adminUserId: string) {
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id } });
-    if (!definition)
-      throw new NotFoundException('Classroom definition not found');
+    if (!definition) throw new NotFoundException('Classroom definition not found');
 
     await this.assertIsAdminOfSchool(definition.school_id, adminUserId);
 
@@ -174,8 +151,7 @@ export class ClassroomsService {
     },
   ) {
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id } });
-    if (!definition)
-      throw new NotFoundException('Classroom definition not found');
+    if (!definition) throw new NotFoundException('Classroom definition not found');
 
     await this.assertIsAdminOfSchool(definition.school_id, adminUserId);
 
@@ -196,9 +172,7 @@ export class ClassroomsService {
           },
         });
         if (existing) {
-          throw new BadRequestException(
-            'A classroom definition with this name already exists for this school',
-          );
+          throw new BadRequestException('A classroom definition with this name already exists for this school');
         }
       }
       updateData.name = data.name.trim();
@@ -219,9 +193,7 @@ export class ClassroomsService {
           },
         });
         if (conflict) {
-          throw new BadRequestException(
-            'A classroom definition with this ordinal already exists for this school',
-          );
+          throw new BadRequestException('A classroom definition with this ordinal already exists for this school');
         }
       }
       updateData.ordinal = data.ordinal;
@@ -275,9 +247,7 @@ export class ClassroomsService {
     if (rawName !== undefined) {
       // Accept "East" or the full "S1 East"
       const given = rawName.trim();
-      const streamName = cleanStreamName(
-        given.toLowerCase().startsWith(`${parent.name.toLowerCase()} `) ? given.slice(parent.name.length) : given,
-      );
+      const streamName = cleanStreamName(given.toLowerCase().startsWith(`${parent.name.toLowerCase()} `) ? given.slice(parent.name.length) : given);
       updateData.stream_name = streamName;
       updateData.name = streamFullName(parent.name, streamName);
     }
@@ -378,22 +348,18 @@ export class ClassroomsService {
 
   /** Students go into a stream once a class has streams. */
   private async assertCanEnrollInto(definition: { id: string; name: string; parent_id: string | null }) {
-    const streams = definition.parent_id
-      ? 0
-      : await this.prisma.classroomDefinition.count({ where: { parent_id: definition.id, is_archived: false } });
+    const streams = definition.parent_id ? 0 : await this.prisma.classroomDefinition.count({ where: { parent_id: definition.id, is_archived: false } });
     const problem = enrollTargetProblem(definition, streams);
     if (problem) throw new BadRequestException(problem);
   }
 
   async deleteDefinitionById(id: string, adminUserId: string) {
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id } });
-    if (!definition)
-      throw new NotFoundException('Classroom definition not found');
+    if (!definition) throw new NotFoundException('Classroom definition not found');
 
     await this.assertIsAdminOfSchool(definition.school_id, adminUserId);
 
-    if (definition.is_archived)
-      throw new BadRequestException('Classroom definition already deleted');
+    if (definition.is_archived) throw new BadRequestException('Classroom definition already deleted');
     if (!definition.parent_id) await this.assertNoActiveStreams(id, definition.name);
 
     return this.prisma.classroomDefinition.update({
@@ -405,14 +371,7 @@ export class ClassroomsService {
   // Offerings have been removed; enrollments operate directly on classroom definitions.
 
   // Enrollments
-  async enrollStudent(
-    yearId: string,
-    definitionId: string,
-    studentId: string,
-    adminUserId: string,
-    schoolId: string,
-    startDate?: Date,
-  ) {
+  async enrollStudent(yearId: string, definitionId: string, studentId: string, adminUserId: string, schoolId: string, startDate?: Date) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
@@ -425,27 +384,20 @@ export class ClassroomsService {
       where: { id: yearId },
     });
     if (!year) throw new NotFoundException('Academic year not found');
-    if (year.school_id !== schoolId)
-      throw new ForbiddenException('Academic year not accessible');
+    if (year.school_id !== schoolId) throw new ForbiddenException('Academic year not accessible');
 
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id: definitionId } });
-    if (!definition || definition.school_id !== year.school_id)
-      throw new ForbiddenException('Classroom definition not accessible');
-    if (definition.is_archived)
-      throw new BadRequestException('Classroom definition is archived');
+    if (!definition || definition.school_id !== year.school_id) throw new ForbiddenException('Classroom definition not accessible');
+    if (definition.is_archived) throw new BadRequestException('Classroom definition is archived');
     await this.assertCanEnrollInto(definition);
 
     const effectiveStartDate = startDate ?? new Date();
 
     if (year.start_date && effectiveStartDate < year.start_date) {
-      throw new BadRequestException(
-        'startDate must be within the academic year',
-      );
+      throw new BadRequestException('startDate must be within the academic year');
     }
     if (year.end_date && effectiveStartDate > year.end_date) {
-      throw new BadRequestException(
-        'startDate must be within the academic year',
-      );
+      throw new BadRequestException('startDate must be within the academic year');
     }
 
     // Ensure no active enrollment for this student in this academic year
@@ -457,10 +409,7 @@ export class ClassroomsService {
         OR: [{ end_date: null }, { status: 'active' }],
       },
     });
-    if (existing)
-      throw new BadRequestException(
-        'Student already has an active enrollment in this academic year',
-      );
+    if (existing) throw new BadRequestException('Student already has an active enrollment in this academic year');
 
     // Disallow returning to same classroom definition in later years
     const priorSameClass = await this.prisma.studentEnrollment.findFirst({
@@ -472,10 +421,7 @@ export class ClassroomsService {
       },
       include: { academic_year: true },
     });
-    if (priorSameClass)
-      throw new BadRequestException(
-        'Student cannot return to the same classroom in a later academic year',
-      );
+    if (priorSameClass) throw new BadRequestException('Student cannot return to the same classroom in a later academic year');
 
     return this.prisma.studentEnrollment.create({
       data: {
@@ -488,22 +434,14 @@ export class ClassroomsService {
     });
   }
 
-  async completeEnrollment(
-    enrollmentId: string,
-    adminUserId: string,
-    schoolId: string,
-    endDate?: Date,
-    status: 'completed' | 'withdrawn' = 'completed',
-  ) {
+  async completeEnrollment(enrollmentId: string, adminUserId: string, schoolId: string, endDate?: Date, status: 'completed' | 'withdrawn' = 'completed') {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const enr = await this.prisma.studentEnrollment.findUnique({
       where: { id: enrollmentId },
       include: { academic_year: true },
     });
-    if (!enr || enr.academic_year.school_id !== schoolId)
-      throw new ForbiddenException('Enrollment not accessible');
-    if (enr.end_date)
-      throw new BadRequestException('Enrollment already closed');
+    if (!enr || enr.academic_year.school_id !== schoolId) throw new ForbiddenException('Enrollment not accessible');
+    if (enr.end_date) throw new BadRequestException('Enrollment already closed');
     const effectiveEndDate = endDate ?? new Date();
     if (enr.start_date && effectiveEndDate < enr.start_date) {
       throw new BadRequestException('endDate cannot be before startDate');
@@ -514,40 +452,27 @@ export class ClassroomsService {
     });
   }
 
-  async updateEnrollmentStatus(
-    enrollmentId: string,
-    status: 'pending' | 'active' | 'completed' | 'withdrawn',
-    adminUserId: string,
-    schoolId: string,
-  ) {
+  async updateEnrollmentStatus(enrollmentId: string, status: 'pending' | 'active' | 'completed' | 'withdrawn', adminUserId: string, schoolId: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const enr = await this.prisma.studentEnrollment.findUnique({
       where: { id: enrollmentId },
       include: { academic_year: true },
     });
-    if (!enr || enr.academic_year.school_id !== schoolId)
-      throw new ForbiddenException('Enrollment not accessible');
+    if (!enr || enr.academic_year.school_id !== schoolId) throw new ForbiddenException('Enrollment not accessible');
     return this.prisma.studentEnrollment.update({
       where: { id: enrollmentId },
       data: { status },
     });
   }
 
-  async deleteEnrollment(
-    enrollmentId: string,
-    adminUserId: string,
-    schoolId: string,
-    reason?: string,
-  ) {
+  async deleteEnrollment(enrollmentId: string, adminUserId: string, schoolId: string, reason?: string) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const enr = await this.prisma.studentEnrollment.findUnique({
       where: { id: enrollmentId },
       include: { academic_year: true },
     });
-    if (!enr || enr.academic_year.school_id !== schoolId)
-      throw new ForbiddenException('Enrollment not accessible');
-    if (enr.deleted_at)
-      throw new BadRequestException('Enrollment already deleted');
+    if (!enr || enr.academic_year.school_id !== schoolId) throw new ForbiddenException('Enrollment not accessible');
+    if (enr.deleted_at) throw new BadRequestException('Enrollment already deleted');
     const now = new Date();
     return this.prisma.studentEnrollment.update({
       where: { id: enrollmentId },
@@ -578,14 +503,11 @@ export class ClassroomsService {
       where: { id: yearId },
     });
     if (!year) throw new NotFoundException('Academic year not found');
-    if (year.school_id !== schoolId)
-      throw new ForbiddenException('Academic year not accessible');
+    if (year.school_id !== schoolId) throw new ForbiddenException('Academic year not accessible');
 
     const definition = await this.prisma.classroomDefinition.findUnique({ where: { id: definitionId } });
-    if (!definition || definition.school_id !== year.school_id)
-      throw new ForbiddenException('Classroom definition not accessible');
-    if (definition.is_archived)
-      throw new BadRequestException('Classroom definition is archived');
+    if (!definition || definition.school_id !== year.school_id) throw new ForbiddenException('Classroom definition not accessible');
+    if (definition.is_archived) throw new BadRequestException('Classroom definition is archived');
     await this.assertCanEnrollInto(definition);
 
     const academicYearId = yearId;
@@ -596,13 +518,9 @@ export class ClassroomsService {
       where: { id: { in: studentIds }, school_id: schoolId },
     });
     const foundStudentIds = students.map((s) => s.id);
-    const missingStudents = studentIds.filter(
-      (id) => !foundStudentIds.includes(id),
-    );
+    const missingStudents = studentIds.filter((id) => !foundStudentIds.includes(id));
     if (missingStudents.length > 0) {
-      throw new BadRequestException(
-        `Students not found or not accessible: ${missingStudents.join(', ')}`,
-      );
+      throw new BadRequestException(`Students not found or not accessible: ${missingStudents.join(', ')}`);
     }
 
     // Check for existing active enrollments
@@ -616,12 +534,8 @@ export class ClassroomsService {
       include: { student: { select: { student_no: true } } },
     });
     if (existingEnrollments.length > 0) {
-      const conflictingStudents = existingEnrollments.map(
-        (e) => e.student.student_no,
-      );
-      throw new BadRequestException(
-        `Students already have active enrollments in this academic year: ${conflictingStudents.join(', ')}`,
-      );
+      const conflictingStudents = existingEnrollments.map((e) => e.student.student_no);
+      throw new BadRequestException(`Students already have active enrollments in this academic year: ${conflictingStudents.join(', ')}`);
     }
 
     // Check for returning to same classroom definition in later years
@@ -635,12 +549,8 @@ export class ClassroomsService {
       include: { student: { select: { student_no: true } } },
     });
     if (priorSameClassEnrollments.length > 0) {
-      const conflictingStudents = priorSameClassEnrollments.map(
-        (e) => e.student.student_no,
-      );
-      throw new BadRequestException(
-        `Students cannot return to the same classroom in a later academic year: ${conflictingStudents.join(', ')}`,
-      );
+      const conflictingStudents = priorSameClassEnrollments.map((e) => e.student.student_no);
+      throw new BadRequestException(`Students cannot return to the same classroom in a later academic year: ${conflictingStudents.join(', ')}`);
     }
 
     // Create enrollments in a transaction
@@ -653,14 +563,10 @@ export class ClassroomsService {
           const effectiveStartDate = enrollment.startDate ?? new Date();
 
           if (year.start_date && effectiveStartDate < year.start_date) {
-            throw new BadRequestException(
-              'startDate must be within the academic year',
-            );
+            throw new BadRequestException('startDate must be within the academic year');
           }
           if (year.end_date && effectiveStartDate > year.end_date) {
-            throw new BadRequestException(
-              'startDate must be within the academic year',
-            );
+            throw new BadRequestException('startDate must be within the academic year');
           }
 
           const created = await tx.studentEnrollment.create({

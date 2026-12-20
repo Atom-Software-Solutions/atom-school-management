@@ -1,17 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  ForbiddenException,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Req,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query, Req, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
@@ -28,32 +15,20 @@ export class GradesController {
   constructor(private readonly resultsService: ResultsService) {}
 
   @Post()
-  create(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: CreateGradeDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  create(@Param('schoolId') schoolId: string, @Body() dto: CreateGradeDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.createGrade(schoolId, req.user.id, dto);
   }
 
   /** Enter or correct an assessment's marks: create, update, or clear (score null) */
   @Post('marks')
-  saveMarks(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: SaveMarksDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  saveMarks(@Param('schoolId') schoolId: string, @Body() dto: SaveMarksDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.saveMarks(schoolId, req.user.id, dto);
   }
 
   @Post('bulk')
-  bulkCreate(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: BulkCreateGradesDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  bulkCreate(@Param('schoolId') schoolId: string, @Body() dto: BulkCreateGradesDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.bulkCreateGrades(schoolId, req.user.id, dto);
   }
@@ -66,13 +41,7 @@ export class GradesController {
     @Query('termId') termId: string,
     @Req() req: any,
   ) {
-    return this.resultsService.getStudentResultsByIdentity(
-      schoolId,
-      req.user.id,
-      yearId,
-      termId,
-      identity,
-    );
+    return this.resultsService.getStudentResultsByIdentity(schoolId, req.user.id, yearId, termId, identity);
   }
 
   @Get(':id')
@@ -82,11 +51,7 @@ export class GradesController {
   }
 
   @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() dto: UpdateGradeDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  update(@Param('id') id: string, @Body() dto: UpdateGradeDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.updateGrade(id, req.user.id, dto);
   }
@@ -98,16 +63,8 @@ export class GradesController {
   }
 
   @Get()
-  async listGrades(
-    @Param('schoolId') schoolId: string,
-    @Query('assessmentId') assessmentId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async listGrades(@Param('schoolId') schoolId: string, @Query('assessmentId') assessmentId: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
-    return this.resultsService.listGradesForAssessment(
-      schoolId,
-      req.user.id,
-      assessmentId,
-    );
+    return this.resultsService.listGradesForAssessment(schoolId, req.user.id, assessmentId);
   }
 }

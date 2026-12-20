@@ -16,15 +16,9 @@ export class ReportCardsService {
     private readonly academicsService: AcademicsService,
     private readonly studentsService: StudentsService,
     private readonly prisma: PrismaService,
-  ) { }
+  ) {}
 
-  async getReportCardByIdentity(
-    schoolId: string,
-    userId: string,
-    yearId: string,
-    termId: string,
-    identity: string,
-  ) {
+  async getReportCardByIdentity(schoolId: string, userId: string, yearId: string, termId: string, identity: string) {
     // Fetch school info using the schoolId
     const school = await this.schoolsService.findOne(schoolId);
     if (!school) {
@@ -38,7 +32,7 @@ export class ReportCardsService {
     }
 
     // Find the term in the year's terms
-    const term = year.terms.find(t => t.id === termId);
+    const term = year.terms.find((t) => t.id === termId);
     if (!term) {
       throw new NotFoundException('Term not found in the specified year');
     }
@@ -81,12 +75,7 @@ export class ReportCardsService {
     const dates = `${startDate} – ${endDate}`;
 
     // Fetch actual subjects data for this student
-    const subjectsData = await this.fetchStudentSubjectsWithGrades(
-      student.id,
-      enrollment.classroom_definition_id,
-      yearId,
-      termId,
-    );
+    const subjectsData = await this.fetchStudentSubjectsWithGrades(student.id, enrollment.classroom_definition_id, yearId, termId);
 
     // Calculate summary statistics
     const summary = this.calculateSummary(subjectsData);
@@ -146,12 +135,7 @@ export class ReportCardsService {
   /**
    * Return the classroom definition level for a student enrollment (e.g. 'O-Level'|'A-Level')
    */
-  async getEnrollmentLevelByIdentity(
-    schoolId: string,
-    userId: string,
-    yearId: string,
-    identity: string,
-  ): Promise<string> {
+  async getEnrollmentLevelByIdentity(schoolId: string, userId: string, yearId: string, identity: string): Promise<string> {
     // Fetch the student (reuse existing helper/service)
     const student = await this.studentsService.findByIdentity(schoolId, identity, userId);
     if (!student) {
@@ -179,12 +163,7 @@ export class ReportCardsService {
   /**
    * Fetch all subjects with student grades for a specific classroom, year, and term
    */
-  private async fetchStudentSubjectsWithGrades(
-    studentId: string,
-    classroomDefinitionId: string,
-    yearId: string,
-    termId: string,
-  ) {
+  private async fetchStudentSubjectsWithGrades(studentId: string, classroomDefinitionId: string, yearId: string, termId: string) {
     // Get all assessments for this classroom, year, and term
     const assessments = await this.prisma.assessment.findMany({
       where: {
@@ -241,12 +220,12 @@ export class ReportCardsService {
 
       if (subjectGrades.length > 0) {
         // Build components array from individual grade records
-        const components = subjectGrades.map(g => {
+        const components = subjectGrades.map((g) => {
           const assessment = g.assessment || ({} as any);
           const component = assessment.component || ({} as any);
           const rawScore = Number(g.score);
           const pct = Number(g.percentage);
-          const value = assessment.type === 'CAT' ? rawScore : (Number.isFinite(pct) ? pct : rawScore);
+          const value = assessment.type === 'CAT' ? rawScore : Number.isFinite(pct) ? pct : rawScore;
           const weight = Number(assessment.weight) || undefined;
           const compScore = Number.isFinite(value) ? value : undefined;
           const compGrade = typeof compScore === 'number' ? this.calculateLetterGrade(compScore) : undefined;
@@ -261,12 +240,12 @@ export class ReportCardsService {
         });
 
         const assessments = subjectGrades
-          .map(g => {
+          .map((g) => {
             const assessment = g.assessment || ({} as any);
             const type = assessment.type;
             const rawScore = Number(g.score);
             const pct = Number(g.percentage);
-            const chosen = type === 'CAT' ? rawScore : (Number.isFinite(pct) ? pct : rawScore);
+            const chosen = type === 'CAT' ? rawScore : Number.isFinite(pct) ? pct : rawScore;
             const maxScore = Number(assessment.max_score ?? 100);
             return {
               type,
@@ -279,18 +258,17 @@ export class ReportCardsService {
         const cat = assessments.find((a) => a.type === 'CAT')?.score;
         const mot = assessments.find((a) => a.type === 'MIDTERM')?.score;
         const eot = assessments.find((a) => a.type === 'END_OF_TERM')?.score;
-        const motEot = typeof mot === 'number' && typeof eot === 'number'
-          ? Math.round(((mot + eot) / 2) * 10) / 10
-          : mot ?? eot;
+        const motEot = typeof mot === 'number' && typeof eot === 'number' ? Math.round(((mot + eot) / 2) * 10) / 10 : (mot ?? eot);
 
         // CAT + mean of MOT/EOT, else the weighted average: shared with the class positions
         const finalScore = subjectFinalScore(subjectGrades as ScoredGrade[]);
 
         // Determine total credits for the subject (sum of assessment weights if present, fallback to count)
-        const totalCredits = subjectGrades.reduce((sum, g) => {
-          const w = Number(g.assessment?.weight) || 0;
-          return sum + w;
-        }, 0) || subjectGrades.length;
+        const totalCredits =
+          subjectGrades.reduce((sum, g) => {
+            const w = Number(g.assessment?.weight) || 0;
+            return sum + w;
+          }, 0) || subjectGrades.length;
 
         subjects.push({
           name: data.subject.name,
@@ -361,14 +339,16 @@ export class ReportCardsService {
    * out exactly as on the card (mean of subject scores).
    */
   private async placementFor(
-    enrollment: { student_id: string; classroom_definition_id: string; classroom_definition: { id: string; name: string; parent_id: string | null; stream_name: string | null } },
+    enrollment: {
+      student_id: string;
+      classroom_definition_id: string;
+      classroom_definition: { id: string; name: string; parent_id: string | null; stream_name: string | null };
+    },
     yearId: string,
     termId: string,
   ): Promise<{ className: string; stream: string | null; streamPosition: Position | null; classPosition: Position | null }> {
     const own = enrollment.classroom_definition;
-    const parent = own.parent_id
-      ? await this.prisma.classroomDefinition.findUnique({ where: { id: own.parent_id }, select: { id: true, name: true } })
-      : null;
+    const parent = own.parent_id ? await this.prisma.classroomDefinition.findUnique({ where: { id: own.parent_id }, select: { id: true, name: true } }) : null;
     const classIds = parent
       ? (await this.prisma.classroomDefinition.findMany({ where: { parent_id: parent.id }, select: { id: true } })).map((c) => c.id)
       : [own.id];
@@ -393,9 +373,7 @@ export class ReportCardsService {
     }
     const averageOf = (id: string) => studentAverage(byStudent.get(id) ?? new Map());
     const classAvgs = new Map(classmates.map((c) => [c.student_id, averageOf(c.student_id)] as const));
-    const streamAvgs = new Map(
-      classmates.filter((c) => c.classroom_definition_id === own.id).map((c) => [c.student_id, averageOf(c.student_id)] as const),
-    );
+    const streamAvgs = new Map(classmates.filter((c) => c.classroom_definition_id === own.id).map((c) => [c.student_id, averageOf(c.student_id)] as const));
 
     return {
       className: parent?.name ?? own.name,
@@ -456,18 +434,19 @@ export class ReportCardsService {
     const totalCredits = subjectsData.reduce((sum, s) => sum + s.credits, 0);
 
     // Calculate GPA (assuming 4-point scale: A+ = 4.0, A = 3.9, etc.)
-    const gpaValue = subjectsData.reduce((sum, s) => {
-      const gradePoints = {
-        'A+': 4.0,
-        'A': 3.9,
-        'B+': 3.7,
-        'B': 3.5,
-        'C': 3.0,
-        'D': 2.0,
-        'F': 0.0,
-      };
-      return sum + (gradePoints[s.grade] || 0);
-    }, 0) / subjectsData.length;
+    const gpaValue =
+      subjectsData.reduce((sum, s) => {
+        const gradePoints = {
+          'A+': 4.0,
+          A: 3.9,
+          'B+': 3.7,
+          B: 3.5,
+          C: 3.0,
+          D: 2.0,
+          F: 0.0,
+        };
+        return sum + (gradePoints[s.grade] || 0);
+      }, 0) / subjectsData.length;
 
     // Determine division based on average
     const divisionLabel = division(average);

@@ -1,13 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
 import { AssistantService, type ChatEvent } from './assistant.service';
-import {
-  buildSystemPrompt,
-  parseTicketInput,
-  toApiHistory,
-  conversationTitle,
-  MESSAGES_PER_HOUR,
-} from './prompt';
+import { buildSystemPrompt, parseTicketInput, toApiHistory, conversationTitle, MESSAGES_PER_HOUR } from './prompt';
 import type { HelpIndex } from './help-articles';
 
 const index: HelpIndex = {
@@ -61,9 +55,7 @@ describe('toApiHistory', () => {
 
 /** A fake stream: yields text deltas, then resolves the final message. */
 function fakeStream(msg: Partial<Anthropic.Message> & { content: any[] }) {
-  const deltas = msg.content
-    .filter((b) => b.type === 'text')
-    .map((b) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: b.text } }));
+  const deltas = msg.content.filter((b) => b.type === 'text').map((b) => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: b.text } }));
   return {
     async *[Symbol.asyncIterator]() {
       yield* deltas;
@@ -94,11 +86,18 @@ function setup(turns: any[] | Error) {
     school: { findUnique: jest.fn(async () => ({ name: 'Kira High' })) },
   };
   const tickets: any = { create: jest.fn(async () => ({ number: 1042 })) };
-  const service = new AssistantService(prisma, tickets, { get: () => 'key' } as any, { assertChatQuestionAllowed: jest.fn().mockResolvedValue(undefined) } as any, { notifySoon: jest.fn() } as any);
+  const service = new AssistantService(
+    prisma,
+    tickets,
+    { get: () => 'key' } as any,
+    { assertChatQuestionAllowed: jest.fn().mockResolvedValue(undefined) } as any,
+    { notifySoon: jest.fn() } as any,
+  );
   const stream = jest.fn();
-  if (turns instanceof Error) stream.mockImplementation(() => {
-    throw turns;
-  });
+  if (turns instanceof Error)
+    stream.mockImplementation(() => {
+      throw turns;
+    });
   else for (const t of turns) stream.mockImplementationOnce(() => fakeStream(t));
   service.setClient({ messages: { stream } } as any);
   return { service, prisma, tickets, stream };
@@ -110,18 +109,14 @@ describe('AssistantService', () => {
   it('refuses non-staff and users without a school', async () => {
     const { service } = setup([]);
     await expect(service.startConversation({ ...teacher, role: 'PARENT' })).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(service.startConversation({ ...teacher, role: 'SUPER_ADMIN', schoolId: null })).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(service.startConversation({ ...teacher, role: 'SUPER_ADMIN', schoolId: null })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it("only finds your own conversations in the school you're acting in", async () => {
     const { service, prisma } = setup([]);
     prisma.chatConversation.findFirst.mockResolvedValue(null);
     await expect(service.getMessages(teacher, 'c-other')).rejects.toBeInstanceOf(NotFoundException);
-    expect(prisma.chatConversation.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'c-other', user_id: 'u-1', school_id: 's-1' } }),
-    );
+    expect(prisma.chatConversation.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'c-other', user_id: 'u-1', school_id: 's-1' } }));
     await service.listConversations(teacher);
     expect(prisma.chatConversation.findMany.mock.calls[0][0].where).toEqual({ user_id: 'u-1', school_id: 's-1' });
   });

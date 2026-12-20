@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpException,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, NotFoundException } from '@nestjs/common';
 
 /** Prisma's error classes, matched by name so this works with any generated client. */
 const PRISMA_ERROR_NAMES = new Set([
@@ -33,9 +28,7 @@ export function clientErrorFor(err: unknown): HttpException | null {
     case 'P2002': {
       const target = err.meta?.target;
       const field = Array.isArray(target) ? target[0] : typeof target === 'string' ? target : undefined;
-      return new ConflictException(
-        field ? `A record with this ${String(field).replace(/_/g, ' ')} already exists` : 'This record already exists',
-      );
+      return new ConflictException(field ? `A record with this ${String(field).replace(/_/g, ' ')} already exists` : 'This record already exists');
     }
     case 'P2025':
       return new NotFoundException('Record not found');

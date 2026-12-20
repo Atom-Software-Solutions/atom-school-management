@@ -29,7 +29,9 @@ describe('time on Atom', () => {
   });
 
   it('device labels', () => {
-    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36')).toBe('Chrome on Windows');
+    expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36')).toBe(
+      'Chrome on Windows',
+    );
     expect(deviceLabel('Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')).toBe('Chrome on Android');
     expect(deviceLabel(null)).toBe('Unknown device');
   });
@@ -47,7 +49,9 @@ describe('unusual sign-ins', () => {
   });
 
   it('flags a sign-in from a country not seen before; not when there is no earlier location', () => {
-    expect(flagsFor([at(1, 'Nairobi, KE'), at(48, 'Kampala, UG'), at(96, 'Mbarara, UG')], [], now, countryOf)).toEqual([{ kind: 'NEW_COUNTRY', country: 'KE' }]);
+    expect(flagsFor([at(1, 'Nairobi, KE'), at(48, 'Kampala, UG'), at(96, 'Mbarara, UG')], [], now, countryOf)).toEqual([
+      { kind: 'NEW_COUNTRY', country: 'KE' },
+    ]);
     expect(flagsFor([at(1, 'Entebbe, UG'), at(48, 'Kampala, UG')], [], now, countryOf)).toEqual([]);
     expect(flagsFor([at(1, 'Nairobi, KE'), at(48, null)], [], now, countryOf)).toEqual([]);
   });

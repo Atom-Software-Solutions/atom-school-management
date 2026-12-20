@@ -3,20 +3,10 @@
  */
 
 /** Fields that define what was billed; frozen once any non-draft invoice references the structure. */
-export const LOCKED_WHEN_INVOICED = [
-  'academic_year_id',
-  'term_template_item_id',
-  'classroom_definition_id',
-  'fee_category_id',
-  'amount',
-  'frequency',
-] as const;
+export const LOCKED_WHEN_INVOICED = ['academic_year_id', 'term_template_item_id', 'classroom_definition_id', 'fee_category_id', 'amount', 'frequency'] as const;
 
 /** Returns the locked fields the update tries to change (normalising Decimal/strings/nulls). */
-export function lockedFieldChanges(
-  current: Record<string, unknown>,
-  update: Record<string, unknown>,
-): string[] {
+export function lockedFieldChanges(current: Record<string, unknown>, update: Record<string, unknown>): string[] {
   const norm = (v: unknown) => {
     if (v === undefined) return undefined;
     if (v === null || v === '') return null;

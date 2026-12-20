@@ -27,11 +27,22 @@ describe('year-end class steps', () => {
 
   describe('streams', () => {
     const st = (id: string, parent: string, ordinal: number, stream: string, is_archived = false) => ({
-      id, name: `${parent} ${stream}`, ordinal, level: 'O-Level', is_archived, parent_id: parent, stream_name: stream,
+      id,
+      name: `${parent} ${stream}`,
+      ordinal,
+      level: 'O-Level',
+      is_archived,
+      parent_id: parent,
+      stream_name: stream,
     });
     const classes = [
-      c('S2', 2, 'O-Level'), st('S2E', 'S2', 2, 'East'), st('S2N', 'S2', 2, 'North'),
-      c('S3', 3, 'O-Level'), st('S3W', 'S3', 3, 'West'), st('S3E', 'S3', 3, 'East'), st('S3X', 'S3', 3, 'Old', true),
+      c('S2', 2, 'O-Level'),
+      st('S2E', 'S2', 2, 'East'),
+      st('S2N', 'S2', 2, 'North'),
+      c('S3', 3, 'O-Level'),
+      st('S3W', 'S3', 3, 'West'),
+      st('S3E', 'S3', 3, 'East'),
+      st('S3X', 'S3', 3, 'Old', true),
       c('S4', 4, 'O-Level'),
     ];
 

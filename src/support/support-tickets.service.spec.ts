@@ -22,7 +22,12 @@ describe('SupportTicketsService', () => {
     created_at: new Date(),
     school: { name: 'Kira' },
     user: { first_name: 'Ann', last_name: 'B', email: 'ann@x.com', deleted_at: null },
-    conversation: { messages: [{ role: 'ASSISTANT', content: 'a' }, { role: 'USER', content: 'q' }] },
+    conversation: {
+      messages: [
+        { role: 'ASSISTANT', content: 'a' },
+        { role: 'USER', content: 'q' },
+      ],
+    },
   };
   function setup(emailFails = false) {
     const prisma: any = {
@@ -66,9 +71,7 @@ describe('SupportTicketsService', () => {
 
   it('only support can update; the user is emailed for public replies only', async () => {
     const { service, email } = setup();
-    await expect(service.update({ id: 'a', role: 'SCHOOL_ADMIN', schoolId: 's1' }, 'k1', { status: 'RESOLVED' })).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(service.update({ id: 'a', role: 'SCHOOL_ADMIN', schoolId: 's1' }, 'k1', { status: 'RESOLVED' })).rejects.toBeInstanceOf(ForbiddenException);
     await service.update({ id: 'sa', role: 'SUPER_ADMIN', schoolId: null }, 'k1', { reply: 'note', internal: true });
     expect(email.sendEmail).not.toHaveBeenCalled();
     await service.update({ id: 'sa', role: 'SUPER_ADMIN', schoolId: null }, 'k1', { reply: 'Fixed', status: 'RESOLVED' });

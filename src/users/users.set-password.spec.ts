@@ -3,7 +3,7 @@ import { UsersService } from './users.service';
 function setup(target: any = null) {
   const prisma: any = {
     user: {
-      findUnique: jest.fn((args) => Promise.resolve(args.where.email ? null : target ?? { id: 'actor', role: 'SCHOOL_ADMIN' })),
+      findUnique: jest.fn((args) => Promise.resolve(args.where.email ? null : (target ?? { id: 'actor', role: 'SCHOOL_ADMIN' }))),
       create: jest.fn().mockResolvedValue({ id: 'new-user', email: 'ann@x.com', first_name: 'Ann' }),
       update: jest.fn().mockResolvedValue({}),
     },

@@ -1,6 +1,12 @@
 import { PromotionsService } from './promotions.service';
 
-const year = (id: string, start: string) => ({ id, school_id: 'sch', name: id, start_date: new Date(start), end_date: new Date(start.replace('-01-', '-12-')) });
+const year = (id: string, start: string) => ({
+  id,
+  school_id: 'sch',
+  name: id,
+  start_date: new Date(start),
+  end_date: new Date(start.replace('-01-', '-12-')),
+});
 const classes = [
   { id: 'S4', name: 'Senior 4', ordinal: 4, level: 'O-Level', is_archived: false },
   { id: 'S5', name: 'Senior 5', ordinal: 5, level: 'A-Level', is_archived: false },
@@ -47,14 +53,24 @@ describe('year-end promotion of Senior 4 (end of O-Level)', () => {
 
   it('a class where everyone completes needs no new year', async () => {
     const { service } = setup();
-    const r = await service.apply('sch', 'admin', { fromYearId: 'y26', fromDefinitionId: 'S4', actionDate: '2026-12-15T00:00:00Z', decisions: [{ studentId: 'st1', action: 'COMPLETE' }] });
+    const r = await service.apply('sch', 'admin', {
+      fromYearId: 'y26',
+      fromDefinitionId: 'S4',
+      actionDate: '2026-12-15T00:00:00Z',
+      decisions: [{ studentId: 'st1', action: 'COMPLETE' }],
+    });
     expect(r.done).toBe(1);
   });
 
   it('promoting or retaining needs a later year', async () => {
     const { service } = setup();
     await expect(
-      service.apply('sch', 'admin', { fromYearId: 'y26', fromDefinitionId: 'S4', actionDate: '2026-12-15T00:00:00Z', decisions: [{ studentId: 'st2', action: 'RETAIN' }] }),
+      service.apply('sch', 'admin', {
+        fromYearId: 'y26',
+        fromDefinitionId: 'S4',
+        actionDate: '2026-12-15T00:00:00Z',
+        decisions: [{ studentId: 'st2', action: 'RETAIN' }],
+      }),
     ).rejects.toThrow(/Choose the academic year/);
   });
 });
@@ -63,7 +79,13 @@ describe('safety: dates, batches and undo', () => {
   it('a date outside the new year is refused once, before anyone is moved', async () => {
     const { service, students } = setup();
     await expect(
-      service.apply('sch', 'admin', { fromYearId: 'y26', fromDefinitionId: 'S4', toYearId: 'y27', actionDate: '2026-12-15T00:00:00Z', decisions: [{ studentId: 'st2', action: 'RETAIN' }] }),
+      service.apply('sch', 'admin', {
+        fromYearId: 'y26',
+        fromDefinitionId: 'S4',
+        toYearId: 'y27',
+        actionDate: '2026-12-15T00:00:00Z',
+        decisions: [{ studentId: 'st2', action: 'RETAIN' }],
+      }),
     ).rejects.toThrow(/must be within y27/);
     expect(students.retainStudent).not.toHaveBeenCalled();
   });
@@ -74,7 +96,13 @@ describe('safety: dates, batches and undo', () => {
     (service as any).prisma.studentEnrollment.findMany.mockResolvedValue(many);
     students.retainStudent.mockImplementation(async (id: string) => ({ retainedTo: { id: `new-${id}` } }));
     const decisions = many.map((m) => ({ studentId: m.student.id, action: 'RETAIN' as const }));
-    const r = await service.apply('sch', 'admin', { fromYearId: 'y26', fromDefinitionId: 'S4', toYearId: 'y27', actionDate: '2027-01-15T00:00:00Z', decisions: [...decisions, decisions[0]] });
+    const r = await service.apply('sch', 'admin', {
+      fromYearId: 'y26',
+      fromDefinitionId: 'S4',
+      toYearId: 'y27',
+      actionDate: '2027-01-15T00:00:00Z',
+      decisions: [...decisions, decisions[0]],
+    });
     expect(r.done).toBe(20);
     expect(students.retainStudent).toHaveBeenCalledTimes(20);
     expect(r.results[3]).toMatchObject({ fromEnrollmentId: 'e3', toEnrollmentId: 'new-st3' });
@@ -84,7 +112,11 @@ describe('safety: dates, batches and undo', () => {
     const tx = { studentEnrollment: { delete: jest.fn(), update: jest.fn() }, placementEvent: { updateMany: jest.fn() } };
     const prisma: any = {
       studentEnrollment: {
-        findUnique: jest.fn(async ({ where }) => (where.id === 'old' ? { id: 'old', student_id: 'st1', academic_year_id: 'y26', student: { school_id: 'sch', first_name: 'Ann', last_name: 'Kato' }, ...from } : to)),
+        findUnique: jest.fn(async ({ where }) =>
+          where.id === 'old'
+            ? { id: 'old', student_id: 'st1', academic_year_id: 'y26', student: { school_id: 'sch', first_name: 'Ann', last_name: 'Kato' }, ...from }
+            : to,
+        ),
         findFirst: jest.fn().mockResolvedValue(clash),
       },
       $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),

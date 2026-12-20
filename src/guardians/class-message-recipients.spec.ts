@@ -2,7 +2,14 @@ import { classRecipients, mapLimited, type ClassStudent } from './class-message-
 
 const g = (id: string, email: string | null) => ({ id, first_name: id.toUpperCase(), last_name: 'P', email });
 const students: ClassStudent[] = [
-  { id: 's1', name: 'Amos', guardians: [{ is_primary: true, guardian: g('mum', 'mum@x.ug') }, { is_primary: false, guardian: g('dad', 'dad@x.ug') }] },
+  {
+    id: 's1',
+    name: 'Amos',
+    guardians: [
+      { is_primary: true, guardian: g('mum', 'mum@x.ug') },
+      { is_primary: false, guardian: g('dad', 'dad@x.ug') },
+    ],
+  },
   // A sibling with the same primary guardian
   { id: 's2', name: 'Bella', guardians: [{ is_primary: true, guardian: g('mum', 'mum@x.ug') }] },
   { id: 's3', name: 'Cato', guardians: [] },
@@ -13,7 +20,17 @@ const students: ClassStudent[] = [
 describe('classRecipients', () => {
   it('sends one message per primary guardian, covering siblings', () => {
     const { recipients, unreached } = classRecipients(students);
-    expect(recipients).toEqual([{ guardianId: 'mum', name: 'MUM P', email: 'mum@x.ug', students: [{ id: 's1', name: 'Amos' }, { id: 's2', name: 'Bella' }] }]);
+    expect(recipients).toEqual([
+      {
+        guardianId: 'mum',
+        name: 'MUM P',
+        email: 'mum@x.ug',
+        students: [
+          { id: 's1', name: 'Amos' },
+          { id: 's2', name: 'Bella' },
+        ],
+      },
+    ]);
     expect(unreached).toEqual([
       { studentId: 's3', name: 'Cato', reason: 'No guardians' },
       { studentId: 's4', name: 'Dora', reason: 'No primary guardian' },

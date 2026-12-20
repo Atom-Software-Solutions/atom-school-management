@@ -86,16 +86,12 @@ export function parseTicketInput(input: unknown): TicketToolInput | null {
   const { subject, description, category } = input as Record<string, unknown>;
   if (typeof subject !== 'string' || !subject.trim()) return null;
   if (typeof description !== 'string' || !description.trim()) return null;
-  const cat = (TICKET_CATEGORIES as readonly string[]).includes(category as string)
-    ? (category as TicketToolInput['category'])
-    : 'OTHER';
+  const cat = (TICKET_CATEGORIES as readonly string[]).includes(category as string) ? (category as TicketToolInput['category']) : 'OTHER';
   return { subject: subject.trim().slice(0, 200), description: description.trim().slice(0, 5000), category: cat };
 }
 
 /** Conversation history as API messages: text only, alternating, starting with the user. */
-export function toApiHistory(
-  rows: { role: 'USER' | 'ASSISTANT'; content: string }[],
-): Anthropic.MessageParam[] {
+export function toApiHistory(rows: { role: 'USER' | 'ASSISTANT'; content: string }[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
   for (const r of rows) {
     if (!r.content.trim()) continue;

@@ -36,12 +36,7 @@ export const chatRetentionCutoff = (now: Date = new Date()) => addMonths(now, -C
  * Why removing `targetId` from a school must be refused, or null if it's allowed.
  * `activeAdminIds` = ids of the school's active, non-deleted SCHOOL_ADMIN members.
  */
-export function removalBlockReason(params: {
-  actorId: string;
-  targetId: string;
-  targetRole: string;
-  activeAdminIds: string[];
-}): string | null {
+export function removalBlockReason(params: { actorId: string; targetId: string; targetRole: string; activeAdminIds: string[] }): string | null {
   if (params.actorId === params.targetId) {
     return "You can't remove yourself from the school. Ask another admin to do it.";
   }

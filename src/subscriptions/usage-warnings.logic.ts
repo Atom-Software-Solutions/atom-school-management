@@ -17,10 +17,7 @@ export function warningLevel(used: number, limit: number | null): 80 | 100 | nul
 }
 
 /** The warnings that apply now: message credits from this month's allowance, and Ask Atom questions. */
-export function currentWarnings(v: {
-  credits: { allowance: number; used: number };
-  chat: { used: number; limit: number | null };
-}): UsageWarning[] {
+export function currentWarnings(v: { credits: { allowance: number; used: number }; chat: { used: number; limit: number | null } }): UsageWarning[] {
   const out: UsageWarning[] = [];
   const c = warningLevel(v.credits.used, v.credits.allowance);
   if (c) out.push({ kind: 'CREDITS', level: c, used: v.credits.used, limit: v.credits.allowance });
@@ -43,24 +40,33 @@ export function warningEmail(
   let body: string;
   if (w.kind === 'CREDITS' && w.level === 80) {
     subject = `${v.school} has used 80% of this month's message credits`;
-    body = p(`${v.school} has used ${n(w.used)} of this month's ${n(w.limit)} message credits. They reset on ${v.resetsOn}.`) +
-      p(`When they run out, SMS and WhatsApp messages stop until the reset${v.hasTopup ? ', or until your bought credits are used' : ''}. Email messages are always free.`);
+    body =
+      p(`${v.school} has used ${n(w.used)} of this month's ${n(w.limit)} message credits. They reset on ${v.resetsOn}.`) +
+      p(
+        `When they run out, SMS and WhatsApp messages stop until the reset${v.hasTopup ? ', or until your bought credits are used' : ''}. Email messages are always free.`,
+      );
   } else if (w.kind === 'CREDITS') {
     subject = `${v.school} has used all of this month's message credits`;
-    body = p(`${v.school} has used all ${n(w.limit)} of this month's message credits. They reset on ${v.resetsOn}.`) +
-      p(v.hasTopup
-        ? 'SMS and WhatsApp messages now use your bought credits.'
-        : 'SMS and WhatsApp messages can\'t be sent until then. Email messages still send, and everything else in Atom keeps working.');
+    body =
+      p(`${v.school} has used all ${n(w.limit)} of this month's message credits. They reset on ${v.resetsOn}.`) +
+      p(
+        v.hasTopup
+          ? 'SMS and WhatsApp messages now use your bought credits.'
+          : "SMS and WhatsApp messages can't be sent until then. Email messages still send, and everything else in Atom keeps working.",
+      );
   } else if (w.level === 80) {
     subject = `${v.school} has used 80% of this month's Ask Atom questions`;
     body = p(`Your staff have asked ${n(w.used)} of this month's ${n(w.limit)} Ask Atom questions. They reset on ${v.resetsOn}.`);
   } else {
     subject = `${v.school} has used all of this month's Ask Atom questions`;
-    body = p(`Your staff have asked all ${n(w.limit)} of this month's Ask Atom questions, so Ask Atom will answer again on ${v.resetsOn}. Support tickets still work.`);
+    body = p(
+      `Your staff have asked all ${n(w.limit)} of this month's Ask Atom questions, so Ask Atom will answer again on ${v.resetsOn}. Support tickets still work.`,
+    );
   }
   const html =
     `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px">` +
-    p(`Hello ${v.firstName},`) + body +
+    p(`Hello ${v.firstName},`) +
+    body +
     p(`A School Admin can see the plan and usage in Atom${link}, or reply to this email and we'll help with a bigger plan.`) +
     `</div>`;
   return { subject, html };

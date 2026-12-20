@@ -1,9 +1,4 @@
-import {
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -34,8 +29,7 @@ export interface CreateTicketInput {
   source?: 'CHAT' | 'MANUAL';
 }
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Who can see a ticket: support sees all; school admins see their school's; others their own. */
 export function ticketVisibilityWhere(actor: TicketActor): Record<string, unknown> {
@@ -92,14 +86,9 @@ export class SupportTicketsService {
 
     const transcript = (t.conversation?.messages ?? [])
       .reverse()
-      .map(
-        (m) =>
-          `<p style="margin:6px 0"><b>${m.role === 'USER' ? 'User' : 'Atom'}:</b> ${escapeHtml(m.content).replace(/\n/g, '<br>')}</p>`,
-      )
+      .map((m) => `<p style="margin:6px 0"><b>${m.role === 'USER' ? 'User' : 'Atom'}:</b> ${escapeHtml(m.content).replace(/\n/g, '<br>')}</p>`)
       .join('');
-    const who = t.user
-      ? `${escapeHtml(`${t.user.first_name} ${t.user.last_name}`)} &lt;${escapeHtml(t.user.email)}&gt;`
-      : 'Unknown user';
+    const who = t.user ? `${escapeHtml(`${t.user.first_name} ${t.user.last_name}`)} &lt;${escapeHtml(t.user.email)}&gt;` : 'Unknown user';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 700px;">
         <h2>Support ticket #${t.number}: ${escapeHtml(t.subject)}</h2>
@@ -168,11 +157,7 @@ export class SupportTicketsService {
   }
 
   /** Support updates the status and/or replies; the person who opened it is emailed (not for internal notes). */
-  async update(
-    actor: TicketActor,
-    id: string,
-    changes: { status?: TicketStatus; reply?: string; internal?: boolean },
-  ) {
+  async update(actor: TicketActor, id: string, changes: { status?: TicketStatus; reply?: string; internal?: boolean }) {
     if (actor.role !== 'SUPER_ADMIN') throw new ForbiddenException('Only Atom support can update tickets');
     const ticket = await this.prisma.supportTicket.findUnique({
       where: { id },

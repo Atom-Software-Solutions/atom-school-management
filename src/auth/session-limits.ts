@@ -18,10 +18,7 @@ export const SESSION_END_MESSAGES: Record<SessionEndReason, string> = {
 };
 
 /** Why this sign-in has ended, or null while it's still within both limits. */
-export function sessionLimitReached(
-  s: { authTime: Date; lastActiveAt: Date },
-  now: Date,
-): SessionEndReason | null {
+export function sessionLimitReached(s: { authTime: Date; lastActiveAt: Date }, now: Date): SessionEndReason | null {
   if (now.getTime() - s.authTime.getTime() >= SESSION_LIMIT_MS) return 'SESSION_LIMIT';
   if (now.getTime() - s.lastActiveAt.getTime() >= IDLE_LIMIT_MS) return 'IDLE_TIMEOUT';
   return null;

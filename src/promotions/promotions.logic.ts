@@ -47,15 +47,14 @@ export function nextStep(classes: ClassStep[], fromId: string): Step {
   if (!next) return { outcome: 'COMPLETE', next: null, targets: [], defaultTarget: null };
   const streams = activeStreamsOf(classes, next.id);
   if (!streams.length) return { outcome: 'PROMOTE', next, targets: [next], defaultTarget: next };
-  const same = from.stream_name
-    ? streams.find((s) => (s.stream_name ?? '').toLowerCase() === from.stream_name!.toLowerCase()) ?? null
-    : null;
+  const same = from.stream_name ? (streams.find((s) => (s.stream_name ?? '').toLowerCase() === from.stream_name!.toLowerCase()) ?? null) : null;
   return { outcome: 'PROMOTE', next, targets: streams, defaultTarget: same };
 }
 
 /** Why a decision can't be used for this class, or null when it's fine. */
 export function decisionProblem(decision: Decision, outcome: Outcome, className: string): string | null {
-  if (decision === 'PROMOTE' && outcome === 'COMPLETE') return `${className} is the last class of its level, so students complete it instead of being promoted.`;
+  if (decision === 'PROMOTE' && outcome === 'COMPLETE')
+    return `${className} is the last class of its level, so students complete it instead of being promoted.`;
   if (decision === 'COMPLETE' && outcome === 'PROMOTE') return `Students only complete at the last class of a level; ${className} promotes to the next class.`;
   return null;
 }

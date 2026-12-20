@@ -1,24 +1,5 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  Request,
-  ForbiddenException,
-  BadRequestException,
-  ValidationPipe,
-} from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
-} from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ForbiddenException, BadRequestException, ValidationPipe } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { SchoolsService } from './schools.service';
 import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.service';
 import { DeletionReasonDto } from '../account-lifecycle/dto/lifecycle.dto';
@@ -36,7 +17,7 @@ export class SchoolsController {
   constructor(
     private readonly schoolsService: SchoolsService,
     private readonly lifecycle: AccountLifecycleService,
-  ) { }
+  ) {}
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
@@ -49,8 +30,7 @@ export class SchoolsController {
   })
   @ApiResponse({
     status: 400,
-    description:
-      'Bad request - validation error (e.g., missing required fields such as name, code, or email)',
+    description: 'Bad request - validation error (e.g., missing required fields such as name, code, or email)',
   })
   @ApiResponse({
     status: 401,
@@ -60,20 +40,13 @@ export class SchoolsController {
     status: 403,
     description: 'Forbidden - only SCHOOL_ADMIN users can create schools',
   })
-  create(
-    @Body() createSchoolDto: CreateSchoolDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  create(@Body() createSchoolDto: CreateSchoolDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) {
       // This is an extra safety net; normally JwtAuthGuard will already reject the request.
-      throw new ForbiddenException(
-        'Authentication required to create a school. Please provide a valid Bearer token.',
-      );
+      throw new ForbiddenException('Authentication required to create a school. Please provide a valid Bearer token.');
     }
     if (req.user.role !== 'SCHOOL_ADMIN') {
-      throw new ForbiddenException(
-        'Only SCHOOL_ADMIN users can create schools',
-      );
+      throw new ForbiddenException('Only SCHOOL_ADMIN users can create schools');
     }
 
     const creatorUserId = req.user.id;
@@ -122,18 +95,12 @@ export class SchoolsController {
     if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.findIfAdmin(id, req.user.id);
     }
-    throw new ForbiddenException(
-      'Insufficient permissions to view this school',
-    );
+    throw new ForbiddenException('Insufficient permissions to view this school');
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  update(
-    @Param('id') id: string,
-    @Body() updateSchoolDto: UpdateSchoolDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  update(@Param('id') id: string, @Body() updateSchoolDto: UpdateSchoolDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     if (updateSchoolDto.logoUrl !== undefined) {
       // Only this school's own uploaded logo (or empty, to remove it)
@@ -145,15 +112,9 @@ export class SchoolsController {
       return this.schoolsService.update(id, updateSchoolDto);
     }
     if (userRole === 'SCHOOL_ADMIN') {
-      return this.schoolsService.updateIfAdmin(
-        id,
-        req.user.id,
-        updateSchoolDto,
-      );
+      return this.schoolsService.updateIfAdmin(id, req.user.id, updateSchoolDto);
     }
-    throw new ForbiddenException(
-      'Insufficient permissions to update this school',
-    );
+    throw new ForbiddenException('Insufficient permissions to update this school');
   }
 
   @Get(':id/settings')
@@ -167,33 +128,21 @@ export class SchoolsController {
     if (['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'].includes(userRole)) {
       return this.schoolsService.getSettingsIfAdmin(id, req.user.id);
     }
-    throw new ForbiddenException(
-      'Insufficient permissions to view school settings',
-    );
+    throw new ForbiddenException('Insufficient permissions to view school settings');
   }
 
   @Patch(':id/settings')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  updateSettings(
-    @Param('id') id: string,
-    @Body() updateSettingsDto: UpdateSettingsDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  updateSettings(@Param('id') id: string, @Body() updateSettingsDto: UpdateSettingsDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const userRole = req.user.role;
     if (userRole === 'SUPER_ADMIN') {
       return this.schoolsService.updateSettings(id, updateSettingsDto);
     }
     if (userRole === 'SCHOOL_ADMIN') {
-      return this.schoolsService.updateSettingsIfAdmin(
-        id,
-        req.user.id,
-        updateSettingsDto,
-      );
+      return this.schoolsService.updateSettingsIfAdmin(id, req.user.id, updateSettingsDto);
     }
-    throw new ForbiddenException(
-      'Insufficient permissions to update school settings',
-    );
+    throw new ForbiddenException('Insufficient permissions to update school settings');
   }
 
   @Delete(':id')

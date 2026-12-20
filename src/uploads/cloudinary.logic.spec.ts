@@ -7,7 +7,11 @@ const url = (path: string) => `https://res.cloudinary.com/demo-cloud/image/uploa
 describe('cloudinary config', () => {
   it('reads CLOUDINARY_URL or the three separate variables', () => {
     expect(cloudinaryConfig({ CLOUDINARY_URL: 'cloudinary://111:abc@my-cloud' })).toEqual({ apiKey: '111', apiSecret: 'abc', cloudName: 'my-cloud' });
-    expect(cloudinaryConfig({ CLOUDINARY_CLOUD_NAME: 'c', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's' })).toEqual({ cloudName: 'c', apiKey: 'k', apiSecret: 's' });
+    expect(cloudinaryConfig({ CLOUDINARY_CLOUD_NAME: 'c', CLOUDINARY_API_KEY: 'k', CLOUDINARY_API_SECRET: 's' })).toEqual({
+      cloudName: 'c',
+      apiKey: 'k',
+      apiSecret: 's',
+    });
     expect(cloudinaryConfig({ CLOUDINARY_CLOUD_NAME: 'c' })).toBeNull();
   });
 });

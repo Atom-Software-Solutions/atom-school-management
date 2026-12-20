@@ -26,9 +26,15 @@ export class GenerateInvoicesDto {
   @ApiProperty() @IsUUID() academic_year_id!: string;
   @ApiProperty() @IsUUID() term_template_item_id!: string;
   @ApiPropertyOptional({ description: 'Limit to one class' })
-  @IsOptional() @IsUUID() classroom_definition_id?: string;
+  @IsOptional()
+  @IsUUID()
+  classroom_definition_id?: string;
   @ApiPropertyOptional({ type: [String], description: 'Limit to these students' })
-  @IsOptional() @IsArray() @ArrayMaxSize(5000) @IsUUID('all', { each: true }) student_ids?: string[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @IsUUID('all', { each: true })
+  student_ids?: string[];
 }
 
 export class InvoiceLineInputDto {
@@ -54,7 +60,10 @@ export class CreateAdhocInvoiceDto {
   @ApiProperty({ example: '2026-03-01' }) @IsDateString() due_date!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) notes?: string;
   @ApiProperty({ type: [InvoiceLineInputDto] })
-  @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => InvoiceLineInputDto)
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => InvoiceLineInputDto)
   lines!: InvoiceLineInputDto[];
 }
 
@@ -62,7 +71,11 @@ export class UpdateDraftInvoiceDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() due_date?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) notes?: string | null;
   @ApiPropertyOptional({ type: [InvoiceLineInputDto], description: 'Replaces all lines' })
-  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => InvoiceLineInputDto)
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => InvoiceLineInputDto)
   lines?: InvoiceLineInputDto[];
 }
 

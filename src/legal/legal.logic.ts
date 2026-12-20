@@ -103,9 +103,7 @@ export function partyStatus(params: {
   for (const type of types) {
     const req = reqs.get(type);
     if (!req) continue;
-    const later = docs.filter(
-      (d) => d.type === type && effectiveDate(d) >= effectiveDate(req.required) && effectiveDate(d) <= now,
-    );
+    const later = docs.filter((d) => d.type === type && effectiveDate(d) >= effectiveDate(req.required) && effectiveDate(d) <= now);
     const accepted = later.filter((d) => acceptedIds.has(d.id));
     if (accepted.length === 0) {
       const effective = effectiveDate(req.required);
@@ -136,10 +134,8 @@ export function partyStatus(params: {
   return { outstanding, notices, blocked, deadline };
 }
 
-export const schoolStatus = (p: Omit<Parameters<typeof partyStatus>[0], 'types'>) =>
-  partyStatus({ ...p, types: SCHOOL_DOCUMENTS });
-export const userStatus = (p: Omit<Parameters<typeof partyStatus>[0], 'types'>) =>
-  partyStatus({ ...p, types: USER_DOCUMENTS });
+export const schoolStatus = (p: Omit<Parameters<typeof partyStatus>[0], 'types'>) => partyStatus({ ...p, types: SCHOOL_DOCUMENTS });
+export const userStatus = (p: Omit<Parameters<typeof partyStatus>[0], 'types'>) => partyStatus({ ...p, types: USER_DOCUMENTS });
 
 /**
  * Routes that stay open while terms are outstanding: signing in and out, the terms
@@ -153,11 +149,7 @@ export function isTermsExempt(path: string): boolean {
 }
 
 /** Acceptances must be for exactly the current versions of the given document types. */
-export function staleAcceptance(
-  types: LegalDocumentType[],
-  reqs: Map<LegalDocumentType, Requirement>,
-  documentIds: string[],
-): string | null {
+export function staleAcceptance(types: LegalDocumentType[], reqs: Map<LegalDocumentType, Requirement>, documentIds: string[]): string | null {
   const current = types.map((t) => reqs.get(t)?.current).filter((d): d is PublishedDoc => !!d);
   if (current.length === 0) return 'There are no terms to accept right now.';
   const given = new Set(documentIds);

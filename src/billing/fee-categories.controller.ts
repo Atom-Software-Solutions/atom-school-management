@@ -29,11 +29,7 @@ export class FeeCategoriesController {
   }
 
   @Post()
-  async create(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Body() dto: CreateFeeCategoryDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async create(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: CreateFeeCategoryDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.create(schoolId, dto);
   }
@@ -45,11 +41,7 @@ export class FeeCategoriesController {
   }
 
   @Get(':id')
-  async get(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.get(schoolId, id);
   }
@@ -66,21 +58,13 @@ export class FeeCategoriesController {
   }
 
   @Post(':id/deactivate')
-  async deactivate(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async deactivate(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.setActive(schoolId, id, false);
   }
 
   @Post(':id/activate')
-  async activate(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async activate(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.setActive(schoolId, id, true);
   }

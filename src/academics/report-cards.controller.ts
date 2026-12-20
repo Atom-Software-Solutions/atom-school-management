@@ -37,14 +37,10 @@ export class ReportCardsController {
     private readonly reportCardsService: ReportCardsService,
     private readonly reportCard2DataService: ReportCard2DataService,
     private readonly reportCard2PdfService: ReportCard2PdfService,
-  ) { }
+  ) {}
 
   @Post()
-  generate(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: GenerateReportCardDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  generate(@Param('schoolId') schoolId: string, @Body() dto: GenerateReportCardDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     return this.resultsService.generateReportCard(schoolId, req.user.id, dto);
   }
@@ -107,12 +103,7 @@ export class ReportCardsController {
   }
 
   @Get(':id/pdf')
-  async downloadPDF(
-    @Param('schoolId') schoolId: string,
-    @Param('id') id: string,
-    @Request() req: AuthenticatedRequest,
-    @Response() res: ExpressResponse,
-  ) {
+  async downloadPDF(@Param('schoolId') schoolId: string, @Param('id') id: string, @Request() req: AuthenticatedRequest, @Response() res: ExpressResponse) {
     if (!req.user) throw new ForbiddenException('Authentication required');
 
     // Get report card to verify it exists and user has access
@@ -161,24 +152,13 @@ export class ReportCardsController {
     if (!req.user) throw new ForbiddenException('Authentication required');
 
     // determine enrollment level
-    const level = await this.reportCardsService.getEnrollmentLevelByIdentity(
-      schoolId,
-      req.user.id,
-      yearId,
-      identity,
-    );
+    const level = await this.reportCardsService.getEnrollmentLevelByIdentity(schoolId, req.user.id, yearId, identity);
 
     console.log(`Determined enrollment level for identity ${identity}: ${level}`);
 
     if (level === 'O-Level') {
       // O-Level: use existing ReportCardsService + PdfGenerationService
-      const reportCardData = await this.reportCardsService.getReportCardByIdentity(
-        schoolId,
-        req.user.id,
-        yearId,
-        termId,
-        identity,
-      );
+      const reportCardData = await this.reportCardsService.getReportCardByIdentity(schoolId, req.user.id, yearId, termId, identity);
       const pdfData = this.transformReportCardDataToPDF(reportCardData);
       const pdfBuffer = await this.pdfGenerationService.generateReportCardPDF(pdfData);
 
@@ -191,13 +171,7 @@ export class ReportCardsController {
       });
     } else {
       // A-Level: use ReportCard2 pipeline
-      const pdfData = await this.reportCard2DataService.buildReportCard2Data(
-        schoolId,
-        identity,
-        yearId,
-        termId,
-        req,
-      );
+      const pdfData = await this.reportCard2DataService.buildReportCard2Data(schoolId, identity, yearId, termId, req);
       const pdfBuffer = await this.reportCard2PdfService.generateReportCard2PDF(pdfData);
 
       const safeStudentName = (pdfData.student?.name || 'student').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -213,12 +187,10 @@ export class ReportCardsController {
   // helper functions moved to src/academics/report-utils.ts
   private transformReportCardDataToPDF(reportCardData: any) {
     // Helper to round to 1 decimal place if value is a number
-    const round1 = (val: any) =>
-      typeof val === "number" ? Math.round(val * 10) / 10 : val;
+    const round1 = (val: any) => (typeof val === 'number' ? Math.round(val * 10) / 10 : val);
 
     // Helper to round to 2 decimal places if value is a number
-    const round2 = (val: any) =>
-      typeof val === "number" ? Math.round(val * 100) / 100 : val;
+    const round2 = (val: any) => (typeof val === 'number' ? Math.round(val * 100) / 100 : val);
 
     const studentName =
       reportCardData.student?.name ||
@@ -234,23 +206,24 @@ export class ReportCardsController {
     const subjects = (subjectsSource || []).map((s: any) => {
       const assessments = Array.isArray(s.assessments)
         ? s.assessments.map((a: any) => {
-          const parsedScore = parseNumeric(a.score);
-          const parsedMax = parseNumeric(a.max_score);
-          return {
-            type: a.type,
-            score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
-            max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
-          };
-        })
+            const parsedScore = parseNumeric(a.score);
+            const parsedMax = parseNumeric(a.max_score);
+            return {
+              type: a.type,
+              score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
+              max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
+            };
+          })
         : undefined;
 
       const cat = assessments?.find((a: any) => a.type === 'CAT')?.score ?? round1(parseNumeric(s.cat));
       const mot = assessments?.find((a: any) => a.type === 'MIDTERM')?.score ?? round1(parseNumeric(s.mot));
       const eot = assessments?.find((a: any) => a.type === 'END_OF_TERM')?.score ?? round1(parseNumeric(s.eot));
       const motEot = round1(computeMotEot({ assessments, mot, eot, motEot: s.motEot }));
-      const score = typeof cat === 'number' || typeof motEot === 'number'
-        ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
-        : round1(parseNumeric(s.score)) ?? undefined;
+      const score =
+        typeof cat === 'number' || typeof motEot === 'number'
+          ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
+          : (round1(parseNumeric(s.score)) ?? undefined);
 
       return {
         name: s.subject?.name || s.name || 'Unknown',
@@ -315,10 +288,7 @@ export class ReportCardsController {
     };
   }
 
-  private async sendReportCardPdf(
-    reportCard: any,
-    res: ExpressResponse,
-  ) {
+  private async sendReportCardPdf(reportCard: any, res: ExpressResponse) {
     try {
       const summary = reportCard.summary;
       // Allow top-level subjects when summary.subjects missing
@@ -330,33 +300,31 @@ export class ReportCardsController {
 
       const studentName =
         reportCard.student?.name ||
-        (reportCard.student?.first_name && reportCard.student?.last_name
-          ? `${reportCard.student.first_name} ${reportCard.student.last_name}`
-          : 'student');
+        (reportCard.student?.first_name && reportCard.student?.last_name ? `${reportCard.student.first_name} ${reportCard.student.last_name}` : 'student');
       const schoolName = reportCard.school?.name || 'School Report';
 
       const subjects = (subjectsSource || []).map((s: any) => {
         const assessments = Array.isArray(s.assessments)
           ? s.assessments.map((a: any) => {
-            const parsedScore = parseNumeric(a.score);
-            const parsedMax = parseNumeric(a.max_score);
-            return {
-              type: a.type,
-              score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
-              max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
-            };
-          })
+              const parsedScore = parseNumeric(a.score);
+              const parsedMax = parseNumeric(a.max_score);
+              return {
+                type: a.type,
+                score: a.type === 'CAT' ? (typeof a.score === 'number' ? a.score : parsedScore) : round1(parsedScore),
+                max_score: a.type === 'CAT' ? (typeof a.max_score === 'number' ? a.max_score : parsedMax) : round1(parsedMax),
+              };
+            })
           : undefined;
 
-        const cat = assessments?.find((a: any) => a.type === 'CAT')?.score ?? (typeof s.cat === 'number' ? Math.round(s.cat * 10) / 10 : s.cat ?? undefined);
-        const mot = assessments?.find((a: any) => a.type === 'MIDTERM')?.score ?? (typeof s.mot === 'number' ? Math.round(s.mot * 10) / 10 : s.mot ?? undefined);
-        const eot = assessments?.find((a: any) => a.type === 'END_OF_TERM')?.score ?? (typeof s.eot === 'number' ? Math.round(s.eot * 10) / 10 : s.eot ?? undefined);
-        const motEot = typeof s.motEot === 'number'
-          ? Math.round(s.motEot * 10) / 10
-          : computeMotEot({ assessments, mot, eot, motEot: s.motEot });
+        const cat = assessments?.find((a: any) => a.type === 'CAT')?.score ?? (typeof s.cat === 'number' ? Math.round(s.cat * 10) / 10 : (s.cat ?? undefined));
+        const mot =
+          assessments?.find((a: any) => a.type === 'MIDTERM')?.score ?? (typeof s.mot === 'number' ? Math.round(s.mot * 10) / 10 : (s.mot ?? undefined));
+        const eot =
+          assessments?.find((a: any) => a.type === 'END_OF_TERM')?.score ?? (typeof s.eot === 'number' ? Math.round(s.eot * 10) / 10 : (s.eot ?? undefined));
+        const motEot = typeof s.motEot === 'number' ? Math.round(s.motEot * 10) / 10 : computeMotEot({ assessments, mot, eot, motEot: s.motEot });
         const hasAssessments = Array.isArray(assessments) && assessments.length > 0;
         const score = hasAssessments
-          ? (typeof cat === 'number' || typeof motEot === 'number')
+          ? typeof cat === 'number' || typeof motEot === 'number'
             ? Math.round(((cat ?? 0) + (motEot ?? 0)) * 10) / 10
             : undefined
           : typeof s.score === 'number'
@@ -372,7 +340,7 @@ export class ReportCardsController {
           motEot,
           score,
           grade: s.grade ?? s.letterGrade ?? '',
-          credits: typeof s.credits === 'number' ? Math.round(s.credits * 10) / 10 : s.credits ?? 0,
+          credits: typeof s.credits === 'number' ? Math.round(s.credits * 10) / 10 : (s.credits ?? 0),
           remarks: s.remarks || '',
         };
       });
@@ -420,10 +388,7 @@ export class ReportCardsController {
       const fileName = `report-card-${safeStudentName}.pdf`;
 
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${fileName}"`,
-      );
+      res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
       res.setHeader('Content-Length', pdfBuffer.length);
 
       res.send(pdfBuffer);
@@ -431,9 +396,7 @@ export class ReportCardsController {
       if (error instanceof ForbiddenException) {
         throw error;
       }
-      throw new ForbiddenException(
-        `Failed to download PDF: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
+      throw new ForbiddenException(`Failed to download PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 }
