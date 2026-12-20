@@ -4,6 +4,11 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { GuardianMessage } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { IN_CLASS_NOW } from '../academics/enrollment-scope';
+import { classRecipients, mapLimited, type RecipientMode } from './class-message-recipients';
+
+/** How many emails go out at once for a class message */
+const CLASS_SEND_CONCURRENCY = 5;
 
 @Injectable()
 export class GuardianMessagesService {
@@ -265,5 +270,87 @@ export class GuardianMessagesService {
         }
         return message;
     }
-}
 
+    // ---- Messages to a whole class ----
+
+    /** The guardians a class message reaches, and the students it can't reach (with why). */
+    async previewClassMessage(schoolId: string, classId: string, mode: RecipientMode, adminUserId: string) {
+        await this.assertIsAdminOfSchool(schoolId, adminUserId);
+        const { className, students } = await this.studentsInClass(schoolId, classId);
+        return { className, studentCount: students.length, ...classRecipients(students, mode) };
+    }
+
+    /** Emails every recipient of a class message and records each one in their message history. */
+    async sendClassMessage(
+        schoolId: string,
+        data: { classId: string; mode: RecipientMode; subject: string; message: string; category?: string },
+        adminUserId: string,
+    ) {
+        await this.assertIsAdminOfSchool(schoolId, adminUserId);
+        const { className, students } = await this.studentsInClass(schoolId, data.classId);
+        const { recipients, unreached } = classRecipients(students, data.mode);
+        if (!recipients.length) {
+            throw new BadRequestException(`Nobody in ${className} can be reached: no guardian with an email address.`);
+        }
+
+        const results = await mapLimited(recipients, CLASS_SEND_CONCURRENCY, async (r) => {
+            const result = await this.sendEmailIfRequested('Email', r.email, data.subject, data.message);
+            await this.prisma.guardianMessage.create({
+                data: {
+                    school_id: schoolId,
+                    guardian_id: r.guardianId,
+                    // The message is about a class; one of their children in it, for the history
+                    student_id: r.students[0]?.id,
+                    type: 'Email',
+                    category: data.category,
+                    subject: data.subject,
+                    message: data.message,
+                    status: result.status,
+                    sent_at: result.status === 'sent' ? new Date() : undefined,
+                    metadata: { ...(result.metadata ?? {}), classId: data.classId, className, studentIds: r.students.map((x) => x.id) } as any,
+                },
+            });
+            return { guardianId: r.guardianId, name: r.name, email: r.email, status: result.status };
+        });
+
+        return {
+            className,
+            sent: results.filter((r) => r.status === 'sent').length,
+            failed: results.filter((r) => r.status === 'failed'),
+            unreached,
+        };
+    }
+
+    /** Students in the class now (a class with streams includes all its streams), with their guardians. */
+    private async studentsInClass(schoolId: string, classId: string) {
+        const cls = await this.prisma.classroomDefinition.findFirst({
+            where: { id: classId, school_id: schoolId },
+            select: { id: true, name: true, streams: { select: { id: true } } },
+        });
+        if (!cls) throw new NotFoundException('Class not found');
+        const enrollments = await this.prisma.studentEnrollment.findMany({
+            where: { classroom_definition_id: { in: [cls.id, ...cls.streams.map((x) => x.id)] }, ...IN_CLASS_NOW, student: { deleted_at: null } },
+            select: {
+                student: {
+                    select: {
+                        id: true,
+                        first_name: true,
+                        last_name: true,
+                        guardians: {
+                            select: {
+                                is_primary: true,
+                                guardian: { select: { id: true, first_name: true, last_name: true, email: true } },
+                            },
+                        },
+                    },
+                },
+            },
+        });
+        const seen = new Set<string>();
+        const students = enrollments
+            .map((e) => e.student)
+            .filter((s) => !seen.has(s.id) && seen.add(s.id))
+            .map((s) => ({ id: s.id, name: `${s.first_name} ${s.last_name}`.trim(), guardians: s.guardians }));
+        return { className: cls.name, students };
+    }
+}
