@@ -1,4 +1,4 @@
-import { formatDay, inClassOnDay, isWeekend, parseDay, registerDayProblem, schoolToday, summarise, teacherCanEdit, termOnDay } from './attendance-rules';
+import { formatDay, inClassOnDay, isWeekend, planMarkChanges, parseDay, registerDayProblem, schoolToday, summarise, teacherCanEdit, termOnDay } from './attendance-rules';
 
 const day = (s: string) => parseDay(s)!;
 const terms = [
@@ -70,5 +70,28 @@ describe('isWeekend', () => {
     expect(isWeekend(day('2026-03-15'))).toBe(true);
     expect(isWeekend(day('2026-03-13'))).toBe(false);
     expect(isWeekend(day('2026-03-16'))).toBe(false);
+  });
+});
+
+describe('planMarkChanges', () => {
+  const saved = [
+    { id: 'm1', student_id: 's1', status: 'PRESENT', note: null },
+    { id: 'm2', student_id: 's2', status: 'ABSENT', note: 'sick' },
+    { id: 'm3', student_id: 's3', status: 'PRESENT', note: null },
+  ];
+  it('creates new marks, updates changed ones, removes those gone, and leaves the rest', () => {
+    const plan = planMarkChanges(saved, [
+      { studentId: 's1', status: 'PRESENT' },
+      { studentId: 's2', status: 'ABSENT', note: ' fever ' },
+      { studentId: 's4', status: 'LATE' },
+    ]);
+    expect(plan).toEqual({
+      create: [{ student_id: 's4', status: 'LATE', note: null }],
+      update: [{ id: 'm2', status: 'ABSENT', note: 'fever' }],
+      remove: ['m3'],
+    });
+  });
+  it('writes nothing when nothing changed', () => {
+    expect(planMarkChanges(saved.slice(0, 1), [{ studentId: 's1', status: 'PRESENT', note: '  ' }])).toEqual({ create: [], update: [], remove: [] });
   });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -6,6 +6,7 @@ import {
   formatDay,
   inClassOnDay,
   isWeekend,
+  planMarkChanges,
   parseDay,
   registerDayProblem,
   schoolToday,
@@ -21,7 +22,12 @@ export interface SaveRegisterInput {
   classId: string;
   date: string;
   records: Array<{ studentId: string; status: AttendanceStatus; note?: string | null }>;
+  /** The register's `version` when it was loaded (null: not taken yet). Absent: no check. */
+  version?: string | null;
 }
+
+export const STALE_REGISTER =
+  'Someone else saved this register after you opened it. Reload to see their marks, then make your changes again.';
 
 type Actor = { id: string; role: string };
 
@@ -108,6 +114,8 @@ export class AttendanceService {
       classId: cls.id,
       className: cls.name,
       date: formatDay(day),
+      /** Send back on save; changes whenever the register is saved */
+      version: register?.updated_at.toISOString() ?? null,
       yearId: term.academic_year_id,
       term: { id: term.term_template_item_id, name: term.name },
       taken: register
@@ -123,7 +131,10 @@ export class AttendanceService {
     };
   }
 
-  /** Saves the whole register for a day, replacing any marks saved before. */
+  /**
+   * Saves the whole register for a day. Refused (409) when it was saved by someone else since
+   * the given version was loaded, so two people never silently overwrite each other.
+   */
   async saveRegister(schoolId: string, input: SaveRegisterInput, actor: Actor) {
     const day = this.requireDay(input.date);
     await this.registerClass(schoolId, input.classId);
@@ -160,25 +171,63 @@ export class AttendanceService {
     }
 
     const key = { classroom_definition_id: input.classId, date: day };
-    await this.prisma.$transaction(async (tx) => {
-      const register = await tx.attendanceRegister.upsert({
-        where: { classroom_definition_id_date: key },
-        create: {
-          ...key,
-          school_id: schoolId,
-          academic_year_id: term.academic_year_id,
-          term_template_item_id: term.term_template_item_id,
-          taken_by_id: actor.id,
-        },
-        update: { updated_by_id: actor.id },
-      });
-      await tx.attendanceRecord.deleteMany({ where: { register_id: register.id } });
-      if (records.length) {
-        await tx.attendanceRecord.createMany({
-          data: records.map((r) => ({ register_id: register.id, student_id: r.studentId, status: r.status, note: r.note?.trim() || null })),
+    await this.prisma.$transaction(
+      async (tx) => {
+        const existing = await tx.attendanceRegister.findUnique({
+          where: { classroom_definition_id_date: key },
+          select: { id: true, updated_at: true, records: { select: { id: true, student_id: true, status: true, note: true } } },
         });
-      }
-    });
+        // The version the person loaded must still be the saved one (an old client sends none)
+        if (input.version !== undefined && input.version !== (existing?.updated_at.toISOString() ?? null)) {
+          throw new ConflictException(STALE_REGISTER);
+        }
+
+        let registerId: string;
+        if (existing) {
+          // Only if nobody saved since we read it; @updatedAt moves the version on
+          const claimed = await tx.attendanceRegister.updateMany({
+            where: { id: existing.id, updated_at: existing.updated_at },
+            data: { updated_by_id: actor.id },
+          });
+          if (!claimed.count) throw new ConflictException(STALE_REGISTER);
+          registerId = existing.id;
+        } else {
+          try {
+            const created = await tx.attendanceRegister.create({
+              data: {
+                ...key,
+                school_id: schoolId,
+                academic_year_id: term.academic_year_id,
+                term_template_item_id: term.term_template_item_id,
+                taken_by_id: actor.id,
+              },
+              select: { id: true },
+            });
+            registerId = created.id;
+          } catch (e) {
+            // Someone else took this register first
+            if ((e as { code?: string })?.code === 'P2002') throw new ConflictException(STALE_REGISTER);
+            throw e;
+          }
+        }
+
+        // Write only the marks that changed, so the audit trail shows each one's old and new value
+        const plan = planMarkChanges(existing?.records ?? [], records);
+        if (plan.remove.length) await tx.attendanceRecord.deleteMany({ where: { id: { in: plan.remove } } });
+        for (const u of plan.update) {
+          // The student's name comes back with it, to name the change in the audit trail
+          await tx.attendanceRecord.update({
+            where: { id: u.id },
+            data: { status: u.status, note: u.note },
+            include: { student: { select: { first_name: true, last_name: true } } },
+          });
+        }
+        if (plan.create.length) {
+          await tx.attendanceRecord.createMany({ data: plan.create.map((c) => ({ register_id: registerId, ...c })) });
+        }
+      },
+      { timeout: 20_000 },
+    );
     return this.getRegister(schoolId, input.classId, input.date, actor);
   }
 
