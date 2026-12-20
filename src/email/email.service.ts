@@ -99,7 +99,7 @@ export class EmailService {
 
     // Verify connection configuration (only in non-test environments)
     if (!isTest) {
-      this.verifyConnection();
+      void this.verifyConnection(); // logs its own failures
     }
   }
 

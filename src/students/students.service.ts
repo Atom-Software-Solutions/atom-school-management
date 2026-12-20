@@ -11,56 +11,6 @@ import * as XLSX from 'xlsx';
 import { AuthenticatedUser } from '../auth/interfaces/authenticated-user.interface';
 import { PrismaService } from '../prisma/prisma.service';
 
-// File validation constants
-const MAX_FILE_SIZE = parseInt(process.env.MAX_IMPORT_FILE_SIZE || '5242880'); // 5MB default
-const ALLOWED_MIME_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-];
-const ALLOWED_EXTENSIONS = ['.xlsx'];
-
-// File validation helper
-interface FileValidationResult {
-  valid: boolean;
-  error?: string;
-}
-
-function validateFileSize(buffer: Buffer): FileValidationResult {
-  if (!buffer || buffer.length === 0) {
-    return { valid: false, error: 'No file uploaded' };
-  }
-  if (buffer.length > MAX_FILE_SIZE) {
-    const maxSizeMB = Math.round(MAX_FILE_SIZE / 1024 / 1024);
-    return {
-      valid: false,
-      error: `File size exceeds maximum of ${maxSizeMB}MB`,
-    };
-  }
-  return { valid: true };
-}
-
-function validateFileType(
-  mimeType: string | undefined,
-  originalName: string | undefined,
-): FileValidationResult {
-  if (!originalName) {
-    return { valid: false, error: 'File name is required' };
-  }
-  const extension = originalName
-    .toLowerCase()
-    .substring(originalName.lastIndexOf('.'));
-  if (!ALLOWED_EXTENSIONS.includes(extension)) {
-    return {
-      valid: false,
-      error: `Invalid file extension. Only .xlsx files are allowed`,
-    };
-  }
-  if (mimeType && !ALLOWED_MIME_TYPES.includes(mimeType)) {
-    return { valid: false, error: `Invalid file type. Must be Excel (.xlsx)` };
-  }
-  return { valid: true };
-}
-
 // Parse DD-MM-YYYY date format
 function parseDateDDMMYYYY(dateStr: string): Date | null {
   const match = dateStr.match(/^(\d{2})-(\d{2})-(\d{4})$/);
@@ -653,7 +603,7 @@ export class StudentsService {
             } else {
               dateOfBirth = String(dateCell).trim();
             }
-          } catch (e) {
+          } catch {
             dateOfBirth = String(dateCell).trim();
           }
         } else if (dateCell instanceof Date) {

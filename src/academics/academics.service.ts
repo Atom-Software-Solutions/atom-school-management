@@ -63,7 +63,6 @@ export class AcademicsService {
     existingStructure: Array<{ ordinal: number; name: string }>,
     newStructure: Array<{ ordinal: number; name: string }>,
   ): void {
-    const existingOrdinals = new Set(existingStructure.map((t) => t.ordinal));
     const newOrdinals = new Set(newStructure.map((t) => t.ordinal));
 
     // Check if any existing terms were removed
