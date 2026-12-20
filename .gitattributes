@@ -1,0 +1,6 @@
+# Store and check out text as LF on every OS, so Windows checkouts match the linter and CI
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.xlsx binary

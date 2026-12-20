@@ -1,5 +1,3 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateAssessmentDto } from './create-assessment.dto';
 import type { AssessmentType } from '@prisma/client';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -7,7 +5,6 @@ import {
   IsOptional,
   IsNumber,
   IsDateString,
-  IsBoolean,
   Min,
   Max,
 } from 'class-validator';

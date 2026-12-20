@@ -6,7 +6,7 @@ import {
   ArrayMinSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TermStructureItemDto } from './create-term-template.dto';
 
 export class UpdateTermTemplateDto {
