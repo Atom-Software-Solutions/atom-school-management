@@ -133,6 +133,8 @@ export class GuardiansService {
       /** null clears it; undefined leaves it as it is */
       email?: string | null;
       phone?: string | null;
+      /** true: no more SMS to this guardian; false: SMS again */
+      smsOptOut?: boolean;
     },
     adminUserId: string,
   ) {
@@ -153,6 +155,9 @@ export class GuardiansService {
         last_name: data.lastName ?? undefined,
         email,
         phone,
+        ...(data.smsOptOut === undefined || data.smsOptOut === guardian.sms_opt_out
+          ? {}
+          : { sms_opt_out: data.smsOptOut, sms_opt_out_at: data.smsOptOut ? new Date() : null }),
       },
     });
   }

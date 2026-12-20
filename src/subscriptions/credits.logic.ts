@@ -1,3 +1,4 @@
+import { smsParts } from '../sms/sms-parts.logic';
 import { usageMonth } from './entitlements.logic';
 
 export type Bucket = 'ALLOWANCE' | 'TOPUP';
@@ -47,9 +48,9 @@ export function splitSpend(reserved: BucketAmount[], spent: number): BucketAmoun
   });
 }
 
-/** SMS: 1 credit per 160-character part; WhatsApp: 2 per message; email: free. */
+/** SMS: 1 credit per part, as the network splits it (see smsParts); WhatsApp: 2 per message; email: free. */
 export function messageCost(channel: 'SMS' | 'WHATSAPP' | 'EMAIL', text: string): number {
   if (channel === 'EMAIL') return 0;
   if (channel === 'WHATSAPP') return 2;
-  return Math.max(1, Math.ceil(text.length / 160));
+  return smsParts(text).parts;
 }

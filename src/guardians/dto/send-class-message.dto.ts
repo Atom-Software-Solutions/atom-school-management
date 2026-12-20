@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateIf } from 'class-validator';
 
 export class SendClassMessageDto {
   @IsUUID()
@@ -9,10 +9,17 @@ export class SendClassMessageDto {
   @IsIn(['primary', 'all'])
   mode?: 'primary' | 'all';
 
+  /** Email (default) or SMS (paid with message credits) */
+  @IsOptional()
+  @IsIn(['Email', 'SMS'])
+  channel?: 'Email' | 'SMS';
+
+  /** Needed for email; SMS has no subject */
+  @ValidateIf((o: SendClassMessageDto) => o.channel !== 'SMS' || o.subject !== undefined)
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
-  subject!: string;
+  subject?: string;
 
   @IsString()
   @IsNotEmpty()

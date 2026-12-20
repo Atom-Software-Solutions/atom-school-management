@@ -1,13 +1,21 @@
 import { Transform, Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, ValidateNested } from 'class-validator';
+import { E164, toE164 } from '../../sms/phone.logic';
 
 /** Blank contact fields mean "none" (so an empty email box isn't an invalid email). */
 const blankToUndefined = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? undefined : typeof value === 'string' ? value.trim() : value;
-/** Phones are stored without spaces or dashes: "+256 701-234 567" -> "+256701234567". */
-const normalisePhone = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') || undefined : value);
-const PHONE = /^\+?\d{10,15}$/;
-const PHONE_MESSAGE = 'Phone must be 10 to 15 digits, optionally starting with +';
+/**
+ * Phones are stored in E.164 so SMS can reach them: "0701 234-567" and "+256 701 234 567"
+ * both become "+256701234567". Anything that can't be a number is kept as typed and fails PHONE.
+ */
+const normalisePhone = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  if (!value.trim()) return undefined;
+  return toE164(value) ?? value.trim();
+};
+const PHONE = E164;
+const PHONE_MESSAGE = 'Enter a phone number like 0701234567 or +256701234567';
 
 export class StudentRelationDto {
   @IsString()
@@ -50,6 +58,11 @@ export class CreateGuardianDto {
 }
 
 export class UpdateGuardianDto {
+  /** The guardian asked not to get SMS from the school (true) or agreed again (false) */
+  @IsOptional()
+  @IsBoolean()
+  smsOptOut?: boolean;
+
   @IsOptional()
   @IsString()
   firstName?: string;

@@ -934,6 +934,78 @@ Get details/status of a specific message to guardian.
 
 ---
 
+### SMS sending (all guardian message endpoints)
+With `type: "SMS"` (or `channel: "SMS"` on class messages), the four send endpoints send real SMS through Africa's Talking, paid with message credits. Details: [SMS_PLAN.md](SMS_PLAN.md).
+
+- **Header `Idempotency-Key`** (recommended: a new UUID per Send click). The same key never sends or charges twice; repeating it returns the first send's result.
+- Each text starts with the school's name. Guardians with no phone, an invalid number, a landline, a phone already used in the send, or `sms_opt_out` are skipped and not charged. They are saved with `delivery_status: "REJECTED"` and a `failure_reason`.
+- **Errors:**
+
+| Status | `code` | When |
+|---|---|---|
+| 403 | `SMS_NOT_ENABLED` | `SMS_ENABLED` is off, or the school is not in `SMS_PILOT_SCHOOL_IDS` |
+| 400 | `SMS_TOO_LONG` | More than `SMS_MAX_PARTS` (4) parts |
+| 400 | `SMS_QUIET_HOURS` | Inside `SMS_QUIET_HOURS` |
+| 400 | `NO_SMS_RECIPIENTS` | Nobody can get it (`skipped[]` says why) |
+| 402 | `INSUFFICIENT_CREDITS` | Not enough credits; nothing was sent |
+
+- **New `GuardianMessage` fields** (SMS only):
+  - `to_phone`, `provider`, `provider_message_id`
+  - `delivery_status`: `QUEUED | ACCEPTED | DELIVERED | FAILED | REJECTED | UNKNOWN`
+  - `delivered_at`, `parts`, `credits`, `batch_id`, `failure_code`, `failure_reason`, `provider_cost`, `provider_currency`
+  - `status` is still `sent | failed | pending`.
+
+### POST `/schools/:schoolId/guardians/class-messages`
+Message every guardian of a class (one per guardian).
+
+**Request Body:**
+```typescript
+{
+  classId: string;
+  mode?: "primary" | "all";      // default primary
+  channel?: "Email" | "SMS";     // default Email
+  subject?: string;              // required for Email
+  message: string;
+  category?: string;
+}
+```
+
+**Response (SMS):** `{ className, channel, sent, failed: {guardianId, name, reason}[], unconfirmed, creditsUsed, creditsHeld, unreached[] }`
+
+**Permissions:** SCHOOL_ADMIN
+
+---
+
+### POST `/schools/:schoolId/guardians/sms-preview`
+What an SMS would cost and who it reaches. Holds, saves and sends nothing; never refuses.
+
+**Request Body:** `{ message: string; guardianIds?: string[] } | { message; studentId } | { message; classId; mode? }`. With no target, it returns only the text's parts.
+
+**Response:** `200 OK`
+```typescript
+{
+  enabled: boolean; text: string; encoding: "GSM-7" | "UCS-2";
+  parts: number; maxParts: number; tooLong: boolean; remainingInPart: number; nonGsm: string[];
+  recipients: number; skipped: { guardianId, name, reason }[]; unreached: { studentId, name, reason }[];
+  credits: number; balance: number; enough: boolean;
+  problems: string[];   // empty = ready to send
+}
+```
+
+**Permissions:** SCHOOL_ADMIN
+
+---
+
+### PATCH `/guardians/:id` with `smsOptOut`
+`{ "smsOptOut": true }` stops SMS to the guardian; `false` turns it back on. Email is not affected.
+
+---
+
+### POST `/webhooks/sms/africastalking/:secret`
+Delivery reports from Africa's Talking (form-encoded). Public; the secret must equal `SMS_WEBHOOK_SECRET`, otherwise 404. Moves messages to `DELIVERED` / `FAILED` (forward only). Not for the frontend.
+
+---
+
 ## Fee & Billing
 
 ### GET `/fees/categories`

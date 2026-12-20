@@ -17,11 +17,12 @@ describe('adding a guardian: contact details', () => {
     expect(dto.email).toBeUndefined();
   });
 
-  it('phones accept +256 and spaces, stored without them', () => {
+  it('phones are stored as +256..., however they are typed', () => {
     const { dto, errors } = check({ phone: '+256 701-234 567' });
     expect(errors).toEqual([]);
     expect(dto.phone).toBe('+256701234567');
-    expect(check({ phone: '12345' }).errors[0]).toMatch(/10 to 15 digits/);
+    expect(check({ phone: '0701 234567' }).dto.phone).toBe('+256701234567');
+    expect(check({ phone: '12345' }).errors[0]).toMatch(/like 0701234567/);
     expect(check({ email: 'not-an-email' }).errors[0]).toMatch(/valid email/);
   });
 });
@@ -110,5 +111,27 @@ describe("changing a guardian's relation", () => {
   it('refuses a blank relation or a guardian not linked to the student', async () => {
     await expect(setup({ id: 'l1' }).service.updateRelation('s1', 'g1', ' ', 'admin')).rejects.toThrow(/Choose a relation/);
     await expect(setup(null).service.updateRelation('s1', 'g9', 'Mother', 'admin')).rejects.toThrow(/not linked/);
+  });
+
+  it('PATCH smsOptOut turns SMS off (with the time) and back on', async () => {
+    const make = (sms_opt_out: boolean) => {
+      const prisma: any = {
+        schoolAdmin: { findUnique: jest.fn().mockResolvedValue({}) },
+        guardian: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'g1', school_id: 'sch', email: null, phone: '+256701234567', sms_opt_out }),
+          update: jest.fn(),
+        },
+      };
+      return { prisma, service: new GuardiansService(prisma) };
+    };
+    const off = make(false);
+    await off.service.update('g1', { smsOptOut: true }, 'admin');
+    expect(off.prisma.guardian.update.mock.calls[0][0].data).toMatchObject({ sms_opt_out: true, sms_opt_out_at: expect.any(Date) });
+    const on = make(true);
+    await on.service.update('g1', { smsOptOut: false }, 'admin');
+    expect(on.prisma.guardian.update.mock.calls[0][0].data).toMatchObject({ sms_opt_out: false, sms_opt_out_at: null });
+    const same = make(true);
+    await same.service.update('g1', { smsOptOut: true }, 'admin');
+    expect(same.prisma.guardian.update.mock.calls[0][0].data).not.toHaveProperty('sms_opt_out');
   });
 });

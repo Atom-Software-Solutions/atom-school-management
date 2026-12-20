@@ -281,7 +281,7 @@ Step-by-step roadmap for building the SchoolPay+ multi-tenant payment platform.
 
 **Tasks:**
 - [ ] Notification service
-- [ ] SMS integration
+- [x] SMS integration (see SMS_PLAN.md)
 - [x] Email integration
 - [ ] In-app notifications
 - [ ] Template system
@@ -529,6 +529,8 @@ The subscription is a charge from the **platform operator to the school** for us
 **Exit criteria:** expired or unpaid subscriptions are restricted according to policy, paid accounts recover reliably, and tenant data remains intact.
 
 ### Phase E: School-Owned SMS, Email, and WhatsApp
+
+> **SMS: superseded 2026-12-20 by [SMS_PLAN.md](SMS_PLAN.md).** Atom uses one platform Africa's Talking account and schools pay in message credits, instead of each school bringing its own provider account. School-owned accounts may come later for large schools. WhatsApp is still open.
 
 - [ ] Define a per-school channel configuration model for provider, sender/account identifiers, status, and encrypted credentials. Keep non-secret UI preferences separate from credentials.
 - [ ] Add admin-only endpoints to configure, verify, enable/disable, and rotate channel credentials. Mask credentials on reads and prevent cross-school access.
