@@ -1,14 +1,7 @@
 import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
 import { EntitlementsService } from '../subscriptions/entitlements.service';
 import Anthropic from '@anthropic-ai/sdk';
-import {
-  ForbiddenException,
-  HttpException,
-  HttpStatus,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { ForbiddenException, HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
 import { SupportTicketsService } from '../support/support-tickets.service';
@@ -154,10 +147,7 @@ export class AssistantService {
       where: { role: 'USER', created_at: { gte: since }, conversation: { user_id: userId } },
     });
     if (count >= MESSAGES_PER_HOUR) {
-      throw new HttpException(
-        `You've reached the limit of ${MESSAGES_PER_HOUR} questions an hour. Please try again later.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new HttpException(`You've reached the limit of ${MESSAGES_PER_HOUR} questions an hour. Please try again later.`, HttpStatus.TOO_MANY_REQUESTS);
     }
   }
 
@@ -258,7 +248,17 @@ export class AssistantService {
         messages.push({ role: 'assistant', content: msg.content });
         const results: Anthropic.ToolResultBlockParam[] = [];
         for (const use of uses) {
-          results.push(await this.runTool(use, user, conversationId, toolCalls, emit, () => ticketOpened, () => (ticketOpened = true)));
+          results.push(
+            await this.runTool(
+              use,
+              user,
+              conversationId,
+              toolCalls,
+              emit,
+              () => ticketOpened,
+              () => (ticketOpened = true),
+            ),
+          );
         }
         messages.push({ role: 'user', content: results });
         if (text && !/\s$/.test(text)) say('\n\n');

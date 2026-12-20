@@ -12,16 +12,11 @@ export interface StoredPDFInfo {
 
 @Injectable()
 export class PdfStorageService {
-
   /**
    * Generate a unique file name for a report card PDF
    * Format: reportcard-<studentId>-<schoolId>-<timestamp>-<random>.pdf
    */
-  generateFileName(
-    studentId: string,
-    schoolId: string,
-    termId: string,
-  ): string {
+  generateFileName(studentId: string, schoolId: string, termId: string): string {
     const timestamp = Date.now();
     const randomHash = crypto.randomBytes(4).toString('hex');
     // Clean up IDs to make filenames safe
@@ -44,9 +39,7 @@ export class PdfStorageService {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      throw new BadRequestException(
-        `Failed to load PDF file: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to load PDF file: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
@@ -66,9 +59,7 @@ export class PdfStorageService {
         fs.unlinkSync(filePath);
       }
     } catch (error) {
-      throw new BadRequestException(
-        `Failed to delete PDF file: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to delete PDF file: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 
@@ -86,9 +77,7 @@ export class PdfStorageService {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      throw new BadRequestException(
-        `Failed to get file size: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
+      throw new BadRequestException(`Failed to get file size: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 }

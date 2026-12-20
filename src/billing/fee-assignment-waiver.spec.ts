@@ -20,12 +20,18 @@ describe('fee assignment waivers', () => {
     await expect(svc({ amount_override: null }).update('s', 'u', 'a1', { waived_amount: '150000', waiver_reason: 'Bursary' } as any)).resolves.toBeDefined();
   });
   it('refuses a waiver bigger than the fee', async () => {
-    await expect(svc({ amount_override: null }).update('s', 'u', 'a1', { waived_amount: '150000.01', waiver_reason: 'x' } as any)).rejects.toThrow(BadRequestException);
+    await expect(svc({ amount_override: null }).update('s', 'u', 'a1', { waived_amount: '150000.01', waiver_reason: 'x' } as any)).rejects.toThrow(
+      BadRequestException,
+    );
   });
   it('measures against the override when there is one', async () => {
-    await expect(svc({ amount_override: D('100000') }).update('s', 'u', 'a1', { waived_amount: '120000', waiver_reason: 'x' } as any)).rejects.toThrow(BadRequestException);
+    await expect(svc({ amount_override: D('100000') }).update('s', 'u', 'a1', { waived_amount: '120000', waiver_reason: 'x' } as any)).rejects.toThrow(
+      BadRequestException,
+    );
   });
   it('measures against a new override sent in the same change', async () => {
-    await expect(svc({ amount_override: null }).update('s', 'u', 'a1', { amount_override: '200000', waived_amount: '180000', waiver_reason: 'x' } as any)).resolves.toBeDefined();
+    await expect(
+      svc({ amount_override: null }).update('s', 'u', 'a1', { amount_override: '200000', waived_amount: '180000', waiver_reason: 'x' } as any),
+    ).resolves.toBeDefined();
   });
 });

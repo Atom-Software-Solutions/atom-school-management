@@ -5,17 +5,34 @@ const D = (v: string | number) => new Prisma.Decimal(v);
 const day = (n: number) => new Date(2026, 0, n);
 
 const inv = (o: Partial<StatementInvoice>): StatementInvoice => ({
-  id: 'i1', invoice_number: 'X-INV-2026-000001', issue_date: day(1), total_amount: D(500), status: 'ISSUED',
-  cancelled_at: null, description: 'Term 1', ...o,
+  id: 'i1',
+  invoice_number: 'X-INV-2026-000001',
+  issue_date: day(1),
+  total_amount: D(500),
+  status: 'ISSUED',
+  cancelled_at: null,
+  description: 'Term 1',
+  ...o,
 });
 const pay = (o: Partial<StatementPayment>): StatementPayment => ({
-  id: 'p1', invoice_id: 'i1', receipt_number: 'R1', amount: D(200), status: 'COMPLETED', received_at: day(5),
-  created_at: day(5), reversed_at: null, payment_method: 'CASH', ...o,
+  id: 'p1',
+  invoice_id: 'i1',
+  receipt_number: 'R1',
+  amount: D(200),
+  status: 'COMPLETED',
+  received_at: day(5),
+  created_at: day(5),
+  reversed_at: null,
+  payment_method: 'CASH',
+  ...o,
 });
 
 describe('buildStatement', () => {
   it('runs a balance across invoices and payments', () => {
-    const s = buildStatement([inv({}), inv({ id: 'i2', issue_date: day(10), total_amount: D(300) })], [pay({}), pay({ id: 'p2', amount: D(300), received_at: day(12) })]);
+    const s = buildStatement(
+      [inv({}), inv({ id: 'i2', issue_date: day(10), total_amount: D(300) })],
+      [pay({}), pay({ id: 'p2', amount: D(300), received_at: day(12) })],
+    );
     expect(s.entries.map((e) => e.balance.toFixed(0))).toEqual(['500', '300', '600', '300']);
     expect(s.totals.balance.toFixed(2)).toBe('300.00');
   });
@@ -42,7 +59,13 @@ describe('buildStatement', () => {
 
 describe('toCsv', () => {
   it('escapes quotes, commas and newlines and adds a BOM', () => {
-    const csv = toCsv(['a', 'b'], [['x,y', 'say "hi"'], ['line\nbreak', null]]);
+    const csv = toCsv(
+      ['a', 'b'],
+      [
+        ['x,y', 'say "hi"'],
+        ['line\nbreak', null],
+      ],
+    );
     expect(csv.startsWith('﻿')).toBe(true);
     expect(csv).toContain('"x,y","say ""hi"""');
     expect(csv).toContain('"line\nbreak",');

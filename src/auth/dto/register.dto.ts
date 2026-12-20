@@ -1,14 +1,4 @@
-import {
-  IsEmail,
-  IsString,
-  IsNotEmpty,
-  IsOptional,
-  MinLength,
-  Matches,
-  IsArray,
-  ArrayMaxSize,
-  IsUUID,
-} from 'class-validator';
+import { IsEmail, IsString, IsNotEmpty, IsOptional, MinLength, Matches, IsArray, ArrayMaxSize, IsUUID } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -53,9 +43,7 @@ export class RegisterDto {
     description: 'User phone number',
     example: '1234567890',
   })
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.replace(/\s+/g, '') : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/\s+/g, '') : value))
   @IsOptional()
   @IsString({ message: 'Phone must be a string' })
   @Matches(/^\+?\d{10,}$/, {
@@ -72,7 +60,7 @@ export class RegisterDto {
   schoolId?: string;
 
   @ApiPropertyOptional({
-    description: "IDs of the current Acceptable Use Policy and Privacy Policy the user accepts (GET /legal/documents/current)",
+    description: 'IDs of the current Acceptable Use Policy and Privacy Policy the user accepts (GET /legal/documents/current)',
     type: [String],
   })
   @IsOptional()

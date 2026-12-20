@@ -1,12 +1,12 @@
 /**
  * Data Migration Script: Classroom → ClassroomDefinition
- * 
+ *
  * This script migrates existing Classroom records to ClassroomDefinition
  * and creates ClassroomOffering and StudentEnrollment records.
- * 
+ *
  * IMPORTANT: Run this BEFORE applying the schema migration that removes
  * the Classroom model and Student.class_id field.
- * 
+ *
  * Usage:
  *   npx ts-node scripts/migrate-classroom-to-definition.ts
  */
@@ -79,10 +79,12 @@ async function migrateClassrooms() {
         });
 
         // If no active year, try to get the most recent year
-        const academicYear = activeYear || await (prisma as any).academicYear.findFirst({
-          where: { school_id: classroom.school_id },
-          orderBy: { start_date: 'desc' },
-        });
+        const academicYear =
+          activeYear ||
+          (await (prisma as any).academicYear.findFirst({
+            where: { school_id: classroom.school_id },
+            orderBy: { start_date: 'desc' },
+          }));
 
         if (!academicYear) {
           console.log(`  ⚠ No academic year found for school ${classroom.school_id}. Skipping offering/enrollment creation.`);

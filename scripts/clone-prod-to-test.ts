@@ -34,7 +34,9 @@ function pgTool(name: string): string {
   if (onPath.status === 0) return name;
   const base = 'C:\\Program Files\\PostgreSQL';
   if (existsSync(base)) {
-    const versions = readdirSync(base).filter((v) => /^\d+$/.test(v)).sort((a, b) => +b - +a);
+    const versions = readdirSync(base)
+      .filter((v) => /^\d+$/.test(v))
+      .sort((a, b) => +b - +a);
     for (const v of versions) {
       const exe = join(base, v, 'bin', `${name}.exe`);
       if (existsSync(exe)) return exe;
@@ -120,11 +122,7 @@ async function main() {
       .split('\n')
       .filter(Boolean)
       .join(',');
-    const left = query(
-      psql,
-      direct(testUrl),
-      `SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN (${prodSchemas})`,
-    );
+    const left = query(psql, direct(testUrl), `SELECT schemaname || '.' || tablename FROM pg_tables WHERE schemaname IN (${prodSchemas})`);
     if (left) fail(`The test database still has tables after wiping (not owned by this login?):\n${left}`);
 
     console.log('\n3/3 Restoring into the test database…');
@@ -137,10 +135,16 @@ async function main() {
     }
     // Production may change while we copy, so a table that grew there isn't an error; a missing
     // table, or fewer rows in production than in the copy, is.
-    const counts = (url: string) => new Map(query(psql, direct(url), COUNT_ROWS).split('\n').filter(Boolean).map((l) => {
-      const [t, n] = l.split('\t');
-      return [t, Number(n)] as const;
-    }));
+    const counts = (url: string) =>
+      new Map(
+        query(psql, direct(url), COUNT_ROWS)
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => {
+            const [t, n] = l.split('\t');
+            return [t, Number(n)] as const;
+          }),
+      );
     const [prod, test] = [counts(prodUrl), counts(testUrl)];
     const problems = [...prod].filter(([t, n]) => !test.has(t) || test.get(t)! > n).map(([t, n]) => `${t}: production ${n}, test ${test.get(t) ?? 'missing'}`);
     if (problems.length) fail(`The copy doesn't match production:\n${problems.join('\n')}`);

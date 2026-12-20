@@ -82,13 +82,31 @@ export class BillingReportsService {
     });
     const classOf = new Map(enrollments.map((e) => [e.student_id, e.classroom_definition]));
 
-    type Row = { id: string | null; name: string; ordinal: number; students: Set<string>; invoices: number; billed: Prisma.Decimal; collected: Prisma.Decimal; overdue: number };
+    type Row = {
+      id: string | null;
+      name: string;
+      ordinal: number;
+      students: Set<string>;
+      invoices: number;
+      billed: Prisma.Decimal;
+      collected: Prisma.Decimal;
+      overdue: number;
+    };
     const rows = new Map<string, Row>();
     const now = new Date();
     for (const inv of invoices) {
       const c = classOf.get(inv.student_id);
       const key = c?.id ?? 'none';
-      const row = rows.get(key) ?? { id: c?.id ?? null, name: c?.name ?? 'No class', ordinal: c?.ordinal ?? 9999, students: new Set(), invoices: 0, billed: ZERO, collected: ZERO, overdue: 0 };
+      const row = rows.get(key) ?? {
+        id: c?.id ?? null,
+        name: c?.name ?? 'No class',
+        ordinal: c?.ordinal ?? 9999,
+        students: new Set(),
+        invoices: 0,
+        billed: ZERO,
+        collected: ZERO,
+        overdue: 0,
+      };
       row.students.add(inv.student_id);
       row.invoices++;
       row.billed = row.billed.plus(inv.total_amount);
@@ -182,7 +200,22 @@ export class BillingReportsService {
     const classOf = await this.classMap(invoices);
     const now = new Date();
     return toCsv(
-      ['Invoice number', 'Status', 'Overdue', 'Student no', 'Student', 'Class', 'Academic year', 'Term', 'Issue date', 'Due date', 'Currency', 'Total', 'Paid', 'Balance'],
+      [
+        'Invoice number',
+        'Status',
+        'Overdue',
+        'Student no',
+        'Student',
+        'Class',
+        'Academic year',
+        'Term',
+        'Issue date',
+        'Due date',
+        'Currency',
+        'Total',
+        'Paid',
+        'Balance',
+      ],
       invoices.map((i) => [
         i.invoice_number ?? 'DRAFT',
         i.status,
@@ -218,7 +251,21 @@ export class BillingReportsService {
       take: EXPORT_LIMIT,
     });
     return toCsv(
-      ['Receipt number', 'Date received', 'Status', 'Method', 'Reference', 'Student no', 'Student', 'Paid by', 'Invoice number', 'Currency', 'Amount', 'Reversed at', 'Reversal reason'],
+      [
+        'Receipt number',
+        'Date received',
+        'Status',
+        'Method',
+        'Reference',
+        'Student no',
+        'Student',
+        'Paid by',
+        'Invoice number',
+        'Currency',
+        'Amount',
+        'Reversed at',
+        'Reversal reason',
+      ],
       payments.map((p) => [
         p.receipt_number,
         isoDate(p.received_at),

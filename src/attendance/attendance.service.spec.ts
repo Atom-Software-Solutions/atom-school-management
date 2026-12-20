@@ -75,7 +75,14 @@ describe('AttendanceService', () => {
     const { prisma, records } = makePrisma();
     await new AttendanceService(prisma).saveRegister(
       'S',
-      { classId: 'C1', date: daysAgo(1), records: [{ studentId: 's1', status: 'PRESENT' }, { studentId: 's2', status: 'ABSENT', note: ' sick ' }] },
+      {
+        classId: 'C1',
+        date: daysAgo(1),
+        records: [
+          { studentId: 's1', status: 'PRESENT' },
+          { studentId: 's2', status: 'ABSENT', note: ' sick ' },
+        ],
+      },
       teacher,
     );
     const create = prisma.attendanceRegister.create.mock.calls[0][0];
@@ -96,10 +103,14 @@ describe('AttendanceService', () => {
   it('lets a teacher change a register for a week, and an admin always', async () => {
     const { prisma } = makePrisma();
     const svc = new AttendanceService(prisma);
-    const input = { classId: 'C1', date: daysAgo(8), records: [
-      { studentId: 's1', status: 'LATE' as const },
-      { studentId: 's2', status: 'PRESENT' as const },
-    ] };
+    const input = {
+      classId: 'C1',
+      date: daysAgo(8),
+      records: [
+        { studentId: 's1', status: 'LATE' as const },
+        { studentId: 's2', status: 'PRESENT' as const },
+      ],
+    };
     await expect(svc.saveRegister('S', input, teacher)).rejects.toThrow(ForbiddenException);
     await expect(svc.saveRegister('S', input, admin)).resolves.toBeDefined();
   });
@@ -118,7 +129,14 @@ describe('AttendanceService', () => {
     const { prisma } = makePrisma();
     await new AttendanceService(prisma).saveRegister(
       'S',
-      { classId: 'C1', date: daysAgo(0), records: [{ studentId: 's1', status: 'PRESENT' }, { studentId: 's2', status: 'PRESENT' }] },
+      {
+        classId: 'C1',
+        date: daysAgo(0),
+        records: [
+          { studentId: 's1', status: 'PRESENT' },
+          { studentId: 's2', status: 'PRESENT' },
+        ],
+      },
       admin,
     );
     expect(prisma.studentEnrollment.findMany.mock.calls[0][0].where.student).toEqual({ deleted_at: null });
@@ -171,7 +189,11 @@ describe('AttendanceService', () => {
 
     it('writes only the marks that changed, so the audit trail shows each', async () => {
       const { prisma, records } = makePrisma({ saved });
-      await new AttendanceService(prisma).saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: savedAt.toISOString() }, admin);
+      await new AttendanceService(prisma).saveRegister(
+        'S',
+        { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: savedAt.toISOString() },
+        admin,
+      );
       expect(prisma.attendanceRegister.updateMany).toHaveBeenCalledWith({ where: { id: 'R1', updated_at: savedAt }, data: { updated_by_id: 'u-admin' } });
       expect(prisma.attendanceRecord.update.mock.calls).toEqual([
         [{ where: { id: 'm2' }, data: { status: 'ABSENT', note: null }, include: { student: { select: { first_name: true, last_name: true } } } }],

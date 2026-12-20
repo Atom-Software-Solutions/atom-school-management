@@ -112,4 +112,3 @@ describe("changing a guardian's relation", () => {
     await expect(setup(null).service.updateRelation('s1', 'g9', 'Mother', 'admin')).rejects.toThrow(/not linked/);
   });
 });
-

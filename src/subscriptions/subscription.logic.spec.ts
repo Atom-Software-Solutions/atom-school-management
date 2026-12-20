@@ -53,7 +53,6 @@ describe('subscription rules', () => {
   });
 });
 
-
 describe('read-only enforcement (Phase 4)', () => {
   it('is off unless SUBSCRIPTION_ENFORCEMENT is switched on', () => {
     expect(enforcementEnabled(undefined)).toBe(false);

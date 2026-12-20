@@ -90,9 +90,7 @@ describe('UsersService', () => {
 
     (service as any).prisma = mockPrisma;
 
-    await expect(
-      service.resetUserPassword('target-user', 'NewPassword123!', 'actor-user', 'school-1'),
-    ).resolves.toEqual({
+    await expect(service.resetUserPassword('target-user', 'NewPassword123!', 'actor-user', 'school-1')).resolves.toEqual({
       message: 'If an account with that email exists, a password reset link has been sent.',
     });
 
@@ -105,11 +103,7 @@ describe('UsersService', () => {
         }),
       }),
     );
-    expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith(
-      'target-user@example.com',
-      'Jane',
-      expect.any(String),
-    );
+    expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith('target-user@example.com', 'Jane', expect.any(String));
     expect(mockPrisma.session.updateMany).not.toHaveBeenCalled();
   });
 });

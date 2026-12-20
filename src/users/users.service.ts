@@ -1,10 +1,5 @@
 import { assertActingSchool } from '../common/request-context';
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
@@ -13,10 +8,7 @@ import { AccountLifecycleService } from '../account-lifecycle/account-lifecycle.
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import {
-  UserResponse,
-  UserWithPassword,
-} from './interfaces/user-response.interface';
+import { UserResponse, UserWithPassword } from './interfaces/user-response.interface';
 
 /** How long a "set your password" link for a new account stays valid. */
 const SET_PASSWORD_LINK_HOURS = 72;
@@ -30,7 +22,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
     private readonly lifecycle: AccountLifecycleService,
-  ) { }
+  ) {}
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
     assertActingSchool(schoolId);
@@ -130,9 +122,7 @@ export class UsersService {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         const prismaError = error as Prisma.PrismaClientKnownRequestError;
         if (prismaError.code === 'P2002') {
-          const target = Array.isArray(prismaError.meta?.target)
-            ? (prismaError.meta.target as string[])[0]
-            : undefined;
+          const target = Array.isArray(prismaError.meta?.target) ? (prismaError.meta.target as string[])[0] : undefined;
           if (target === 'phone') {
             throw new ConflictException('User with this phone already exists');
           }
@@ -172,12 +162,7 @@ export class UsersService {
   }
 
   /** Issues a 72-hour set-password link and emails it. Returns false if the email failed. */
-  private async sendSetPasswordInvite(
-    userId: string,
-    email: string,
-    firstName: string,
-    schoolId?: string | null,
-  ): Promise<boolean> {
+  private async sendSetPasswordInvite(userId: string, email: string, firstName: string, schoolId?: string | null): Promise<boolean> {
     const token = randomUUID();
     await this.prisma.user.update({
       where: { id: userId },
@@ -186,9 +171,7 @@ export class UsersService {
         password_reset_expires: new Date(Date.now() + SET_PASSWORD_LINK_HOURS * 60 * 60 * 1000),
       },
     });
-    const school = schoolId
-      ? await this.prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } })
-      : null;
+    const school = schoolId ? await this.prisma.school.findUnique({ where: { id: schoolId }, select: { name: true } }) : null;
     try {
       await this.emailService.sendSetPasswordEmail(email, firstName || 'there', token, {
         schoolName: school?.name,
@@ -344,12 +327,7 @@ export class UsersService {
     });
   }
 
-  async resetUserPassword(
-    targetUserId: string,
-    _newPassword: string | undefined,
-    actorUserId: string,
-    tenantId?: string | null,
-  ): Promise<{ message: string }> {
+  async resetUserPassword(targetUserId: string, _newPassword: string | undefined, actorUserId: string, tenantId?: string | null): Promise<{ message: string }> {
     const actor = await this.prisma.user.findUnique({
       where: { id: actorUserId },
     });
@@ -390,16 +368,9 @@ export class UsersService {
 
     // Never chose a password (new or restored account): resend the "set your password" invite
     if (!targetUser.password_set_at) {
-      const sent = await this.sendSetPasswordInvite(
-        targetUser.id,
-        targetUser.email,
-        targetUser.first_name,
-        tenantId,
-      );
+      const sent = await this.sendSetPasswordInvite(targetUser.id, targetUser.email, targetUser.first_name, tenantId);
       return {
-        message: sent
-          ? 'A link to set their password has been sent.'
-          : 'Unable to send the set-password email. Try again later.',
+        message: sent ? 'A link to set their password has been sent.' : 'Unable to send the set-password email. Try again later.',
       };
     }
 
@@ -415,26 +386,17 @@ export class UsersService {
     });
 
     try {
-      await this.emailService.sendPasswordResetEmail(
-        targetUser.email,
-        targetUser.first_name || 'there',
-        resetToken,
-      );
+      await this.emailService.sendPasswordResetEmail(targetUser.email, targetUser.first_name || 'there', resetToken);
     } catch (error) {
       console.error('Failed to send password reset email:', error);
     }
 
     return {
-      message:
-        'If an account with that email exists, a password reset link has been sent.',
+      message: 'If an account with that email exists, a password reset link has been sent.',
     };
   }
 
-  async update(
-    id: string,
-    updateUserDto: UpdateUserDto,
-    tenantId?: string | null,
-  ): Promise<UserResponse> {
+  async update(id: string, updateUserDto: UpdateUserDto, tenantId?: string | null): Promise<UserResponse> {
     await this.findOne(id, tenantId); // Check if user exists and belongs to tenant
 
     const updateData: any = {};
@@ -479,5 +441,4 @@ export class UsersService {
       },
     });
   }
-
 }

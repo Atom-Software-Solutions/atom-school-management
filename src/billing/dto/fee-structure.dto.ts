@@ -1,22 +1,10 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { FeeFrequency } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import {
-  IsBoolean,
-  IsDateString,
-  IsEnum,
-  IsNotEmpty,
-  IsObject,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 import { AMOUNT_REGEX } from '../billing.constants';
 
-const toAmountString = ({ value }: { value: unknown }) =>
-  typeof value === 'number' ? String(value) : value;
+const toAmountString = ({ value }: { value: unknown }) => (typeof value === 'number' ? String(value) : value);
 
 export class CreateFeeStructureDto {
   @ApiProperty()
@@ -90,12 +78,18 @@ export class ListFeeStructuresQueryDto {
 export class CopyFeeStructuresDto {
   @ApiProperty() @IsUUID() from_academic_year_id!: string;
   @ApiPropertyOptional({ description: 'Copy only this source term' })
-  @IsOptional() @IsUUID() from_term_template_item_id?: string;
+  @IsOptional()
+  @IsUUID()
+  from_term_template_item_id?: string;
   @ApiProperty() @IsUUID() to_academic_year_id!: string;
   @ApiPropertyOptional({
     description: 'Target term. Required when from_term is given; otherwise terms are mapped by ordinal.',
   })
-  @IsOptional() @IsUUID() to_term_template_item_id?: string;
+  @IsOptional()
+  @IsUUID()
+  to_term_template_item_id?: string;
   @ApiPropertyOptional({ description: 'Copy only structures of this class' })
-  @IsOptional() @IsUUID() classroom_definition_id?: string;
+  @IsOptional()
+  @IsUUID()
+  classroom_definition_id?: string;
 }

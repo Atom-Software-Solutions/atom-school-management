@@ -51,12 +51,7 @@ export class AssistantController {
   /** Streams the answer as Server-Sent Events: text, ticket, done, error. */
   @Limits.assistant()
   @Post('conversations/:id/messages')
-  async ask(
-    @Request() req: AuthenticatedRequest,
-    @Param('id') id: string,
-    @Body() dto: AskDto,
-    @Res() res: Response,
-  ) {
+  async ask(@Request() req: AuthenticatedRequest, @Param('id') id: string, @Body() dto: AskDto, @Res() res: Response) {
     const user = chatUser(req);
     const question = dto.question.trim();
     // Access, limits and saving the question happen first, so errors are normal HTTP errors.

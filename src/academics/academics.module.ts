@@ -48,9 +48,6 @@ import { YearsController } from './years.controller';
     ReportCard2PdfService,
     ReportCard2DataService,
   ],
-  exports: [
-    ReportCard2PdfService,
-    ReportCard2DataService,
-  ],
+  exports: [ReportCard2PdfService, ReportCard2DataService],
 })
-export class AcademicsModule { }
+export class AcademicsModule {}

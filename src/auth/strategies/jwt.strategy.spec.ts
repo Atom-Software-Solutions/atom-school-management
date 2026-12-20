@@ -5,16 +5,24 @@ import { actingSchoolId, JwtStrategy, NO_SCHOOL_ROLE } from './jwt.strategy';
 process.env.JWT_SECRET = 'test-secret-that-is-long-enough-for-checks';
 
 const staff = { id: 'u1', email: 'ann@x.com', role: 'TEACHER', is_active: true };
-const activeSession = { id: 's0', is_active: true, expires_at: new Date(Date.now() + 1e6), kind: 'ACCESS', user_id: 'u1', created_at: new Date(), last_active_at: new Date(), active_seconds: 0, last_school_id: null };
+const activeSession = {
+  id: 's0',
+  is_active: true,
+  expires_at: new Date(Date.now() + 1e6),
+  kind: 'ACCESS',
+  user_id: 'u1',
+  created_at: new Date(),
+  last_active_at: new Date(),
+  active_seconds: 0,
+  last_school_id: null,
+};
 
 function strategy(memberships: { school_id: string; role: string }[], session: object | null = activeSession) {
   const prisma: any = {
     session: { findUnique: jest.fn().mockResolvedValue(session), update: jest.fn().mockResolvedValue({}) },
     user: { findFirst: jest.fn().mockResolvedValue(staff) },
     schoolAdmin: {
-      findFirst: jest.fn(({ where }) =>
-        Promise.resolve(memberships.find((m) => !where.school_id || m.school_id === where.school_id) ?? null),
-      ),
+      findFirst: jest.fn(({ where }) => Promise.resolve(memberships.find((m) => !where.school_id || m.school_id === where.school_id) ?? null)),
     },
     school: { findFirst: jest.fn() },
   };
@@ -40,9 +48,7 @@ describe('role per school', () => {
   });
 
   it('uses the X-School-Id header when the URL has no school', async () => {
-    const u = await RequestContext.run(() =>
-      strategy(ms).validate({ params: {}, query: {}, headers: { 'x-school-id': 'A' } } as any, payload),
-    );
+    const u = await RequestContext.run(() => strategy(ms).validate({ params: {}, query: {}, headers: { 'x-school-id': 'A' } } as any, payload));
     expect(u).toMatchObject({ school_id: 'A', role: 'SCHOOL_ADMIN' });
   });
 
@@ -106,7 +112,7 @@ describe('which tokens sign requests', () => {
     await expect(run(strategy([], { ...activeSession, kind: 'REFRESH' }), payload)).rejects.toThrow('Session is not active');
   });
 
-  it("refuses a session that belongs to someone else", async () => {
+  it('refuses a session that belongs to someone else', async () => {
     await expect(run(strategy([], { ...activeSession, user_id: 'other' }), payload)).rejects.toThrow('Session is not active');
   });
 });
@@ -138,9 +144,7 @@ describe('no account-role fallback', () => {
 
   it('gives no role for a school they are not a member of', async () => {
     const s = adminAccount(strategy([{ school_id: 'A', role: 'TEACHER' }]));
-    const u = await RequestContext.run(() =>
-      s.validate({ params: {}, query: {}, headers: { 'x-school-id': 'not-a-member' } } as any, payload),
-    );
+    const u = await RequestContext.run(() => s.validate({ params: {}, query: {}, headers: { 'x-school-id': 'not-a-member' } } as any, payload));
     expect(u).toMatchObject({ school_id: null, role: NO_SCHOOL_ROLE, account_role: 'SCHOOL_ADMIN' });
   });
 

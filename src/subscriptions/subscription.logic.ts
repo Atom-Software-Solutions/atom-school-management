@@ -13,8 +13,9 @@ export const addDays = (d: Date, days: number) => new Date(d.getTime() + days * 
 
 /** Calendar-month addition in UTC, clamped to the last day of the target month. */
 export function addMonths(d: Date, months: number): Date {
-  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1,
-    d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()));
+  const target = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds()),
+  );
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(d.getUTCDate(), lastDay));
   return target;
@@ -90,11 +91,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 export function allowedWhileReadOnly(method: string, path: string): boolean {
   if (READ_METHODS.has(method.toUpperCase())) return true;
   const p = path.replace(/^\/api(?=\/|$)/, '').split('?')[0];
-  return (
-    /^\/(auth|legal|assistant|support)(\/|$)/.test(p) ||
-    /^\/schools\/[^/]+\/subscription(\/|$)/.test(p) ||
-    /^\/internal\//.test(p)
-  );
+  return /^\/(auth|legal|assistant|support)(\/|$)/.test(p) || /^\/schools\/[^/]+\/subscription(\/|$)/.test(p) || /^\/internal\//.test(p);
 }
 
 /** Reminder emails, each sent once for a given end date. */
@@ -107,11 +104,7 @@ const utcDay = (d: Date) => Math.floor(d.getTime() / DAY_MS);
  * period ends, on the day it ends (grace starts), and on the day the school becomes read-only.
  * `key` identifies it so a rerun on the same day (or a later run) never sends it twice.
  */
-export function subscriptionReminder(
-  sub: SubscriptionDates,
-  now: Date,
-  graceDays: number,
-): { kind: SubscriptionReminderKind; key: string } | null {
+export function subscriptionReminder(sub: SubscriptionDates, now: Date, graceDays: number): { kind: SubscriptionReminderKind; key: string } | null {
   if (sub.status === 'CANCELED') return null;
   const end = entitlementEnd(sub);
   const today = utcDay(now);

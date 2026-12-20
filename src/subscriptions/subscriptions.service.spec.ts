@@ -7,7 +7,8 @@ function fakeDb(settings: { trial_days: number; grace_days: number } | null = { 
   const subs: any[] = [];
   const audit: any[] = [];
   const db: any = {
-    subs, audit,
+    subs,
+    audit,
     subscriptionSettings: { findUnique: jest.fn(async () => settings && { id: 'default', ...settings }) },
     schoolSubscription: {
       findUnique: jest.fn(async ({ where }) => subs.find((s) => s.school_id === where.school_id) ?? null),
@@ -20,9 +21,19 @@ function fakeDb(settings: { trial_days: number; grace_days: number } | null = { 
         subs.push(row);
         return row;
       }),
-      update: jest.fn(async ({ where, data }) => Object.assign(subs.find((s) => s.id === where.id), data)),
+      update: jest.fn(async ({ where, data }) =>
+        Object.assign(
+          subs.find((s) => s.id === where.id),
+          data,
+        ),
+      ),
     },
-    subscriptionAuditLog: { create: jest.fn(async ({ data }) => { audit.push(data); return data; }) },
+    subscriptionAuditLog: {
+      create: jest.fn(async ({ data }) => {
+        audit.push(data);
+        return data;
+      }),
+    },
   };
   db.$transaction = jest.fn(async (fn) => fn(db));
   return db;
@@ -106,14 +117,24 @@ describe('Phase 4: read-only enforcement and manual payments', () => {
     const db = fakeDb();
     const payments: any[] = [];
     db.subs.push({
-      id: 'sub-1', school_id: 's1', status: 'TRIALING', plan_id: null,
-      trial_started_at: new Date(Date.now() - (30 + daysAgo) * day), trial_ends_at: new Date(Date.now() - daysAgo * day),
-      current_period_start: null, current_period_end: null, canceled_at: null,
+      id: 'sub-1',
+      school_id: 's1',
+      status: 'TRIALING',
+      plan_id: null,
+      trial_started_at: new Date(Date.now() - (30 + daysAgo) * day),
+      trial_ends_at: new Date(Date.now() - daysAgo * day),
+      current_period_start: null,
+      current_period_end: null,
+      canceled_at: null,
     });
     db.subscriptionPlan = { findUnique: jest.fn(async ({ where }) => (where.id === PLAN.id ? PLAN : null)) };
     db.subscriptionPayment = {
       findFirst: jest.fn(async ({ where }) => payments.find((p) => p.provider === where.provider && p.provider_reference === where.provider_reference) ?? null),
-      create: jest.fn(async ({ data }) => { const row = { id: `pay-${payments.length + 1}`, ...data }; payments.push(row); return row; }),
+      create: jest.fn(async ({ data }) => {
+        const row = { id: `pay-${payments.length + 1}`, ...data };
+        payments.push(row);
+        return row;
+      }),
     };
     return { db, payments, svc: new SubscriptionsService(db) };
   }
@@ -121,8 +142,13 @@ describe('Phase 4: read-only enforcement and manual payments', () => {
   const manual = { planId: 'p1', method: 'BANK_TRANSFER' as const, reference: 'SLIP-1', note: 'Paid at the bank' };
 
   const saved = process.env.SUBSCRIPTION_ENFORCEMENT;
-  beforeEach(() => { process.env.SUBSCRIPTION_ENFORCEMENT = 'true'; });
-  afterAll(() => { if (saved === undefined) delete process.env.SUBSCRIPTION_ENFORCEMENT; else process.env.SUBSCRIPTION_ENFORCEMENT = saved; });
+  beforeEach(() => {
+    process.env.SUBSCRIPTION_ENFORCEMENT = 'true';
+  });
+  afterAll(() => {
+    if (saved === undefined) delete process.env.SUBSCRIPTION_ENFORCEMENT;
+    else process.env.SUBSCRIPTION_ENFORCEMENT = saved;
+  });
 
   it('blocks changes once the grace period has ended, with SUBSCRIPTION_READ_ONLY', async () => {
     const { svc } = setup(10);
@@ -148,7 +174,13 @@ describe('Phase 4: read-only enforcement and manual payments', () => {
     const before = Date.now();
     const res = await svc.recordManualPayment('s1', manual, 'support-1');
     expect(res.effective_status).toBe('ACTIVE');
-    expect(payments[0]).toMatchObject({ provider: 'MANUAL', status: 'SUCCEEDED', payer_phone: null, payment_method: 'BANK_TRANSFER', provider_reference: 'SLIP-1' });
+    expect(payments[0]).toMatchObject({
+      provider: 'MANUAL',
+      status: 'SUCCEEDED',
+      payer_phone: null,
+      payment_method: 'BANK_TRANSFER',
+      provider_reference: 'SLIP-1',
+    });
     expect(payments[0].amount.toFixed(2)).toBe('750000.00');
     expect(payments[0].period_start.getTime()).toBeGreaterThanOrEqual(before);
     expect(db.audit.at(-1)).toMatchObject({ action: 'MANUAL_PAYMENT_RECORDED', actor_user_id: 'support-1' });
@@ -184,8 +216,9 @@ describe('Phase 4: daily job', () => {
       { id: 'sub-2', school_id: 's2', status: 'TRIALING', trial_ends_at: new Date(now.getTime() - 10 * day), current_period_end: null, school },
     );
     db.schoolSubscription.findMany = jest.fn(async () => db.subs);
-    db.subscriptionAuditLog.findFirst = jest.fn(async ({ where }) =>
-      db.audit.find((a: any) => a.subscription_id === where.subscription_id && a.action === where.action && a.details?.key === where.details.equals) ?? null,
+    db.subscriptionAuditLog.findFirst = jest.fn(
+      async ({ where }) =>
+        db.audit.find((a: any) => a.subscription_id === where.subscription_id && a.action === where.action && a.details?.key === where.details.equals) ?? null,
     );
     db.$transaction = jest.fn(async (arg) => (Array.isArray(arg) ? Promise.all(arg) : arg(db)));
     const email = { sendEmail: jest.fn(async () => undefined) };

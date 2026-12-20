@@ -1,10 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ListPaymentsQueryDto, RecordPaymentDto, ReversePaymentDto } from './dto/payment.dto';
@@ -188,7 +182,12 @@ export class PaymentsService {
         ...PAYMENT_INCLUDE,
         invoice: {
           select: {
-            id: true, invoice_number: true, total_amount: true, amount_paid: true, status: true, currency: true,
+            id: true,
+            invoice_number: true,
+            total_amount: true,
+            amount_paid: true,
+            status: true,
+            currency: true,
             academic_year: { select: { name: true } },
             term_template_item: { select: { name: true } },
           },

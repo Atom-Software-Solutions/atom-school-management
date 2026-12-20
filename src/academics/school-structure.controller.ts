@@ -1,11 +1,4 @@
-import {
-  Controller,
-  ForbiddenException,
-  Get,
-  Param,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Param, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
@@ -15,14 +8,11 @@ import { PrismaService } from '../prisma/prisma.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN')
 export class SchoolStructureController {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
-  async getStructure(
-    @Param('schoolId') schoolId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async getStructure(@Param('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     // Fetch years
     const yearRows = await this.prisma.academicYear.findMany({
@@ -49,12 +39,10 @@ export class SchoolStructureController {
       orderBy: { ordinal: 'asc' },
     });
     // Fetch classroom definitions and join with assessments
-    const classroomDefinitions = await this.prisma.classroomDefinition.findMany(
-      {
-        where: { school_id: schoolId, is_archived: false }, // deleted classes stay only for history
-        orderBy: { name: 'asc' },
-      },
-    );
+    const classroomDefinitions = await this.prisma.classroomDefinition.findMany({
+      where: { school_id: schoolId, is_archived: false }, // deleted classes stay only for history
+      orderBy: { name: 'asc' },
+    });
     // Fetch all assessments for this school
     const assessments = await this.prisma.assessment.findMany({
       where: {
@@ -97,9 +85,7 @@ export class SchoolStructureController {
     });
     // Map classroom definitions to include their assessments
     const classroomDefsWithAssessments = classroomDefinitions.map((def) => {
-      const defAssessments = assessments.filter(
-        (a) => a.classroom_definition_id === def.id,
-      );
+      const defAssessments = assessments.filter((a) => a.classroom_definition_id === def.id);
       return {
         ...def,
         assessments: defAssessments,

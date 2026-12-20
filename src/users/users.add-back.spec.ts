@@ -28,10 +28,14 @@ function setup(existing: any) {
   return { service: new UsersService(prisma, email, lifecycle), tx, email, lifecycle };
 }
 
-const dto = (role: string) =>
-  ({ email: 'ann@x.com', password: 'p', firstName: 'Ann', lastName: 'B', role }) as any;
+const dto = (role: string) => ({ email: 'ann@x.com', password: 'p', firstName: 'Ann', lastName: 'B', role }) as any;
 const ann = (extra: any = {}) => ({
-  id: 'u1', email: 'ann@x.com', first_name: 'Ann', role: 'TEACHER', password_set_at: new Date('2026-01-01'), ...extra,
+  id: 'u1',
+  email: 'ann@x.com',
+  first_name: 'Ann',
+  role: 'TEACHER',
+  password_set_at: new Date('2026-01-01'),
+  ...extra,
 });
 
 describe('adding an existing account to a school', () => {
@@ -59,9 +63,7 @@ describe('adding an existing account to a school', () => {
 
   it("refuses accounts that aren't staff (e.g. a parent)", async () => {
     const { service } = setup(ann({ role: 'PARENT' }));
-    await expect(service.create(dto('TEACHER'), 'school-1', 'admin-1', 'SCHOOL_ADMIN')).rejects.toThrow(
-      'User with this email already exists',
-    );
+    await expect(service.create(dto('TEACHER'), 'school-1', 'admin-1', 'SCHOOL_ADMIN')).rejects.toThrow('User with this email already exists');
   });
 
   it('still refuses a deleted account', async () => {

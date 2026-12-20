@@ -23,7 +23,10 @@ if (!testUrl) {
   process.exit(1);
 }
 
-const command = args.filter((a) => !a.startsWith('-')).slice(0, 2).join(' ');
+const command = args
+  .filter((a) => !a.startsWith('-'))
+  .slice(0, 2)
+  .join(' ');
 const TEST_ONLY = ['migrate dev', 'migrate reset', 'db push', 'db seed', 'studio'];
 const testOnly = TEST_ONLY.some((c) => command === c || command.startsWith(`${c} `) || command.split(' ')[0] === c);
 

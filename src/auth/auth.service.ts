@@ -23,14 +23,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
-import {
-  lockedMessage,
-  MAX_FAILURES_PER_EMAIL,
-  MAX_FAILURES_PER_IP,
-  minutesUntilUnlocked,
-  resetEmailOnCooldown,
-  SIGN_IN_WINDOW_MS,
-} from './sign-in-limits';
+import { lockedMessage, MAX_FAILURES_PER_EMAIL, MAX_FAILURES_PER_IP, minutesUntilUnlocked, resetEmailOnCooldown, SIGN_IN_WINDOW_MS } from './sign-in-limits';
 import { authTimeOf, SESSION_END_MESSAGES, SESSION_LIMIT_MS, sessionLimitReached, type SessionEndReason } from './session-limits';
 
 @Injectable()
@@ -42,7 +35,7 @@ export class AuthService {
     private emailService: EmailService,
     private legal: LegalService,
     private signupApprovals: SignupApprovalsService,
-  ) { }
+  ) {}
 
   async register(registerDto: RegisterDto, meta: AcceptanceMeta = {}) {
     // Self-registered admins accept the user-level terms here (the school's terms come on Create School).
@@ -75,18 +68,11 @@ export class AuthService {
 
     // Send verification email (best-effort only; do not fail registration if email sending fails)
     try {
-      await this.emailService.sendVerificationEmail(
-        user.email,
-        user.first_name,
-        verificationToken,
-      );
+      await this.emailService.sendVerificationEmail(user.email, user.first_name, verificationToken);
     } catch (error) {
       // Log and continue. In local/dev environments email may not be configured.
       // The user can still be verified manually via the /auth/verify-email endpoint.
-      console.error(
-        'Failed to send verification email:',
-        error instanceof Error ? error.message : String(error),
-      );
+      console.error('Failed to send verification email:', error instanceof Error ? error.message : String(error));
     }
 
     const { accessToken, refreshToken } = await this.issueTokens(user, new Date());
@@ -151,7 +137,10 @@ export class AuthService {
     await this.prisma.loginAttempt
       .create({
         data: {
-          email: String(a.email ?? '').trim().toLowerCase().slice(0, 320),
+          email: String(a.email ?? '')
+            .trim()
+            .toLowerCase()
+            .slice(0, 320),
           user_id: a.userId,
           reason: a.reason,
           ip_address: a.ipAddress ?? null,
@@ -171,7 +160,10 @@ export class AuthService {
     const now = new Date();
     const since = new Date(now.getTime() - SIGN_IN_WINDOW_MS);
     const guesses = { reason: { in: ['BAD_PASSWORD', 'UNKNOWN_EMAIL'] }, created_at: { gte: since } };
-    const normalized = String(email ?? '').trim().toLowerCase().slice(0, 320);
+    const normalized = String(email ?? '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 320);
 
     const scopes = [
       { where: { ...guesses, email: normalized }, max: MAX_FAILURES_PER_EMAIL },
@@ -192,17 +184,12 @@ export class AuthService {
     }
   }
 
-  async login(
-    loginDto: LoginDto,
-    ipAddress?: string,
-    userAgent?: string,
-    location?: string
-  ) {
+  async login(loginDto: LoginDto, ipAddress?: string, userAgent?: string, location?: string) {
     // Before anything else, so a locked email or IP learns nothing, not even from a right password
     await this.assertSignInAllowed(loginDto.email, ipAddress);
 
     const user = await this.usersService.findByEmail(loginDto.email);
-    const failed =(reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE') =>
+    const failed = (reason: 'BAD_PASSWORD' | 'UNKNOWN_EMAIL' | 'INACTIVE') =>
       this.recordFailedSignIn({ email: loginDto.email, userId: user?.id ?? null, reason, ipAddress, userAgent, location });
 
     if (!user) {
@@ -210,10 +197,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      loginDto.password,
-      user.password_hash,
-    );
+    const isPasswordValid = await bcrypt.compare(loginDto.password, user.password_hash);
 
     if (!isPasswordValid) {
       await failed('BAD_PASSWORD');
@@ -249,10 +233,7 @@ export class AuthService {
     };
   }
 
-  private async getUserSchoolId(
-    userId: string,
-    role: string,
-  ): Promise<string | null> {
+  private async getUserSchoolId(userId: string, role: string): Promise<string | null> {
     // SUPER_ADMIN doesn't belong to a specific school
     if (role === 'SUPER_ADMIN') {
       return null;
@@ -269,9 +250,18 @@ export class AuthService {
   }
 
   // Return all schools the user has an admin relationship with.
-  async getUserMemberships(
-    userId: string,
-  ): Promise<Array<{ schoolId: string; schoolName: string; role: string; schoolRole: string; institutionType: string; billingEnabled: boolean; usesStreams: boolean; chatsEnabled: boolean }>> {
+  async getUserMemberships(userId: string): Promise<
+    Array<{
+      schoolId: string;
+      schoolName: string;
+      role: string;
+      schoolRole: string;
+      institutionType: string;
+      billingEnabled: boolean;
+      usesStreams: boolean;
+      chatsEnabled: boolean;
+    }>
+  > {
     const rels = await this.prisma.schoolAdmin.findMany({
       where: { user_id: userId, school: { deleted_at: null } },
       include: {
@@ -281,8 +271,7 @@ export class AuthService {
     });
 
     // 'admin' kept for SCHOOL_ADMIN for frontend compatibility
-    const label = (role: string) =>
-      role === 'TEACHER' ? 'teacher' : role === 'BURSAR' ? 'bursar' : 'admin';
+    const label = (role: string) => (role === 'TEACHER' ? 'teacher' : role === 'BURSAR' ? 'bursar' : 'admin');
 
     return rels.map((r) => ({
       schoolId: r.school.id,
@@ -300,7 +289,9 @@ export class AuthService {
   /**
    * Return all schools in the system, for SUPER_ADMIN profile memberships.
    */
-  async getAllMemberships(): Promise<Array<{ schoolId: string; schoolName: string; role: string; institutionType: string; billingEnabled: boolean; usesStreams: boolean; chatsEnabled: boolean }>> {
+  async getAllMemberships(): Promise<
+    Array<{ schoolId: string; schoolName: string; role: string; institutionType: string; billingEnabled: boolean; usesStreams: boolean; chatsEnabled: boolean }>
+  > {
     const schools = await this.prisma.school.findMany({
       where: { deleted_at: null },
       select: { id: true, name: true, institution_type: true, billing_enabled: true, uses_streams: true, chats_enabled: true },
@@ -322,13 +313,7 @@ export class AuthService {
    * Both end at most 12 hours after `authTime`, the moment the person signed in; refreshing keeps
    * that moment, so the 12-hour limit can't be extended (see session-limits.ts).
    */
-  private async issueTokens(
-    user: { id: string; email: string; role: string },
-    authTime: Date,
-    ipAddress?: string,
-    userAgent?: string,
-    location?: string,
-  ) {
+  private async issueTokens(user: { id: string; email: string; role: string }, authTime: Date, ipAddress?: string, userAgent?: string, location?: string) {
     const schoolId = await this.getUserSchoolId(user.id, user.role);
     const expiresAt = new Date(authTime.getTime() + SESSION_LIMIT_MS);
     const expiresIn = Math.max(1, Math.floor((expiresAt.getTime() - Date.now()) / 1000));
@@ -346,10 +331,7 @@ export class AuthService {
     await this.prisma.session.create({ data: { ...meta, jti: accessJti } });
 
     const refreshJti = randomUUID();
-    const refreshToken = this.jwtService.sign(
-      { ...base, jti: refreshJti, access_jti: accessJti, type: 'refresh' } as JwtPayload,
-      { expiresIn },
-    );
+    const refreshToken = this.jwtService.sign({ ...base, jti: refreshJti, access_jti: accessJti, type: 'refresh' } as JwtPayload, { expiresIn });
     await this.prisma.session.create({ data: { ...meta, jti: refreshJti, kind: 'REFRESH' } });
 
     return { accessToken, refreshToken };
@@ -370,31 +352,20 @@ export class AuthService {
         where: { jti: payload.jti },
       });
 
-      if (
-        !session ||
-        !session.is_active ||
-        session.expires_at < new Date() ||
-        session.kind !== 'REFRESH' ||
-        session.user_id !== payload.sub
-      ) {
+      if (!session || !session.is_active || session.expires_at < new Date() || session.kind !== 'REFRESH' || session.user_id !== payload.sub) {
         throw new UnauthorizedException('Refresh token expired or revoked');
       }
 
       // Idle and 12-hour limits: idleness is the activity of the access session issued with this
       // token, so refreshing can't keep an unattended sign-in alive. Tokens from before these
       // limits carry no access session and must sign in again.
-      const access = payload.access_jti
-        ? await this.prisma.session.findUnique({ where: { jti: payload.access_jti } })
-        : null;
+      const access = payload.access_jti ? await this.prisma.session.findUnique({ where: { jti: payload.access_jti } }) : null;
       if (!access || access.user_id !== payload.sub) {
         await this.revokeSessionByJti(payload.jti, 'SESSION_LIMIT');
         throw new UnauthorizedException(SESSION_END_MESSAGES.SESSION_LIMIT);
       }
       const authTime = authTimeOf(payload, session.created_at);
-      const ended = sessionLimitReached(
-        { authTime, lastActiveAt: access.last_active_at ?? access.created_at },
-        new Date(),
-      );
+      const ended = sessionLimitReached({ authTime, lastActiveAt: access.last_active_at ?? access.created_at }, new Date());
       if (ended) {
         await this.revokeSessionByJti(payload.jti, ended);
         throw new UnauthorizedException(SESSION_END_MESSAGES[ended]);
@@ -410,7 +381,11 @@ export class AuthService {
 
       // A new pair for the same sign-in (the 12 hours still count from authTime)
       const { accessToken, refreshToken: newRefreshToken } = await this.issueTokens(
-        user, authTime, session.ip_address ?? undefined, session.user_agent ?? undefined, session.location ?? undefined,
+        user,
+        authTime,
+        session.ip_address ?? undefined,
+        session.user_agent ?? undefined,
+        session.location ?? undefined,
       );
 
       // Revoke old refresh token session
@@ -435,8 +410,7 @@ export class AuthService {
     if (!user) {
       // Still return success to prevent email enumeration
       return {
-        message:
-          'If an account with that email exists, a password reset link has been sent.',
+        message: 'If an account with that email exists, a password reset link has been sent.',
       };
     }
 
@@ -445,8 +419,7 @@ export class AuthService {
     const RESET_VALID_MS = 60 * 60 * 1000;
     if (resetEmailOnCooldown(user.password_reset_expires, RESET_VALID_MS, new Date())) {
       return {
-        message:
-          'If an account with that email exists, a password reset link has been sent.',
+        message: 'If an account with that email exists, a password reset link has been sent.',
       };
     }
 
@@ -465,19 +438,14 @@ export class AuthService {
 
     // Send password reset email
     try {
-      await this.emailService.sendPasswordResetEmail(
-        user.email,
-        user.first_name,
-        resetToken,
-      );
+      await this.emailService.sendPasswordResetEmail(user.email, user.first_name, resetToken);
     } catch (error) {
       // Log error but don't reveal it to user
       console.error('Failed to send password reset email:', error);
     }
 
     return {
-      message:
-        'If an account with that email exists, a password reset link has been sent.',
+      message: 'If an account with that email exists, a password reset link has been sent.',
     };
   }
 
@@ -492,22 +460,14 @@ export class AuthService {
     }
 
     // Check if token has expired
-    if (
-      !user.password_reset_expires ||
-      user.password_reset_expires < new Date()
-    ) {
+    if (!user.password_reset_expires || user.password_reset_expires < new Date()) {
       throw new BadRequestException('Reset token has expired');
     }
 
     // Reject if the new password is the same as the current one
-    const isSamePassword = await bcrypt.compare(
-      resetPasswordDto.newPassword,
-      user.password_hash,
-    );
+    const isSamePassword = await bcrypt.compare(resetPasswordDto.newPassword, user.password_hash);
     if (isSamePassword) {
-      throw new BadRequestException(
-        'New password must be different from your current password',
-      );
+      throw new BadRequestException('New password must be different from your current password');
     }
 
     // An invited user can accept the user-level terms with their first password (the page shows the
@@ -560,34 +520,23 @@ export class AuthService {
    * using a stolen session or password loses access. The device making the change gets a fresh
    * pair of tokens for the same sign-in (the 12-hour limit still counts from `current.authTime`).
    */
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-    current?: { jti?: string; authTime?: Date },
-  ) {
+  async changePassword(userId: string, dto: ChangePasswordDto, current?: { jti?: string; authTime?: Date }) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
 
-    const isCurrentValid = await bcrypt.compare(
-      dto.currentPassword,
-      user.password_hash,
-    );
+    const isCurrentValid = await bcrypt.compare(dto.currentPassword, user.password_hash);
     if (!isCurrentValid) {
       throw new BadRequestException('Current password is incorrect');
     }
 
     if (dto.currentPassword === dto.newPassword) {
-      throw new BadRequestException(
-        'New password must be different from your current password',
-      );
+      throw new BadRequestException('New password must be different from your current password');
     }
 
     // Where the change came from, for the new session's activity record
-    const currentSession = current?.jti
-      ? await this.prisma.session.findUnique({ where: { jti: current.jti } })
-      : null;
+    const currentSession = current?.jti ? await this.prisma.session.findUnique({ where: { jti: current.jti } }) : null;
 
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     const now = new Date();
@@ -659,19 +608,10 @@ export class AuthService {
 
     // Send verification email
     try {
-      await this.emailService.sendVerificationEmail(
-        user.email,
-        user.first_name,
-        verificationToken,
-      );
+      await this.emailService.sendVerificationEmail(user.email, user.first_name, verificationToken);
     } catch (error) {
-      console.error(
-        'Failed to send verification email:',
-        error instanceof Error ? error.message : String(error),
-      );
-      throw new ServiceUnavailableException(
-        "We couldn't send the verification email right now. Please try again in a few minutes.",
-      );
+      console.error('Failed to send verification email:', error instanceof Error ? error.message : String(error));
+      throw new ServiceUnavailableException("We couldn't send the verification email right now. Please try again in a few minutes.");
     }
 
     return {

@@ -4,7 +4,15 @@ import { assertIsSuperAdmin } from '../admin/assert-is-super-admin';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
-import { CreatePlanDto, ExtendTrialDto, UpdatePlanDto, UpdateSubscriptionSettingsDto, RecordManualPaymentDto, AdjustCreditsDto, ChangePlanDto } from './dto/subscription.dto';
+import {
+  CreatePlanDto,
+  ExtendTrialDto,
+  UpdatePlanDto,
+  UpdateSubscriptionSettingsDto,
+  RecordManualPaymentDto,
+  AdjustCreditsDto,
+  ChangePlanDto,
+} from './dto/subscription.dto';
 import { CreditsService } from './credits.service';
 import { EntitlementsService } from './entitlements.service';
 import { SubscriptionsService } from './subscriptions.service';
@@ -16,7 +24,10 @@ import { UsageWarningsService } from './usage-warnings.service';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SCHOOL_ADMIN', 'BURSAR', 'SUPER_ADMIN')
 export class SchoolSubscriptionController {
-  constructor(private readonly subs: SubscriptionsService, private readonly access: SchoolAccessService) {}
+  constructor(
+    private readonly subs: SubscriptionsService,
+    private readonly access: SchoolAccessService,
+  ) {}
 
   @Get()
   async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Request() req) {
@@ -58,7 +69,10 @@ export class SchoolUsageController {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('SUPER_ADMIN')
 export class PlatformSubscriptionsController {
-  constructor(private readonly subs: SubscriptionsService, private readonly credits: CreditsService) {}
+  constructor(
+    private readonly subs: SubscriptionsService,
+    private readonly credits: CreditsService,
+  ) {}
 
   @Get('subscription-settings')
   getSettings(@Request() req) {
@@ -91,14 +105,13 @@ export class PlatformSubscriptionsController {
   }
 
   @Get('subscriptions')
-  list(
-    @Query('status') status: string, @Query('search') search: string,
-    @Query('page') page: string, @Query('pageSize') pageSize: string, @Request() req,
-  ) {
+  list(@Query('status') status: string, @Query('search') search: string, @Query('page') page: string, @Query('pageSize') pageSize: string, @Request() req) {
     assertIsSuperAdmin(req.user);
     return this.subs.listSubscriptions({
-      status: status || undefined, search: search?.trim() || undefined,
-      page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined,
+      status: status || undefined,
+      search: search?.trim() || undefined,
+      page: page ? Number(page) : undefined,
+      pageSize: pageSize ? Number(pageSize) : undefined,
     });
   }
 

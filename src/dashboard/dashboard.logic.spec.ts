@@ -22,10 +22,7 @@ describe('dashboard month helpers (UTC)', () => {
 
   it('year-to-date months begin in January and end at the current month', () => {
     const ytd = yearToDateMonths(d('2026-11-13T10:00:00Z'));
-    expect(ytd.keys).toEqual([
-      '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06',
-      '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
-    ]);
+    expect(ytd.keys).toEqual(['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
     expect(ytd.from.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(ytd.toExclusive.toISOString()).toBe('2026-12-01T00:00:00.000Z');
   });

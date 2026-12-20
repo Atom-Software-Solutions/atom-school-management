@@ -34,13 +34,25 @@ export class AttendanceController {
   }
 
   @Get('summary')
-  async summary(@Param('schoolId') schoolId: string, @Query('yearId') yearId: string, @Query('classId') classId: string, @Query('termId') termId: string, @Request() req) {
+  async summary(
+    @Param('schoolId') schoolId: string,
+    @Query('yearId') yearId: string,
+    @Query('classId') classId: string,
+    @Query('termId') termId: string,
+    @Request() req,
+  ) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.attendance.classSummary(schoolId, need(yearId, 'yearId'), need(classId, 'classId'), opt(termId));
   }
 
   @Get('students/:studentId')
-  async student(@Param('schoolId') schoolId: string, @Param('studentId') studentId: string, @Query('yearId') yearId: string, @Query('termId') termId: string, @Request() req) {
+  async student(
+    @Param('schoolId') schoolId: string,
+    @Param('studentId') studentId: string,
+    @Query('yearId') yearId: string,
+    @Query('termId') termId: string,
+    @Request() req,
+  ) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.attendance.studentHistory(schoolId, studentId, need(yearId, 'yearId'), opt(termId));
   }

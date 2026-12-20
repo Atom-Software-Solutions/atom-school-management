@@ -21,7 +21,8 @@ export class ResetPasswordDto {
   newPassword!: string;
 
   @ApiPropertyOptional({
-    description: "IDs of the current Acceptable Use Policy and Privacy Policy an invited user accepts when setting their first password (required then, once published) (GET /legal/documents/current)",
+    description:
+      'IDs of the current Acceptable Use Policy and Privacy Policy an invited user accepts when setting their first password (required then, once published) (GET /legal/documents/current)',
     type: [String],
   })
   @IsOptional()

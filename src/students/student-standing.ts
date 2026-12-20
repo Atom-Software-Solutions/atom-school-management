@@ -16,7 +16,10 @@ export interface PlacementLike {
   academic_year: { name: string; start_date: Date; end_date: Date };
 }
 
-export function standingOf(placements: PlacementLike[], now = new Date()): {
+export function standingOf(
+  placements: PlacementLike[],
+  now = new Date(),
+): {
   standing: Standing;
   className: string | null;
   yearName: string | null;

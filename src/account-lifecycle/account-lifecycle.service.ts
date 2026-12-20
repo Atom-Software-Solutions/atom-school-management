@@ -1,11 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { LifecycleAction, LifecycleEntity, Prisma } from '@prisma/client';
 import { randomBytes, randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -226,17 +219,23 @@ export class AccountLifecycleService {
       where: { deleted_at: { gte: purgeCutoff(now) }, closed_at: null },
       orderBy: { deleted_at: 'desc' },
       select: {
-        id: true, email: true, first_name: true, last_name: true, role: true,
-        deleted_at: true, deleted_by: true, deletion_reason: true,
+        id: true,
+        email: true,
+        first_name: true,
+        last_name: true,
+        role: true,
+        deleted_at: true,
+        deleted_by: true,
+        deletion_reason: true,
         adminOf: { select: { role: true, school: { select: { id: true, name: true } } } },
       },
     });
     return users.map(({ adminOf, ...u }) => ({
-        ...u,
-        schools: adminOf.map((m) => ({ ...m.school, role: m.role })),
-        restore_until: restoreDeadline(u.deleted_at!),
-        days_left: daysLeftToRestore(u.deleted_at!, now),
-      }));
+      ...u,
+      schools: adminOf.map((m) => ({ ...m.school, role: m.role })),
+      restore_until: restoreDeadline(u.deleted_at!),
+      days_left: daysLeftToRestore(u.deleted_at!, now),
+    }));
   }
 
   async listDeletedSchools(now = new Date()) {
@@ -277,7 +276,11 @@ export class AccountLifecycleService {
         },
       });
       await this.log(tx, {
-        entity: 'USER', entity_id: userId, action: 'RESTORED', actor_id: actor.id, reason: why,
+        entity: 'USER',
+        entity_id: userId,
+        action: 'RESTORED',
+        actor_id: actor.id,
+        reason: why,
         ticket_number: ticketNumber ?? null,
       });
     });
@@ -308,7 +311,11 @@ export class AccountLifecycleService {
         data: { deleted_at: null, deleted_by: null, deletion_reason: null, is_active: true },
       });
       await this.log(tx, {
-        entity: 'SCHOOL', entity_id: schoolId, action: 'RESTORED', actor_id: actor.id, reason: why,
+        entity: 'SCHOOL',
+        entity_id: schoolId,
+        action: 'RESTORED',
+        actor_id: actor.id,
+        reason: why,
         ticket_number: ticketNumber ?? null,
       });
     });
@@ -410,5 +417,4 @@ export class AccountLifecycleService {
       failedSignInsDeleted: failedSignIns.count,
     };
   }
-
 }

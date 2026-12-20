@@ -27,14 +27,15 @@ function originPattern(entry: string): RegExp {
 /** Builds the origin check from the environment, or throws when production has no safe list. */
 export function corsOriginCheck(env: NodeJS.ProcessEnv = process.env): CorsDecision {
   const raw = env.CORS_ORIGIN?.trim() ?? '';
-  const entries = raw.split(',').map((o) => o.trim()).filter(Boolean);
+  const entries = raw
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   const allowsAny = entries.length === 0 || entries.some((o) => ANY.has(o.toLowerCase()));
 
   if (allowsAny) {
     if (isProductionEnv(env)) {
-      throw new Error(
-        'CORS_ORIGIN must list the frontend origins in production (e.g. https://app.example.com), not be empty or "*".',
-      );
+      throw new Error('CORS_ORIGIN must list the frontend origins in production (e.g. https://app.example.com), not be empty or "*".');
     }
     return () => true;
   }

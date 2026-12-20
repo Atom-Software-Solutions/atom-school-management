@@ -3,8 +3,7 @@ import { validateSync } from 'class-validator';
 import { UpdateSchoolDto } from './dto/update-school.dto';
 import { supportOnlyChange } from './schools.service';
 
-const errors = (body: object) =>
-  validateSync(plainToInstance(UpdateSchoolDto, body)).map((e) => e.property);
+const errors = (body: object) => validateSync(plainToInstance(UpdateSchoolDto, body)).map((e) => e.property);
 
 describe('School profile rules', () => {
   it('lets the motto and address be cleared', () => {

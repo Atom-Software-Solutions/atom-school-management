@@ -55,10 +55,7 @@ const fromPlan = (p: PlanLimits, source: 'TRIAL' | 'PLAN'): Entitlements => ({
  * A school that has never paid (no paid period) is on the trial and gets the trial plan's features.
  * Once paid, it keeps its plan's entitlements; being past due or read-only is handled by access, not here.
  */
-export function resolveEntitlements(
-  sub: { plan: PlanLimits | null; current_period_end: Date | null } | null,
-  trialPlan: PlanLimits | null,
-): Entitlements {
+export function resolveEntitlements(sub: { plan: PlanLimits | null; current_period_end: Date | null } | null, trialPlan: PlanLimits | null): Entitlements {
   if (sub?.current_period_end && sub.plan) return fromPlan(sub.plan, 'PLAN');
   if (trialPlan) return fromPlan(trialPlan, 'TRIAL');
   return NONE;

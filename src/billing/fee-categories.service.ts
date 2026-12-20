@@ -70,9 +70,7 @@ export class FeeCategoriesService {
     });
     const codes = new Set(existing.map((c) => c.code));
     const names = new Set(existing.map((c) => c.name.toLowerCase()));
-    const toCreate = DEFAULT_FEE_CATEGORIES.map((c, i) => ({ ...c, sort_order: i })).filter(
-      (c) => !codes.has(c.code) && !names.has(c.name.toLowerCase()),
-    );
+    const toCreate = DEFAULT_FEE_CATEGORIES.map((c, i) => ({ ...c, sort_order: i })).filter((c) => !codes.has(c.code) && !names.has(c.name.toLowerCase()));
     if (toCreate.length) {
       await this.prisma.feeCategory.createMany({
         data: toCreate.map((c) => ({ school_id: schoolId, ...c })),

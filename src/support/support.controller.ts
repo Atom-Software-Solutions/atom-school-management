@@ -4,14 +4,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { TenantGuard } from '../common/guards/tenant.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
-import {
-  SupportTicketsService,
-  TICKET_CATEGORIES,
-  TICKET_STATUSES,
-  type TicketActor,
-  type TicketCategory,
-  type TicketStatus,
-} from './support-tickets.service';
+import { SupportTicketsService, TICKET_CATEGORIES, TICKET_STATUSES, type TicketActor, type TicketCategory, type TicketStatus } from './support-tickets.service';
 
 export class CreateTicketDto {
   @IsString() @MinLength(3) @MaxLength(200) subject!: string;

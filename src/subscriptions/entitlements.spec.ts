@@ -13,7 +13,14 @@ const plan = (over: Partial<PlanLimits> = {}): PlanLimits => ({
   priority_support: false,
   ...over,
 });
-const standard = plan({ code: 'STANDARD_MONTHLY', name: 'Standard', monthly_message_credits: 3000, monthly_chat_questions: 1500, feature_whatsapp: true, feature_assistant_data: true });
+const standard = plan({
+  code: 'STANDARD_MONTHLY',
+  name: 'Standard',
+  monthly_message_credits: 3000,
+  monthly_chat_questions: 1500,
+  feature_whatsapp: true,
+  feature_assistant_data: true,
+});
 
 describe('resolveEntitlements', () => {
   it('a school that never paid gets Standard features with trial credits', () => {
@@ -62,7 +69,9 @@ describe('EntitlementsService.assertChatQuestionAllowed', () => {
   });
 
   it('blocks at the cap with a 429 that says when it resets', async () => {
-    const err = await make(300, 300).service.assertChatQuestionAllowed('s1', new Date('2026-12-10T10:00:00Z')).catch((e) => e);
+    const err = await make(300, 300)
+      .service.assertChatQuestionAllowed('s1', new Date('2026-12-10T10:00:00Z'))
+      .catch((e) => e);
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(429);
     expect(err.getResponse()).toMatchObject({ code: 'CHAT_MONTHLY_LIMIT', message: expect.stringContaining('1 January') });

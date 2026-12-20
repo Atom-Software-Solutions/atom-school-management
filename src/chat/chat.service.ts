@@ -81,9 +81,7 @@ export class ChatService {
       where: { school_id: v.schoolId, user_id: { not: v.userId }, user: { is_active: true, deleted_at: null } },
       select: { role: true, user: { select: PERSON } },
     });
-    return rows
-      .map((r) => ({ id: r.user.id, name: fullName(r.user), role: r.role }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return rows.map((r) => ({ id: r.user.id, name: fullName(r.user), role: r.role })).sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** Your chats in this school: latest first, with unread counts and a preview */
@@ -226,7 +224,10 @@ export class ChatService {
     if (problem) throw new BadRequestException(problem);
     const description = input.description?.trim() || null;
     if (description && description.length > MAX_DESCRIPTION) throw new BadRequestException(`Descriptions can be at most ${MAX_DESCRIPTION} characters`);
-    const others = await this.staffAmong(v.schoolId, Array.from(new Set(input.memberIds ?? [])).filter((id) => id !== v.userId));
+    const others = await this.staffAmong(
+      v.schoolId,
+      Array.from(new Set(input.memberIds ?? [])).filter((id) => id !== v.userId),
+    );
     const chat = await this.prisma.staffChat.create({
       data: {
         school_id: v.schoolId,
@@ -406,13 +407,16 @@ export class ChatService {
       kind: a.kind,
       ...(a.kind === 'image' && a.width && a.height ? { width: a.width, height: a.height } : {}),
     }));
-    const problem = messageProblem(input.body, attachments.length > 0) ?? chatAttachmentsProblem(attachments, v.schoolId, chatId, cloudinaryConfig(process.env));
+    const problem =
+      messageProblem(input.body, attachments.length > 0) ?? chatAttachmentsProblem(attachments, v.schoolId, chatId, cloudinaryConfig(process.env));
     if (problem) throw new BadRequestException(problem);
     if (input.replyToId) {
       const target = await this.prisma.staffChatMessage.findFirst({ where: { id: input.replyToId, chat_id: chatId }, select: { id: true } });
       if (!target) throw new BadRequestException('The message you replied to is not in this chat');
     }
-    const memberIds = (await this.prisma.staffChatMember.findMany({ where: { chat_id: chatId, left_at: null }, select: { user_id: true } })).map((m) => m.user_id);
+    const memberIds = (await this.prisma.staffChatMember.findMany({ where: { chat_id: chatId, left_at: null }, select: { user_id: true } })).map(
+      (m) => m.user_id,
+    );
     const now = new Date();
     const [message] = await this.prisma.$transaction([
       this.prisma.staffChatMessage.create({

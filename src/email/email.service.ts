@@ -7,10 +7,9 @@ import { SendEmailDto } from './dto/send-email.dto';
 
 /** The Atom logo, sent inside each email (public/ at the project root: one up from src/, two from dist/src/). */
 const LOGO_CID = 'atom-logo@atom';
-const LOGO_PATH = [
-  join(__dirname, '..', '..', 'public', 'atom-logo-email.png'),
-  join(__dirname, '..', '..', '..', 'public', 'atom-logo-email.png'),
-].find((p) => existsSync(p));
+const LOGO_PATH = [join(__dirname, '..', '..', 'public', 'atom-logo-email.png'), join(__dirname, '..', '..', '..', 'public', 'atom-logo-email.png')].find((p) =>
+  existsSync(p),
+);
 
 /**
  * Puts the logo at the top of an email (once), inside the email's own content box when it has one,
@@ -67,17 +66,13 @@ export class EmailService {
         secure: false,
         // No auth needed for test mode
       });
-      this.logger.debug(
-        'Email service initialized in test mode (no SMTP connection)',
-      );
+      this.logger.debug('Email service initialized in test mode (no SMTP connection)');
       return;
     }
 
     // Production/development mode - require credentials
     if (!emailUser || !emailPass) {
-      this.logger.warn(
-        'Email credentials not configured. Email functionality will be limited.',
-      );
+      this.logger.warn('Email credentials not configured. Email functionality will be limited.');
       this.transporter = nodemailer.createTransport({
         host: this.configService.get<string>('EMAIL_HOST', 'smtp.gmail.com'),
         port: this.configService.get<number>('EMAIL_PORT', 587),
@@ -112,10 +107,7 @@ export class EmailService {
       this.logger.log('Email server connection verified');
     } catch (error) {
       // Only log as warning, not error, to avoid cluttering test output
-      this.logger.warn(
-        'Email server connection verification failed (emails may not work):',
-        error instanceof Error ? error.message : String(error),
-      );
+      this.logger.warn('Email server connection verification failed (emails may not work):', error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -142,7 +134,8 @@ export class EmailService {
           subject,
           html: html ? withLogo(html, !!LOGO_PATH, logoUrl) : html,
           text,
-          attachments: html && LOGO_PATH && !logoUrl ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID, contentDisposition: 'inline' as const }] : undefined,
+          attachments:
+            html && LOGO_PATH && !logoUrl ? [{ filename: 'atom-logo.png', path: LOGO_PATH, cid: LOGO_CID, contentDisposition: 'inline' as const }] : undefined,
         });
 
         // Accepted by our SMTP server is not the same as delivered: a recipient server can still
@@ -150,10 +143,7 @@ export class EmailService {
         if (info.rejected?.length) {
           this.logger.warn(`SMTP server rejected recipient(s) ${info.rejected.join(', ')}: ${info.response}`);
         }
-        this.logger.log(
-          `Email sent successfully: ${info.messageId} to ${to}` +
-            (attempt > 1 ? ` (attempt ${attempt})` : ''),
-        );
+        this.logger.log(`Email sent successfully: ${info.messageId} to ${to}` + (attempt > 1 ? ` (attempt ${attempt})` : ''));
         return;
       } catch (error) {
         if (attempt < maxAttempts && this.isTransientError(error)) {
@@ -166,10 +156,7 @@ export class EmailService {
           continue;
         }
 
-        this.logger.error(
-          `Failed to send email to ${to} after ${attempt} attempt(s):`,
-          error,
-        );
+        this.logger.error(`Failed to send email to ${to} after ${attempt} attempt(s):`, error);
         throw error;
       }
     }
@@ -188,7 +175,12 @@ export class EmailService {
     const configuredFrom = this.configService.get<string>('EMAIL_FROM') || '';
     const name = this.configService.get<string>('EMAIL_FROM_NAME') || 'Atom';
     if (!user) return { from: configuredFrom };
-    const domain = (addr: string) => addr.replace(/.*<|>.*/g, '').split('@')[1]?.toLowerCase().trim();
+    const domain = (addr: string) =>
+      addr
+        .replace(/.*<|>.*/g, '')
+        .split('@')[1]
+        ?.toLowerCase()
+        .trim();
     const replyTo = configuredFrom && domain(configuredFrom) !== domain(user) ? configuredFrom : undefined;
     return { from: `"${name.replace(/"/g, '')}" <${user}>`, replyTo };
   }
@@ -197,13 +189,7 @@ export class EmailService {
   private static readonly RETRY_DELAYS_MS = [1000, 3000];
 
   /** Network errors that may succeed on a fresh connection. */
-  private static readonly TRANSIENT_ERROR_CODES = new Set([
-    'ECONNECTION',
-    'ETIMEDOUT',
-    'ESOCKET',
-    'ECONNRESET',
-    'EDNS',
-  ]);
+  private static readonly TRANSIENT_ERROR_CODES = new Set(['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET', 'EDNS']);
 
   /**
    * SMTP 4xx replies (e.g. Gmail's "451 4.3.0 temporarily rejected") and
@@ -224,11 +210,7 @@ export class EmailService {
   /**
    * Send welcome email to new user
    */
-  async sendWelcomeEmail(
-    to: string,
-    firstName: string,
-    role: string,
-  ): Promise<void> {
+  async sendWelcomeEmail(to: string, firstName: string, role: string): Promise<void> {
     const subject = 'Welcome to SchoolPay+';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -297,11 +279,7 @@ export class EmailService {
     await this.sendEmail({ to, subject, html });
   }
 
-  async sendPasswordResetEmail(
-    to: string,
-    firstName: string,
-    resetToken: string,
-  ): Promise<void> {
+  async sendPasswordResetEmail(to: string, firstName: string, resetToken: string): Promise<void> {
     const resetUrl = `${this.configService.get<string>('FRONTEND_URL', 'http://localhost:3000').replace(/\/+$/, '')}/forgot-password?token=${resetToken}`;
     const subject = 'Password Reset Request';
     const html = `
@@ -334,11 +312,7 @@ export class EmailService {
   /**
    * Send school creation notification
    */
-  async sendSchoolCreatedNotification(
-    to: string,
-    schoolName: string,
-    schoolCode: string,
-  ): Promise<void> {
+  async sendSchoolCreatedNotification(to: string, schoolName: string, schoolCode: string): Promise<void> {
     const subject = `New School Created: ${schoolName}`;
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -362,12 +336,7 @@ export class EmailService {
   /**
    * Send payment notification
    */
-  async sendPaymentNotification(
-    to: string,
-    firstName: string,
-    amount: string,
-    description: string,
-  ): Promise<void> {
+  async sendPaymentNotification(to: string, firstName: string, amount: string, description: string): Promise<void> {
     const subject = 'Payment Received';
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -392,19 +361,12 @@ export class EmailService {
   /**
    * Send email verification link
    */
-  async sendVerificationEmail(
-    to: string,
-    firstName: string,
-    verificationToken: string,
-  ): Promise<void> {
+  async sendVerificationEmail(to: string, firstName: string, verificationToken: string): Promise<void> {
     // Use backend verification endpoint so clicking the link verifies immediately.
     // Note: the API uses a global '/api' prefix (see app.setGlobalPrefix('api') in main.ts),
     // so ensure the base URL includes '/api'. If BACKEND_URL or API_URL already contains
     // a path, we avoid duplicating slashes.
-    const rawBase =
-      this.configService.get<string>('BACKEND_URL') ||
-      this.configService.get<string>('API_URL') ||
-      'http://localhost:3000/api';
+    const rawBase = this.configService.get<string>('BACKEND_URL') || this.configService.get<string>('API_URL') || 'http://localhost:3000/api';
     const base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
     const verificationUrl = `${base}/auth/verify-email?token=${encodeURIComponent(verificationToken)}`;
     const subject = 'Verify Your Email Address';

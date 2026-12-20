@@ -21,7 +21,12 @@ describe('plan change', () => {
   });
 
   it('a school that paid during its trial pays only for paid days', () => {
-    const q = quotePlanChange({ current_period_start: new Date('2026-12-14T00:00:00Z'), current_period_end: new Date('2027-01-14T00:00:00Z') }, starter, premium, now);
+    const q = quotePlanChange(
+      { current_period_start: new Date('2026-12-14T00:00:00Z'), current_period_end: new Date('2027-01-14T00:00:00Z') },
+      starter,
+      premium,
+      now,
+    );
     expect(q).toMatchObject({ type: 'UPGRADE', days_left: 31 });
   });
 

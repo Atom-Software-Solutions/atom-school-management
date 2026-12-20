@@ -102,10 +102,6 @@ export function buildHelpIndex(files: Record<string, string>): HelpIndex {
 /** Render the articles as one text block for the assistant's system prompt. */
 export function renderHelpArticles(index: HelpIndex): string {
   return index.articles
-    .map(
-      (a) =>
-        `<article id="${a.id}" roles="${a.roles.join(',')}" route="${a.route}">\n` +
-        `# ${a.title}\n${a.body}\n</article>`,
-    )
+    .map((a) => `<article id="${a.id}" roles="${a.roles.join(',')}" route="${a.route}">\n` + `# ${a.title}\n${a.body}\n</article>`)
     .join('\n\n');
 }

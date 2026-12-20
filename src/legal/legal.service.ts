@@ -3,16 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SCHOOL_DOCUMENTS, USER_DOCUMENTS, type LegalDocumentType } from './legal-documents';
-import {
-  reminderKind,
-  isTermsExempt,
-  requirements,
-  schoolStatus,
-  staleAcceptance,
-  userStatus,
-  type PartyStatus,
-  type PublishedDoc,
-} from './legal.logic';
+import { reminderKind, isTermsExempt, requirements, schoolStatus, staleAcceptance, userStatus, type PartyStatus, type PublishedDoc } from './legal.logic';
 
 /** Roles that accept terms. Support (SUPER_ADMIN) works for Atom; parents and students never log in. */
 const ACCEPTING_ROLES = ['SCHOOL_ADMIN', 'TEACHER', 'BURSAR'];
@@ -283,10 +274,7 @@ export class LegalService {
   }
 
   /** Records a validated user-level acceptance (inside the caller's transaction when given). */
-  async recordUserAcceptance(
-    params: { userId: string; schoolId: string | null; documentIds: string[]; meta: AcceptanceMeta },
-    tx?: Prisma.TransactionClient,
-  ) {
+  async recordUserAcceptance(params: { userId: string; schoolId: string | null; documentIds: string[]; meta: AcceptanceMeta }, tx?: Prisma.TransactionClient) {
     const db = tx ?? this.prisma;
     await db.userAgreement.createMany({
       data: params.documentIds.map((document_id) => ({
@@ -444,9 +432,7 @@ export class LegalService {
     if (!actor.email) return;
     try {
       const docs = (await this.publishedDocs()).filter((d) => documentIds.includes(d.id));
-      const school = actor.schoolId
-        ? await this.prisma.school.findUnique({ where: { id: actor.schoolId }, select: { name: true } })
-        : null;
+      const school = actor.schoolId ? await this.prisma.school.findUnique({ where: { id: actor.schoolId }, select: { name: true } }) : null;
       const list = docs.map((d) => `<li>${d.title}, version ${d.version}</li>`).join('');
       await this.email.sendEmail({
         to: actor.email,

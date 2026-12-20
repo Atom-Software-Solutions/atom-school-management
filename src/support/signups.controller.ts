@@ -3,13 +3,7 @@ import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
-import {
-  APPROVAL_DECISIONS,
-  APPROVAL_STATUSES,
-  SignupApprovalsService,
-  type ApprovalDecision,
-  type ApprovalStatusValue,
-} from './signup-approvals.service';
+import { APPROVAL_DECISIONS, APPROVAL_STATUSES, SignupApprovalsService, type ApprovalDecision, type ApprovalStatusValue } from './signup-approvals.service';
 
 export class DecideSignupDto {
   @IsIn(APPROVAL_DECISIONS) decision!: ApprovalDecision;
@@ -30,11 +24,7 @@ export class SignupsController {
   }
 
   @Patch(':id')
-  decide(
-    @Request() req: AuthenticatedRequest,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: DecideSignupDto,
-  ) {
+  decide(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideSignupDto) {
     return this.signups.decide(req.user!.id, id, dto.decision, dto.reason);
   }
 }

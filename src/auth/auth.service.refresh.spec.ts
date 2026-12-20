@@ -9,7 +9,17 @@ describe('AuthService refresh limits', () => {
 
   const make = (access: object | null, authMinsAgo = 60) => {
     const authTime = Math.floor(minsAgo(authMinsAgo).getTime() / 1000);
-    const refresh = { jti: 'r1', user_id: 'u1', kind: 'REFRESH', is_active: true, expires_at: new Date(Date.now() + 1e6), created_at: minsAgo(authMinsAgo), ip_address: null, user_agent: null, location: null };
+    const refresh = {
+      jti: 'r1',
+      user_id: 'u1',
+      kind: 'REFRESH',
+      is_active: true,
+      expires_at: new Date(Date.now() + 1e6),
+      created_at: minsAgo(authMinsAgo),
+      ip_address: null,
+      user_agent: null,
+      location: null,
+    };
     const sessions: Record<string, object | null> = { r1: refresh, a1: access };
     const prisma = {
       session: {

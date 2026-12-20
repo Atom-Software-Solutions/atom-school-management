@@ -1,12 +1,4 @@
-import {
-  addMonths,
-  canRestore,
-  daysLeftToRestore,
-  purgeCutoff,
-  removalBlockReason,
-  restoreDeadline,
-  roleChangeBlockReason,
-} from './lifecycle.logic';
+import { addMonths, canRestore, daysLeftToRestore, purgeCutoff, removalBlockReason, restoreDeadline, roleChangeBlockReason } from './lifecycle.logic';
 
 const d = (s: string) => new Date(s + 'T00:00:00.000Z');
 
@@ -46,15 +38,11 @@ describe('removalBlockReason', () => {
   });
 
   it("blocks removing the school's last admin", () => {
-    expect(
-      removalBlockReason({ actorId: 'super', targetId: 'a1', targetRole: 'SCHOOL_ADMIN', activeAdminIds: ['a1'] }),
-    ).toMatch(/last admin/);
+    expect(removalBlockReason({ actorId: 'super', targetId: 'a1', targetRole: 'SCHOOL_ADMIN', activeAdminIds: ['a1'] })).toMatch(/last admin/);
   });
 
   it('allows removing an admin when another admin remains', () => {
-    expect(
-      removalBlockReason({ actorId: 'a1', targetId: 'a2', targetRole: 'SCHOOL_ADMIN', activeAdminIds: ['a1', 'a2'] }),
-    ).toBeNull();
+    expect(removalBlockReason({ actorId: 'a1', targetId: 'a2', targetRole: 'SCHOOL_ADMIN', activeAdminIds: ['a1', 'a2'] })).toBeNull();
   });
 });
 
@@ -67,16 +55,12 @@ describe('roleChangeBlockReason', () => {
   it('refuses changing your own role', () => {
     expect(roleChangeBlockReason({ ...base, targetId: 'a1', currentRole: 'SCHOOL_ADMIN' })).toMatch(/your own role/);
   });
-  it("refuses demoting the last admin", () => {
-    expect(
-      roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a2'] }),
-    ).toMatch(/last admin/);
+  it('refuses demoting the last admin', () => {
+    expect(roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a2'] })).toMatch(/last admin/);
   });
   it('allows promoting to admin and demoting when another admin remains', () => {
     expect(roleChangeBlockReason({ ...base, newRole: 'SCHOOL_ADMIN' })).toBeNull();
-    expect(
-      roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a1', 'a2'] }),
-    ).toBeNull();
+    expect(roleChangeBlockReason({ ...base, targetId: 'a2', currentRole: 'SCHOOL_ADMIN', newRole: 'TEACHER', activeAdminIds: ['a1', 'a2'] })).toBeNull();
   });
   it('refuses unknown roles and no-op changes', () => {
     expect(roleChangeBlockReason({ ...base, newRole: 'PARENT' })).toMatch(/Teacher, Bursar or School Admin/);

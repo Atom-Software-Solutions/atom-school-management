@@ -26,8 +26,7 @@ export interface SaveRegisterInput {
   version?: string | null;
 }
 
-export const STALE_REGISTER =
-  'Someone else saved this register after you opened it. Reload to see their marks, then make your changes again.';
+export const STALE_REGISTER = 'Someone else saved this register after you opened it. Reload to see their marks, then make your changes again.';
 
 type Actor = { id: string; role: string };
 
@@ -293,7 +292,10 @@ export class AttendanceService {
       where: { academic_year: { school_id: schoolId } },
       select: { term_template_item_id: true, start_date: true, end_date: true, term_template_item: { select: { name: true } } },
     });
-    const term = termOnDay(terms.map((t) => ({ ...t, name: t.term_template_item.name })), day);
+    const term = termOnDay(
+      terms.map((t) => ({ ...t, name: t.term_template_item.name })),
+      day,
+    );
     const taken = new Set(registers.map((r) => r.classroom_definition_id));
     const totals = summarise(registers.flatMap((r) => r.records.map((x) => x.status)));
     // Registers can be taken at weekends (Saturday classes), but none is chased then or in a holiday

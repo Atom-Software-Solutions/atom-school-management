@@ -5,14 +5,19 @@ const year = (name: string, from: string, to: string) => ({ name, start_date: ne
 const y26 = year('2026', '2026-01-01', '2026-12-07');
 const y27 = year('2027', '2027-01-13', '2027-11-26');
 const p = (status: string, cls: string, y: typeof y26, start: string, end: string | null = null) => ({
-  status, start_date: new Date(start), end_date: end ? new Date(end) : null, classroom_definition: { name: cls }, academic_year: y,
+  status,
+  start_date: new Date(start),
+  end_date: end ? new Date(end) : null,
+  classroom_definition: { name: cls },
+  academic_year: y,
 });
 const now = new Date('2026-06-01');
 
 describe('where a student stands', () => {
   it('in a class: the open placement for the year running today', () => {
-    expect(standingOf([p('promoted', 'Senior 1', y26, '2026-01-10', '2027-01-20'), p('active', 'Senior 2', y27, '2027-01-20')], new Date('2027-03-01')))
-      .toMatchObject({ standing: 'IN_CLASS', className: 'Senior 2', yearName: '2027' });
+    expect(
+      standingOf([p('promoted', 'Senior 1', y26, '2026-01-10', '2027-01-20'), p('active', 'Senior 2', y27, '2027-01-20')], new Date('2027-03-01')),
+    ).toMatchObject({ standing: 'IN_CLASS', className: 'Senior 2', yearName: '2027' });
     expect(standingOf([p('active', 'Senior 1', y26, '2026-01-10')], now)).toMatchObject({ standing: 'IN_CLASS', className: 'Senior 1' });
   });
 
@@ -33,7 +38,13 @@ describe('marking a student as left', () => {
   const setup = (open: ReturnType<typeof p>[]) => {
     const tx = { studentEnrollment: { update: jest.fn(), deleteMany: jest.fn() }, placementEvent: { create: jest.fn() }, student: { update: jest.fn() } };
     const prisma: any = {
-      studentEnrollment: { findMany: jest.fn().mockResolvedValue(open.map((e, i) => ({ id: `e${i}`, ...e, classroom_definition: { name: e.classroom_definition.name }, academic_year: e.academic_year }))) },
+      studentEnrollment: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(
+            open.map((e, i) => ({ id: `e${i}`, ...e, classroom_definition: { name: e.classroom_definition.name }, academic_year: e.academic_year })),
+          ),
+      },
       $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
     };
     const service = new StudentsService(prisma);

@@ -34,9 +34,7 @@ export function yearRangeOf(ranges: TermRange[]): TermRange {
 export function splitEvenly(start: Date, end: Date, count: number): TermRange[] {
   const span = end.getTime() - start.getTime();
   const dayStart = (ms: number) => new Date(Math.floor(ms / DAY_MS) * DAY_MS);
-  const starts = Array.from({ length: count }, (_, k) =>
-    k === 0 ? start : dayStart(start.getTime() + (span * k) / count),
-  );
+  const starts = Array.from({ length: count }, (_, k) => (k === 0 ? start : dayStart(start.getTime() + (span * k) / count)));
   return starts.map((s, k) => ({
     start: s,
     end: k === count - 1 ? end : new Date(starts[k + 1].getTime() - DAY_MS),

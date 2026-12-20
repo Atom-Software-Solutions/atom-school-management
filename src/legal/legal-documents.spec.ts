@@ -33,9 +33,7 @@ describe('legal documents', () => {
   });
 
   it('rejects bad frontmatter', () => {
-    expect(() => parseLegalDocument('x.md', '---\ntype: NOPE\nversion: 2026-12-01\ntitle: X\n---\nbody')).toThrow(
-      'x.md: unknown type',
-    );
+    expect(() => parseLegalDocument('x.md', '---\ntype: NOPE\nversion: 2026-12-01\ntitle: X\n---\nbody')).toThrow('x.md: unknown type');
     expect(() => parseLegalDocument('x.md', '---\ntype: DPA\nversion: v1\ntitle: X\n---\nbody')).toThrow('version');
   });
 });

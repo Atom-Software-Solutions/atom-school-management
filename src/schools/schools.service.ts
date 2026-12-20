@@ -2,13 +2,7 @@ import { firstFreeDomain, slugifySchoolName } from './school-domain';
 import { canCreateSchool } from '../support/signup-approvals.service';
 import { assertActingSchool } from '../common/request-context';
 import { addDefaultTermTemplates } from '../academics/default-term-templates';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { UpdateSchoolDto } from './dto/update-school.dto';
@@ -22,7 +16,7 @@ export class SchoolsService {
     private readonly prisma: PrismaService,
     private readonly subscriptions: SubscriptionsService,
     private readonly legal: LegalService,
-  ) { }
+  ) {}
 
   async create(createSchoolDto: CreateSchoolDto, creatorUserId?: string, meta: AcceptanceMeta = {}) {
     // If request originated from an authenticated user, enforce verification for SCHOOL_ADMINs
@@ -30,14 +24,8 @@ export class SchoolsService {
       const creator = await this.prisma.user.findUnique({
         where: { id: creatorUserId },
       });
-      if (
-        creator &&
-        creator.role === 'SCHOOL_ADMIN' &&
-        !creator.email_verified
-      ) {
-        throw new ForbiddenException(
-          'Email must be verified before creating a school',
-        );
+      if (creator && creator.role === 'SCHOOL_ADMIN' && !creator.email_verified) {
+        throw new ForbiddenException('Email must be verified before creating a school');
       }
       if (creator && creator.role !== 'SUPER_ADMIN' && !canCreateSchool(creator.approval_status)) {
         throw new ForbiddenException(
@@ -81,29 +69,29 @@ export class SchoolsService {
         where: { OR: [{ domain: base }, { domain: { startsWith: `${base}-` } }] },
         select: { domain: true },
       });
-      const domain = firstFreeDomain(base, taken.map((t) => t.domain));
+      const domain = firstFreeDomain(
+        base,
+        taken.map((t) => t.domain),
+      );
       const created = await tx.school.create({
-      data: {
-        code: createSchoolDto.code,
-        name: createSchoolDto.name,
-        domain,
-        email: createSchoolDto.email,
-        phone: createSchoolDto.phone,
-        address: createSchoolDto.address,
-        logo_url: createSchoolDto.logoUrl,
-        institution_type: createSchoolDto.institutionType,
-        currency: createSchoolDto.currency || 'UGX',
-        time_zone: createSchoolDto.timeZone || 'Africa/Kampala',
-        motto: createSchoolDto.motto,
-      },
+        data: {
+          code: createSchoolDto.code,
+          name: createSchoolDto.name,
+          domain,
+          email: createSchoolDto.email,
+          phone: createSchoolDto.phone,
+          address: createSchoolDto.address,
+          logo_url: createSchoolDto.logoUrl,
+          institution_type: createSchoolDto.institutionType,
+          currency: createSchoolDto.currency || 'UGX',
+          time_zone: createSchoolDto.timeZone || 'Africa/Kampala',
+          motto: createSchoolDto.motto,
+        },
       });
       await this.subscriptions.startTrial(created.id, creatorUserId, tx);
       await addDefaultTermTemplates(tx, created.id);
       if (acceptsTerms) {
-        await this.legal.recordSchoolAcceptance(
-          { schoolId: created.id, actorId: creatorUserId!, body: createSchoolDto.terms!, meta },
-          tx,
-        );
+        await this.legal.recordSchoolAcceptance({ schoolId: created.id, actorId: creatorUserId!, body: createSchoolDto.terms!, meta }, tx);
       }
       return created;
     });
@@ -229,18 +217,12 @@ export class SchoolsService {
     if (updateSchoolDto.name) updateData.name = updateSchoolDto.name;
     if (updateSchoolDto.email) updateData.email = updateSchoolDto.email;
     if (updateSchoolDto.phone) updateData.phone = updateSchoolDto.phone;
-    if (updateSchoolDto.address !== undefined)
-      updateData.address = updateSchoolDto.address.trim() || null;
-    if (updateSchoolDto.logoUrl !== undefined)
-      updateData.logo_url = updateSchoolDto.logoUrl || null;
-    if (updateSchoolDto.currency)
-      updateData.currency = updateSchoolDto.currency;
-    if (updateSchoolDto.timeZone)
-      updateData.time_zone = updateSchoolDto.timeZone;
-    if (updateSchoolDto.isActive !== undefined)
-      updateData.is_active = updateSchoolDto.isActive;
-    if (updateSchoolDto.billingEnabled !== undefined)
-      updateData.billing_enabled = updateSchoolDto.billingEnabled;
+    if (updateSchoolDto.address !== undefined) updateData.address = updateSchoolDto.address.trim() || null;
+    if (updateSchoolDto.logoUrl !== undefined) updateData.logo_url = updateSchoolDto.logoUrl || null;
+    if (updateSchoolDto.currency) updateData.currency = updateSchoolDto.currency;
+    if (updateSchoolDto.timeZone) updateData.time_zone = updateSchoolDto.timeZone;
+    if (updateSchoolDto.isActive !== undefined) updateData.is_active = updateSchoolDto.isActive;
+    if (updateSchoolDto.billingEnabled !== undefined) updateData.billing_enabled = updateSchoolDto.billingEnabled;
     if (updateSchoolDto.usesStreams !== undefined) {
       if (updateSchoolDto.usesStreams === false) await this.assertNoStudentsInStreams(id);
       updateData.uses_streams = updateSchoolDto.usesStreams;
@@ -248,10 +230,8 @@ export class SchoolsService {
     if (updateSchoolDto.chatsEnabled !== undefined) {
       updateData.chats_enabled = updateSchoolDto.chatsEnabled;
     }
-    if (updateSchoolDto.motto !== undefined)
-      updateData.motto = updateSchoolDto.motto.trim() || null;
-    if (updateSchoolDto.institutionType !== undefined)
-      updateData.institution_type = updateSchoolDto.institutionType;
+    if (updateSchoolDto.motto !== undefined) updateData.motto = updateSchoolDto.motto.trim() || null;
+    if (updateSchoolDto.institutionType !== undefined) updateData.institution_type = updateSchoolDto.institutionType;
 
     return this.prisma.school.update({
       where: { id },
@@ -291,11 +271,7 @@ export class SchoolsService {
     }
   }
 
-  async updateIfAdmin(
-    id: string,
-    userId: string,
-    updateSchoolDto: UpdateSchoolDto,
-  ) {
+  async updateIfAdmin(id: string, userId: string, updateSchoolDto: UpdateSchoolDto) {
     await this.assertIsAdminOfSchool(id, userId);
     if (updateSchoolDto.isActive !== undefined) {
       // Activating or deactivating a school is for support (SUPER_ADMIN) only
@@ -365,11 +341,7 @@ export class SchoolsService {
     };
   }
 
-  async updateSettingsIfAdmin(
-    id: string,
-    userId: string,
-    updateSettingsDto: UpdateSettingsDto,
-  ) {
+  async updateSettingsIfAdmin(id: string, userId: string, updateSettingsDto: UpdateSettingsDto) {
     await this.assertIsAdminOfSchool(id, userId);
     return this.updateSettings(id, updateSettingsDto);
   }
@@ -377,10 +349,5 @@ export class SchoolsService {
 
 /** Fields a School Admin can't change themselves */
 export function supportOnlyChange(dto: UpdateSchoolDto): boolean {
-  return (
-    dto.currency !== undefined ||
-    dto.timeZone !== undefined ||
-    dto.institutionType !== undefined ||
-    dto.billingEnabled !== undefined
-  );
+  return dto.currency !== undefined || dto.timeZone !== undefined || dto.institutionType !== undefined || dto.billingEnabled !== undefined;
 }

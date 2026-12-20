@@ -1,32 +1,24 @@
 import { assertActingSchool } from '../common/request-context';
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { splitEvenly, termRangesProblem, yearRangeOf, type TermRange } from './year-terms';
 
 @Injectable()
 export class AcademicsService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
     assertActingSchool(schoolId);
     const rel = await this.prisma.schoolAdmin.findUnique({
       where: { school_id_user_id: { school_id: schoolId, user_id: userId } },
     });
-    if (!rel)
-      throw new ForbiddenException('Insufficient permissions for this school');
+    if (!rel) throw new ForbiddenException('Insufficient permissions for this school');
   }
 
   /**
    * Validates term structure: ordinals must be sequential starting from 1, no duplicates, names must be non-empty
    */
-  private validateTermStructure(
-    structure: Array<{ ordinal: number; name: string }>,
-  ): void {
+  private validateTermStructure(structure: Array<{ ordinal: number; name: string }>): void {
     if (!Array.isArray(structure) || structure.length === 0) {
       throw new BadRequestException('structure must be a non-empty array');
     }
@@ -42,9 +34,7 @@ export class AcademicsService {
     const sortedOrdinals = [...ordinals].sort((a, b) => a - b);
     for (let i = 0; i < sortedOrdinals.length; i++) {
       if (sortedOrdinals[i] !== i + 1) {
-        throw new BadRequestException(
-          'structure ordinals must start from 1 and be sequential',
-        );
+        throw new BadRequestException('structure ordinals must start from 1 and be sequential');
       }
     }
 
@@ -82,9 +72,7 @@ export class AcademicsService {
     if (error?.code === 'P2002' && Array.isArray(error?.meta?.target)) {
       const target = error.meta.target as string[];
       if (target.includes(fieldName)) {
-        throw new BadRequestException(
-          `A term template with this ${fieldName} already exists for this school`,
-        );
+        throw new BadRequestException(`A term template with this ${fieldName} already exists for this school`);
       }
     }
     throw error;
@@ -109,42 +97,36 @@ export class AcademicsService {
     });
   }
 
-  async createTermTemplate(
-    schoolId: string,
-    adminUserId: string,
-    data: { name: string; structure: Array<{ ordinal: number; name: string }> },
-  ) {
+  async createTermTemplate(schoolId: string, adminUserId: string, data: { name: string; structure: Array<{ ordinal: number; name: string }> }) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     this.validateTermStructure(data.structure);
 
     try {
       // Create template and persist term template items relationally
-      const created = await this.prisma.$transaction(
-        async (tx: any) => {
-          const tpl = await tx.termTemplate.create({
-            data: {
-              school_id: schoolId,
-              name: data.name.trim(),
-            },
-          });
+      const created = await this.prisma.$transaction(async (tx: any) => {
+        const tpl = await tx.termTemplate.create({
+          data: {
+            school_id: schoolId,
+            name: data.name.trim(),
+          },
+        });
 
-          // Insert term items
-          const items = data.structure.map((s) => ({
-            term_template_id: tpl.id,
-            ordinal: s.ordinal,
-            name: s.name.trim(),
-          }));
-          if (items.length > 0) {
-            await tx.termTemplateItem.createMany({ data: items });
-          }
+        // Insert term items
+        const items = data.structure.map((s) => ({
+          term_template_id: tpl.id,
+          ordinal: s.ordinal,
+          name: s.name.trim(),
+        }));
+        if (items.length > 0) {
+          await tx.termTemplateItem.createMany({ data: items });
+        }
 
-          // return template with items
-          return tx.termTemplate.findUnique({
-            where: { id: tpl.id },
-            include: { term_template_items: { orderBy: { ordinal: 'asc' } } },
-          });
-        },
-      );
+        // return template with items
+        return tx.termTemplate.findUnique({
+          where: { id: tpl.id },
+          include: { term_template_items: { orderBy: { ordinal: 'asc' } } },
+        });
+      });
       // Map items into a `structure` shape for compatibility
       const mapped =
         created.term_template_items?.map((it: any) => ({
@@ -184,9 +166,7 @@ export class AcademicsService {
           },
         });
         if (existing) {
-          throw new BadRequestException(
-            'A term template with this name already exists for this school',
-          );
+          throw new BadRequestException('A term template with this name already exists for this school');
         }
         updateData.name = trimmedName;
       }
@@ -202,11 +182,10 @@ export class AcademicsService {
         where: { term_template_id: tpl.id },
         orderBy: { ordinal: 'asc' },
       });
-      const existingStructure: Array<{ ordinal: number; name: string }> =
-        existingItems.map((it: any) => ({
-          ordinal: it.ordinal,
-          name: it.name,
-        }));
+      const existingStructure: Array<{ ordinal: number; name: string }> = existingItems.map((it: any) => ({
+        ordinal: it.ordinal,
+        name: it.name,
+      }));
       if (tpl.is_locked) {
         this.validateLockedTemplateStructure(existingStructure, data.structure);
       }
@@ -318,9 +297,7 @@ export class AcademicsService {
       select: { id: true },
     });
     if (inUse) {
-      throw new BadRequestException(
-        'Cannot delete template in use by academic years',
-      );
+      throw new BadRequestException('Cannot delete template in use by academic years');
     }
 
     return this.prisma.termTemplate.delete({ where: { id } });
@@ -362,8 +339,7 @@ export class AcademicsService {
       include: { term_template_items: { orderBy: { ordinal: 'asc' } } },
     });
     if (!tpl) throw new NotFoundException('Term template not found');
-    if (tpl.school_id !== schoolId)
-      throw new ForbiddenException('Template not accessible for this school');
+    if (tpl.school_id !== schoolId) throw new ForbiddenException('Template not accessible for this school');
     const items = tpl.term_template_items;
     if (!items.length) throw new BadRequestException('This term template has no terms');
 
@@ -404,9 +380,7 @@ export class AcademicsService {
       },
     });
     if (existingYear) {
-      throw new BadRequestException(
-        'An academic year with this name already exists for this school',
-      );
+      throw new BadRequestException('An academic year with this name already exists for this school');
     }
 
     // Note: Overlapping academic years are allowed in rare cases (e.g., transition periods,
@@ -488,12 +462,7 @@ export class AcademicsService {
    * Changes one term's dates in a year. The terms must stay in order without
    * overlapping; the year's dates follow the first and last terms.
    */
-  async updateYearTerm(
-    yearId: string,
-    termId: string,
-    adminUserId: string,
-    dates: { startDate: Date; endDate: Date },
-  ) {
+  async updateYearTerm(yearId: string, termId: string, adminUserId: string, dates: { startDate: Date; endDate: Date }) {
     const year = await this.prisma.academicYear.findUnique({ where: { id: yearId } });
     if (!year) throw new NotFoundException('Academic year not found');
     await this.assertIsAdminOfSchool(year.school_id, adminUserId);
@@ -538,11 +507,7 @@ export class AcademicsService {
     return this.datedTerms(yearId);
   }
 
-  async updateYearStatus(
-    yearId: string,
-    adminUserId: string,
-    status: 'planned' | 'active' | 'closed',
-  ) {
+  async updateYearStatus(yearId: string, adminUserId: string, status: 'planned' | 'active' | 'closed') {
     const year = await this.prisma.academicYear.findUnique({
       where: { id: yearId },
     });
@@ -552,9 +517,7 @@ export class AcademicsService {
 
     // Validate status transitions
     if (year.status === 'closed' && status !== 'closed') {
-      throw new BadRequestException(
-        'Cannot change status of a closed academic year',
-      );
+      throw new BadRequestException('Cannot change status of a closed academic year');
     }
 
     // Ensure only one ACTIVE academic year per school.

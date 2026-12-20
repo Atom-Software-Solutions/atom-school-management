@@ -42,21 +42,13 @@ export class PaymentsController {
   }
 
   @Get('payments')
-  async list(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Query() query: ListPaymentsQueryDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async list(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Query() query: ListPaymentsQueryDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.list(schoolId, query);
   }
 
   @Get('payments/:id/receipt')
-  async receipt(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async receipt(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.receipt(schoolId, id);
   }

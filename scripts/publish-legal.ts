@@ -18,7 +18,10 @@ function arg(name: string) {
 
 async function main() {
   const version = arg('version');
-  const types = (arg('types') ?? '').split(',').map((t) => t.trim()).filter(Boolean) as LegalDocumentType[];
+  const types = (arg('types') ?? '')
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean) as LegalDocumentType[];
   const effective = arg('effective') ? new Date(arg('effective')!) : new Date();
   if (!version || !types.length) throw new Error('--version and --types are required');
   for (const t of types) if (!LEGAL_DOCUMENT_TYPES.includes(t)) throw new Error(`unknown type ${t}`);

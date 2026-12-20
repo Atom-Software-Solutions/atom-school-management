@@ -104,7 +104,9 @@ export class SubscriptionsService {
       });
       await tx.subscriptionAuditLog.create({
         data: {
-          subscription_id: sub.id, action: 'TRIAL_EXTENDED', actor_user_id: actorId,
+          subscription_id: sub.id,
+          action: 'TRIAL_EXTENDED',
+          actor_user_id: actorId,
           details: { days: dto.days, reason: dto.reason, from: sub.trial_ends_at.toISOString(), to: updated.trial_ends_at.toISOString() },
         },
       });
@@ -176,7 +178,9 @@ export class SubscriptionsService {
         }
         const laterPlan = !!current && current.id !== plan.id;
         if (laterPlan && monthlyPrice(plan) > monthlyPrice(current!)) {
-          throw new BadRequestException(`This school is on ${current!.name} until ${sub.current_period_end!.toDateString()}. Use Change plan to upgrade first, then record the renewal.`);
+          throw new BadRequestException(
+            `This school is on ${current!.name} until ${sub.current_period_end!.toDateString()}. Use Change plan to upgrade first, then record the renewal.`,
+          );
         }
         const updated = await tx.schoolSubscription.update({
           where: { id: sub.id },
@@ -195,9 +199,16 @@ export class SubscriptionsService {
             action: 'MANUAL_PAYMENT_RECORDED',
             actor_user_id: actorId,
             details: {
-              payment_id: payment.id, plan: plan.code, periods, amount: amount.toFixed(2), currency: plan.currency,
-              method: dto.method, reference, note: dto.note.trim(),
-              from: entitlementEnd(sub).toISOString(), to: period_end.toISOString(),
+              payment_id: payment.id,
+              plan: plan.code,
+              periods,
+              amount: amount.toFixed(2),
+              currency: plan.currency,
+              method: dto.method,
+              reference,
+              note: dto.note.trim(),
+              from: entitlementEnd(sub).toISOString(),
+              to: period_end.toISOString(),
             },
           },
         });
@@ -210,7 +221,13 @@ export class SubscriptionsService {
       }
       return {
         ...this.present(result.updated, result.graceDays),
-        payment: { id: result.payment.id, amount: result.payment.amount.toFixed(2), currency: result.payment.currency, period_start: result.payment.period_start, period_end: result.payment.period_end },
+        payment: {
+          id: result.payment.id,
+          amount: result.payment.amount.toFixed(2),
+          currency: result.payment.currency,
+          period_start: result.payment.period_start,
+          period_end: result.payment.period_end,
+        },
       };
     } catch (e) {
       // Two people recording the same slip at once
@@ -277,7 +294,13 @@ export class SubscriptionsService {
     const subs = await this.prisma.schoolSubscription.findMany({
       where: { status: { not: 'CANCELED' }, school: { deleted_at: null, closed_at: null } },
       select: {
-        id: true, school_id: true, status: true, trial_ends_at: true, current_period_end: true, scheduled_plan_id: true, scheduled_from: true,
+        id: true,
+        school_id: true,
+        status: true,
+        trial_ends_at: true,
+        current_period_end: true,
+        scheduled_plan_id: true,
+        scheduled_from: true,
         school: {
           select: {
             name: true,
@@ -308,8 +331,13 @@ export class SubscriptionsService {
       // A downgrade (or cheaper renewal) whose date has come
       if (sub.scheduled_plan_id && sub.scheduled_from && sub.scheduled_from <= now) {
         await this.prisma.$transaction([
-          this.prisma.schoolSubscription.update({ where: { id: sub.id }, data: { plan_id: sub.scheduled_plan_id, scheduled_plan_id: null, scheduled_from: null } }),
-          this.prisma.subscriptionAuditLog.create({ data: { subscription_id: sub.id, action: 'SCHEDULED_PLAN_STARTED', details: { plan_id: sub.scheduled_plan_id } } }),
+          this.prisma.schoolSubscription.update({
+            where: { id: sub.id },
+            data: { plan_id: sub.scheduled_plan_id, scheduled_plan_id: null, scheduled_from: null },
+          }),
+          this.prisma.subscriptionAuditLog.create({
+            data: { subscription_id: sub.id, action: 'SCHEDULED_PLAN_STARTED', details: { plan_id: sub.scheduled_plan_id } },
+          }),
         ]);
       }
 
@@ -393,7 +421,9 @@ export class SubscriptionsService {
       let paymentId: string | null = null;
       if (amount.gt(0)) {
         if (!dto.reference?.trim() || !dto.method) {
-          throw new BadRequestException(`The upgrade costs ${quote.currency} ${quote.amount.toLocaleString('en-US')} for the ${quote.days_left} days left. Enter how it was paid and its reference.`);
+          throw new BadRequestException(
+            `The upgrade costs ${quote.currency} ${quote.amount.toLocaleString('en-US')} for the ${quote.days_left} days left. Enter how it was paid and its reference.`,
+          );
         }
         const reference = dto.reference.trim();
         const dup = await tx.subscriptionPayment.findFirst({ where: { provider: 'MANUAL', provider_reference: reference }, select: { id: true } });
@@ -426,8 +456,13 @@ export class SubscriptionsService {
         data: { plan_id: dto.planId, scheduled_plan_id: null, scheduled_from: null },
       });
       await audit('PLAN_UPGRADED', {
-        from: quote.from, to: quote.to, amount: amount.toFixed(2), quoted: quote.amount, days_left: quote.days_left,
-        payment_id: paymentId, note,
+        from: quote.from,
+        to: quote.to,
+        amount: amount.toFixed(2),
+        quoted: quote.amount,
+        days_left: quote.days_left,
+        payment_id: paymentId,
+        note,
       });
       return { action: 'UPGRADED' as const };
     });
@@ -464,9 +499,19 @@ export class SubscriptionsService {
       scheduled_plan: sub.scheduled_plan ? planOut(sub.scheduled_plan) : null,
       scheduled_from: sub.scheduled_from,
       payments: sub.payments.map((p) => ({
-        id: p.id, plan_name: p.plan.name, amount: p.amount.toFixed(2), currency: p.currency, provider: p.provider,
-        payer_phone: p.payer_phone ? maskPhone(p.payer_phone) : null, payment_method: p.payment_method, status: p.status, period_start: p.period_start, period_end: p.period_end,
-        initiated_at: p.initiated_at, confirmed_at: p.confirmed_at, failure_reason: p.failure_reason,
+        id: p.id,
+        plan_name: p.plan.name,
+        amount: p.amount.toFixed(2),
+        currency: p.currency,
+        provider: p.provider,
+        payer_phone: p.payer_phone ? maskPhone(p.payer_phone) : null,
+        payment_method: p.payment_method,
+        status: p.status,
+        period_start: p.period_start,
+        period_end: p.period_end,
+        initiated_at: p.initiated_at,
+        confirmed_at: p.confirmed_at,
+        failure_reason: p.failure_reason,
       })),
       available_plans: plans.map(planOut),
       grace_days: settings.grace_days,
@@ -507,10 +552,10 @@ export class SubscriptionsService {
     const page = Math.max(1, q.page ?? 1);
     const pageSize = Math.min(100, Math.max(1, q.pageSize ?? 25));
     const where: Prisma.SchoolSubscriptionWhereInput = {
-      school: { deleted_at: null, ...(q.search && { OR: [
-        { name: { contains: q.search, mode: 'insensitive' } },
-        { code: { contains: q.search, mode: 'insensitive' } },
-      ] }) },
+      school: {
+        deleted_at: null,
+        ...(q.search && { OR: [{ name: { contains: q.search, mode: 'insensitive' } }, { code: { contains: q.search, mode: 'insensitive' } }] }),
+      },
     };
     // Effective status depends on time, so filter in memory over the (small) set of matching schools.
     const rows = await this.prisma.schoolSubscription.findMany({
@@ -538,7 +583,17 @@ export class SubscriptionsService {
   // ---------------------------------------------------------------------------
 
   private present(
-    sub: { id: string; school_id: string; status: SubscriptionStatus; plan_id: string | null; trial_started_at: Date; trial_ends_at: Date; current_period_start: Date | null; current_period_end: Date | null; canceled_at: Date | null },
+    sub: {
+      id: string;
+      school_id: string;
+      status: SubscriptionStatus;
+      plan_id: string | null;
+      trial_started_at: Date;
+      trial_ends_at: Date;
+      current_period_start: Date | null;
+      current_period_end: Date | null;
+      canceled_at: Date | null;
+    },
     graceDays: number,
     now = new Date(),
   ) {

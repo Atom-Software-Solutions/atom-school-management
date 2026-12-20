@@ -19,7 +19,12 @@ describe('ResultsService.createAssessmentForClasses', () => {
       classroomDefinition: {
         findMany: jest
           .fn()
-          .mockResolvedValueOnce(opts.classes ?? [{ id: 'e', name: 'S2 East', parent_id: 's2' }, { id: 'w', name: 'S2 West', parent_id: 's2' }])
+          .mockResolvedValueOnce(
+            opts.classes ?? [
+              { id: 'e', name: 'S2 East', parent_id: 's2' },
+              { id: 'w', name: 'S2 West', parent_id: 's2' },
+            ],
+          )
           .mockResolvedValueOnce(opts.split ?? []),
       },
       assessment: { findMany: jest.fn(async () => opts.existing ?? []) },
@@ -49,7 +54,12 @@ describe('ResultsService.createAssessmentForClasses', () => {
   });
 
   it('refuses classes that are not streams of one class', async () => {
-    const { service, create } = setup({ classes: [{ id: 'e', name: 'S2 East', parent_id: 's2' }, { id: 's3', name: 'S3', parent_id: null }] });
+    const { service, create } = setup({
+      classes: [
+        { id: 'e', name: 'S2 East', parent_id: 's2' },
+        { id: 's3', name: 'S3', parent_id: null },
+      ],
+    });
     await expect(service.createAssessmentForClasses('s1', 'u1', dto, ['e', 's3'])).rejects.toThrow(/streams of the same class/);
     expect(create).not.toHaveBeenCalled();
   });

@@ -1,28 +1,10 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  ParseUUIDPipe,
-  Patch,
-  Post,
-  Query,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 import { BillingAccessService } from './billing-access.service';
-import {
-  CancelInvoiceDto,
-  CreateAdhocInvoiceDto,
-  GenerateInvoicesDto,
-  ListInvoicesQueryDto,
-  UpdateDraftInvoiceDto,
-} from './dto/invoice.dto';
+import { CancelInvoiceDto, CreateAdhocInvoiceDto, GenerateInvoicesDto, ListInvoicesQueryDto, UpdateDraftInvoiceDto } from './dto/invoice.dto';
 import { InvoicesService } from './invoices.service';
 
 @ApiTags('Billing - Invoices')
@@ -37,21 +19,13 @@ export class InvoicesController {
   ) {}
 
   @Post('generate/preview')
-  async preview(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Body() dto: GenerateInvoicesDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async preview(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: GenerateInvoicesDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.preview(schoolId, dto);
   }
 
   @Post('generate')
-  async generate(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Body() dto: GenerateInvoicesDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async generate(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: GenerateInvoicesDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.generate(schoolId, req.user!.id, dto);
   }
@@ -63,11 +37,7 @@ export class InvoicesController {
   }
 
   @Post('batches/:batchId/issue')
-  async issueBatch(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('batchId', ParseUUIDPipe) batchId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async issueBatch(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('batchId', ParseUUIDPipe) batchId: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.issueBatch(schoolId, req.user!.id, batchId);
   }
@@ -83,31 +53,19 @@ export class InvoicesController {
   }
 
   @Get()
-  async list(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Query() query: ListInvoicesQueryDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async list(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Query() query: ListInvoicesQueryDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.list(schoolId, query);
   }
 
   @Post()
-  async createAdhoc(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Body() dto: CreateAdhocInvoiceDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async createAdhoc(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Body() dto: CreateAdhocInvoiceDto, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.createAdhoc(schoolId, req.user!.id, dto);
   }
 
   @Get(':id')
-  async get(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async get(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanRead(schoolId, req.user);
     return this.service.get(schoolId, id);
   }
@@ -124,11 +82,7 @@ export class InvoicesController {
   }
 
   @Post(':id/issue')
-  async issue(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async issue(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.issue(schoolId, req.user!.id, id);
   }
@@ -145,11 +99,7 @@ export class InvoicesController {
   }
 
   @Delete(':id')
-  async remove(
-    @Param('schoolId', ParseUUIDPipe) schoolId: string,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  async remove(@Param('schoolId', ParseUUIDPipe) schoolId: string, @Param('id', ParseUUIDPipe) id: string, @Request() req: AuthenticatedRequest) {
     await this.access.assertCanWrite(schoolId, req.user);
     return this.service.deleteDraft(schoolId, id);
   }

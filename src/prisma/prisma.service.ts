@@ -4,10 +4,7 @@ import { resolveDatabaseUrl } from './database-url';
 import { auditCapture } from '../audit/audit-capture';
 
 @Injectable()
-export class PrismaService
-  extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
-{
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
     const url = resolveDatabaseUrl();
     super(url ? { datasources: { db: { url } } } : undefined);

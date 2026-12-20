@@ -117,4 +117,3 @@ export class UsageWarningsService {
     void this.notify(schoolId).catch((e) => this.logger.warn(`Usage warning check failed for ${schoolId}: ${e instanceof Error ? e.message : e}`));
   }
 }
-

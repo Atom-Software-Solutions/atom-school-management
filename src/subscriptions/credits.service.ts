@@ -33,10 +33,13 @@ export class CreditsService {
    */
   private locked<T>(schoolId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     const run = () =>
-      this.prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'credits:' + schoolId}))`;
-        return fn(tx);
-      }, { maxWait: 30_000, timeout: 60_000 });
+      this.prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'credits:' + schoolId}))`;
+          return fn(tx);
+        },
+        { maxWait: 30_000, timeout: 60_000 },
+      );
     const prev = this.queues.get(schoolId) ?? Promise.resolve();
     const next = prev.then(run, run);
     const tail = next.catch(() => undefined);
@@ -142,7 +145,8 @@ export class CreditsService {
       const reserved: BucketAmount[] = rows.filter((r) => r.kind === 'RESERVE').map((r) => ({ bucket: r.bucket, amount: -r.amount }));
       if (!reserved.length) throw new NotFoundException(`No credits are held for ${reference}`);
       const held = reserved.reduce((n, r) => n + r.amount, 0);
-      if (rows.some((r) => r.kind !== 'RESERVE')) return { reference, spent: -rows.filter((r) => r.kind === 'SPEND').reduce((n, r) => n + r.amount, 0), alreadySettled: true };
+      if (rows.some((r) => r.kind !== 'RESERVE'))
+        return { reference, spent: -rows.filter((r) => r.kind === 'SPEND').reduce((n, r) => n + r.amount, 0), alreadySettled: true };
 
       const used = splitSpend(reserved, Math.min(spent, held));
       const data: Prisma.CreditLedgerEntryCreateManyInput[] = [];
@@ -180,7 +184,10 @@ export class CreditsService {
       where: {
         school_id: schoolId,
         bucket: 'ALLOWANCE',
-        OR: [{ kind: 'MONTHLY_ALLOWANCE', period_key: monthKey(now) }, { kind: 'ADJUSTMENT', created_at: { gte: start } }],
+        OR: [
+          { kind: 'MONTHLY_ALLOWANCE', period_key: monthKey(now) },
+          { kind: 'ADJUSTMENT', created_at: { gte: start } },
+        ],
       },
       _sum: { amount: true },
     });
@@ -218,7 +225,11 @@ export class CreditsService {
     const [balances, byKind, month, history, allowanceThisMonth] = await Promise.all([
       this.balances(tx, schoolId),
       tx.creditLedgerEntry.groupBy({ by: ['kind'], where: { school_id: schoolId, kind: { in: ['RESERVE', 'RELEASE'] } }, _sum: { amount: true } }),
-      tx.creditLedgerEntry.groupBy({ by: ['kind'], where: { school_id: schoolId, created_at: { gte: start }, kind: { in: ['MONTHLY_ALLOWANCE', 'SPEND'] } }, _sum: { amount: true } }),
+      tx.creditLedgerEntry.groupBy({
+        by: ['kind'],
+        where: { school_id: schoolId, created_at: { gte: start }, kind: { in: ['MONTHLY_ALLOWANCE', 'SPEND'] } },
+        _sum: { amount: true },
+      }),
       tx.creditLedgerEntry.findMany({
         where: { school_id: schoolId },
         orderBy: { created_at: 'desc' },

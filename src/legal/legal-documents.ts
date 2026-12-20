@@ -41,7 +41,13 @@ export function parseLegalDocument(fileName: string, source: string): LegalDocum
   if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.version ?? '')) fail('version must look like 2026-12-01');
   if (!meta.title) fail('title is required');
   const list = (v?: string) =>
-    v ? v.replace(/^\[|\]$/g, '').split(',').map((s) => s.trim()).filter(Boolean) : [];
+    v
+      ? v
+          .replace(/^\[|\]$/g, '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
   const content = m![2].replace(/\r\n/g, '\n').trim() + '\n';
   return {
     type,

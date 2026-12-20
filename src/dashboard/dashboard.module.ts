@@ -5,9 +5,9 @@ import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 
 @Module({
-    // BillingReportsService (fee figures on the dashboard); access uses the plain school check
-    imports: [BillingModule],
-    controllers: [DashboardController],
-    providers: [DashboardService, SchoolAccessService],
+  // BillingReportsService (fee figures on the dashboard); access uses the plain school check
+  imports: [BillingModule],
+  controllers: [DashboardController],
+  providers: [DashboardService, SchoolAccessService],
 })
-export class DashboardModule { }
+export class DashboardModule {}

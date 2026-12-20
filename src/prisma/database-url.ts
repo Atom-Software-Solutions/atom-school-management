@@ -7,8 +7,6 @@
 export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
   if (env.NODE_ENV === 'production') return env.DATABASE_URL;
   if (env.DATABASE_URL_TEST_DB) return env.DATABASE_URL_TEST_DB;
-  console.warn(
-    '[database] DATABASE_URL_TEST_DB is not set; development is using DATABASE_URL. Set it to keep development off production.',
-  );
+  console.warn('[database] DATABASE_URL_TEST_DB is not set; development is using DATABASE_URL. Set it to keep development off production.');
   return env.DATABASE_URL;
 }

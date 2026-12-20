@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  ForbiddenException,
-  Get,
-  Logger,
-  Param,
-  Post,
-  Request,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Logger, Param, Post, Request, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { ClassroomsService } from './classrooms.service';
@@ -25,21 +15,14 @@ export class ClassroomDefinitionsController {
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
   @Get()
-  list(
-    @Param('schoolId') schoolId: string,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  list(@Param('schoolId') schoolId: string, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
     const adminUserId = req.user.id;
     return this.classroomsService.listDefinitions(schoolId, adminUserId);
   }
 
   @Post()
-  create(
-    @Param('schoolId') schoolId: string,
-    @Body() dto: CreateClassroomDefinitionDto,
-    @Request() req: AuthenticatedRequest,
-  ) {
+  create(@Param('schoolId') schoolId: string, @Body() dto: CreateClassroomDefinitionDto, @Request() req: AuthenticatedRequest) {
     if (!req.user) throw new ForbiddenException('Authentication required');
 
     const adminUserId = req.user.id;

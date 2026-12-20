@@ -1,11 +1,5 @@
 import { attendedFilter } from '../academics/enrollment-scope';
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Invoice, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -146,7 +140,11 @@ export class InvoicesService {
       where: { generation_batch_id: batchId, status: 'DRAFT' },
       select: { id: true },
     });
-    const issued = await this.issueMany(schoolId, userId, drafts.map((d) => d.id));
+    const issued = await this.issueMany(
+      schoolId,
+      userId,
+      drafts.map((d) => d.id),
+    );
     return { issued_count: issued };
   }
 
@@ -387,8 +385,16 @@ export class InvoicesService {
         payments: {
           orderBy: { received_at: 'desc' },
           select: {
-            id: true, amount: true, status: true, payment_method: true, reference: true, receipt_number: true,
-            received_at: true, payer_name: true, reversed_at: true, reversal_reason: true,
+            id: true,
+            amount: true,
+            status: true,
+            payment_method: true,
+            reference: true,
+            receipt_number: true,
+            received_at: true,
+            payer_name: true,
+            reversed_at: true,
+            reversal_reason: true,
           },
         },
       },

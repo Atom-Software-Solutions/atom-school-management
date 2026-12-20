@@ -8,11 +8,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 
 @Module({
-  controllers: [
-    ClassroomDefinitionsController,
-    ClassroomDefinitionsUpdateController,
-    EnrollmentsController,
-  ],
+  controllers: [ClassroomDefinitionsController, ClassroomDefinitionsUpdateController, EnrollmentsController],
   providers: [ClassroomsService, JwtAuthGuard, RolesGuard],
 })
 export class ClassroomsModule {}

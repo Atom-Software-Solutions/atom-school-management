@@ -1,8 +1,5 @@
 /** Placeholders that have shipped in this repo's code or examples: tokens signed with them can be forged by anyone. */
-const KNOWN_PLACEHOLDERS = [
-  'your-secret-key-change-in-production',
-  'your-super-secret-jwt-key-change-this-in-production',
-];
+const KNOWN_PLACEHOLDERS = ['your-secret-key-change-in-production', 'your-super-secret-jwt-key-change-this-in-production'];
 
 /**
  * The secret that signs and verifies JWTs. Refuses to start without a real one: a missing env

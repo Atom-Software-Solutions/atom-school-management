@@ -32,7 +32,12 @@ describe('Chat attachments', () => {
 
   it('accepts files from this chat', () => {
     expect(chatAttachmentsProblem([img('atom/schools/school-1/chat/chat-1/abc')], S, C, cfg)).toBeNull();
-    const doc: ChatAttachment = { url: 'https://res.cloudinary.com/demo/raw/upload/v1/atom/schools/school-1/chat/chat-1/x.pdf', name: 'x.pdf', size: 5, kind: 'file' };
+    const doc: ChatAttachment = {
+      url: 'https://res.cloudinary.com/demo/raw/upload/v1/atom/schools/school-1/chat/chat-1/x.pdf',
+      name: 'x.pdf',
+      size: 5,
+      kind: 'file',
+    };
     expect(chatAttachmentsProblem([doc], S, C, cfg)).toBeNull();
   });
 

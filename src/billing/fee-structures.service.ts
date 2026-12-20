@@ -1,18 +1,8 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { BillingErrorCode } from './billing.constants';
-import {
-  CopyFeeStructuresDto,
-  CreateFeeStructureDto,
-  ListFeeStructuresQueryDto,
-  UpdateFeeStructureDto,
-} from './dto/fee-structure.dto';
+import { CopyFeeStructuresDto, CreateFeeStructureDto, ListFeeStructuresQueryDto, UpdateFeeStructureDto } from './dto/fee-structure.dto';
 import { lockedFieldChanges, mapTermsByOrdinal, structureKey } from './fee-structure.rules';
 
 const STRUCTURE_INCLUDE = {
@@ -90,10 +80,8 @@ export class FeeStructuresService {
 
     const merged = {
       academic_year_id: dto.academic_year_id ?? current.academic_year_id,
-      term_template_item_id:
-        dto.term_template_item_id !== undefined ? dto.term_template_item_id || null : current.term_template_item_id,
-      classroom_definition_id:
-        dto.classroom_definition_id !== undefined ? dto.classroom_definition_id || null : current.classroom_definition_id,
+      term_template_item_id: dto.term_template_item_id !== undefined ? dto.term_template_item_id || null : current.term_template_item_id,
+      classroom_definition_id: dto.classroom_definition_id !== undefined ? dto.classroom_definition_id || null : current.classroom_definition_id,
       fee_category_id: dto.fee_category_id ?? current.fee_category_id,
     };
     const categoryChanged = merged.fee_category_id !== current.fee_category_id;
@@ -130,10 +118,7 @@ export class FeeStructuresService {
     if (dto.from_term_template_item_id && !dto.to_term_template_item_id) {
       throw new BadRequestException('to_term_template_item_id is required when copying a single term');
     }
-    const [fromYear, toYear] = await Promise.all([
-      this.loadYear(schoolId, dto.from_academic_year_id),
-      this.loadYear(schoolId, dto.to_academic_year_id),
-    ]);
+    const [fromYear, toYear] = await Promise.all([this.loadYear(schoolId, dto.from_academic_year_id), this.loadYear(schoolId, dto.to_academic_year_id)]);
     if (dto.from_term_template_item_id) this.assertTermInYear(fromYear, dto.from_term_template_item_id);
     if (dto.to_term_template_item_id) this.assertTermInYear(toYear, dto.to_term_template_item_id);
 

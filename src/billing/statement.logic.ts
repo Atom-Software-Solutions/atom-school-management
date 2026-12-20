@@ -54,9 +54,27 @@ export function buildStatement(invoices: StatementInvoice[], payments: Statement
   for (const inv of invoices) {
     if (inv.status === 'DRAFT' || !inv.issue_date) continue;
     const ref = inv.invoice_number ?? inv.id.slice(0, 8);
-    raw.push({ date: inv.issue_date, type: 'INVOICE', reference: ref, description: inv.description, debit: inv.total_amount, credit: ZERO, invoice_id: inv.id, payment_id: null });
+    raw.push({
+      date: inv.issue_date,
+      type: 'INVOICE',
+      reference: ref,
+      description: inv.description,
+      debit: inv.total_amount,
+      credit: ZERO,
+      invoice_id: inv.id,
+      payment_id: null,
+    });
     if (inv.status === 'CANCELLED') {
-      raw.push({ date: inv.cancelled_at ?? inv.issue_date, type: 'INVOICE_CANCELLATION', reference: ref, description: `Cancelled: ${inv.description}`, debit: ZERO, credit: inv.total_amount, invoice_id: inv.id, payment_id: null });
+      raw.push({
+        date: inv.cancelled_at ?? inv.issue_date,
+        type: 'INVOICE_CANCELLATION',
+        reference: ref,
+        description: `Cancelled: ${inv.description}`,
+        debit: ZERO,
+        credit: inv.total_amount,
+        invoice_id: inv.id,
+        payment_id: null,
+      });
     }
   }
 
@@ -64,9 +82,27 @@ export function buildStatement(invoices: StatementInvoice[], payments: Statement
     if (p.status !== 'COMPLETED' && p.status !== 'REVERSED') continue;
     const ref = p.receipt_number ?? p.id.slice(0, 8);
     const date = p.received_at ?? p.created_at;
-    raw.push({ date, type: 'PAYMENT', reference: ref, description: `Payment (${p.payment_method.replace('_', ' ').toLowerCase()})`, debit: ZERO, credit: p.amount, invoice_id: p.invoice_id, payment_id: p.id });
+    raw.push({
+      date,
+      type: 'PAYMENT',
+      reference: ref,
+      description: `Payment (${p.payment_method.replace('_', ' ').toLowerCase()})`,
+      debit: ZERO,
+      credit: p.amount,
+      invoice_id: p.invoice_id,
+      payment_id: p.id,
+    });
     if (p.status === 'REVERSED') {
-      raw.push({ date: p.reversed_at ?? date, type: 'PAYMENT_REVERSAL', reference: ref, description: 'Payment reversed', debit: p.amount, credit: ZERO, invoice_id: p.invoice_id, payment_id: p.id });
+      raw.push({
+        date: p.reversed_at ?? date,
+        type: 'PAYMENT_REVERSAL',
+        reference: ref,
+        description: 'Payment reversed',
+        debit: p.amount,
+        credit: ZERO,
+        invoice_id: p.invoice_id,
+        payment_id: p.id,
+      });
     }
   }
 

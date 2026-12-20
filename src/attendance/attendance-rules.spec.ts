@@ -1,4 +1,15 @@
-import { formatDay, inClassOnDay, isWeekend, planMarkChanges, parseDay, registerDayProblem, schoolToday, summarise, teacherCanEdit, termOnDay } from './attendance-rules';
+import {
+  formatDay,
+  inClassOnDay,
+  isWeekend,
+  planMarkChanges,
+  parseDay,
+  registerDayProblem,
+  schoolToday,
+  summarise,
+  teacherCanEdit,
+  termOnDay,
+} from './attendance-rules';
 
 const day = (s: string) => parseDay(s)!;
 const terms = [
@@ -19,7 +30,7 @@ describe('parseDay', () => {
 });
 
 describe('schoolToday', () => {
-  it("is already the next day in Kampala late in the UTC evening", () => {
+  it('is already the next day in Kampala late in the UTC evening', () => {
     expect(formatDay(schoolToday(new Date('2026-03-14T22:30:00Z')))).toBe('2026-03-15');
     expect(formatDay(schoolToday(new Date('2026-03-14T20:00:00Z')))).toBe('2026-03-14');
   });
