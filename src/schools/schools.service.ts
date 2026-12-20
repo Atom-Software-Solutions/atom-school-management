@@ -309,7 +309,7 @@ export class SchoolsService {
   }
 
   async remove(id: string) {
-    const school = await this.findOne(id); // Check if school exists
+    await this.findOne(id); // Throws if the school does not exist
 
     // Soft delete by setting is_active to false and deleted_at timestamp
     await this.prisma.school.update({
