@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { formatDay, schoolToday } from './attendance-rules';
 import { AttendanceService } from './attendance.service';
 
@@ -6,7 +6,7 @@ const DAY = 24 * 3600 * 1000;
 const today = schoolToday();
 const daysAgo = (n: number) => formatDay(new Date(today.getTime() - n * DAY));
 
-function makePrisma(over: { streams?: { id: string }[]; enrolled?: string[] } = {}) {
+function makePrisma(over: { streams?: { id: string }[]; enrolled?: string[]; saved?: any } = {}) {
   const records: any[] = [];
   const prisma: any = {
     classroomDefinition: {
@@ -32,12 +32,14 @@ function makePrisma(over: { streams?: { id: string }[]; enrolled?: string[] } = 
       ),
     },
     attendanceRegister: {
-      findUnique: jest.fn(async () => null),
-      upsert: jest.fn(async () => ({ id: 'R1' })),
+      findUnique: jest.fn(async () => over.saved ?? null),
+      create: jest.fn(async () => ({ id: 'R1' })),
+      updateMany: jest.fn(async () => ({ count: 1 })),
     },
     attendanceRecord: {
       deleteMany: jest.fn(async () => ({})),
       createMany: jest.fn(async ({ data }) => records.push(...data)),
+      update: jest.fn(async () => ({})),
     },
     user: { findMany: jest.fn(async () => []) },
     student: { findMany: jest.fn(async () => []) },
@@ -76,9 +78,8 @@ describe('AttendanceService', () => {
       { classId: 'C1', date: daysAgo(1), records: [{ studentId: 's1', status: 'PRESENT' }, { studentId: 's2', status: 'ABSENT', note: ' sick ' }] },
       teacher,
     );
-    const upsert = prisma.attendanceRegister.upsert.mock.calls[0][0];
-    expect(upsert.create).toMatchObject({ academic_year_id: 'Y1', term_template_item_id: 'T1', taken_by_id: 'u-teacher' });
-    expect(upsert.update).toEqual({ updated_by_id: 'u-teacher' });
+    const create = prisma.attendanceRegister.create.mock.calls[0][0];
+    expect(create.data).toMatchObject({ academic_year_id: 'Y1', term_template_item_id: 'T1', taken_by_id: 'u-teacher' });
     expect(records).toEqual([
       { register_id: 'R1', student_id: 's1', status: 'PRESENT', note: null },
       { register_id: 'R1', student_id: 's2', status: 'ABSENT', note: 'sick' },
@@ -150,6 +151,69 @@ describe('AttendanceService', () => {
       expect(sat).toMatchObject({ registersExpected: false, notTaken: [] });
       const holiday = await overviewPrisma(false).overview('S', '2026-03-11');
       expect(holiday).toMatchObject({ registersExpected: false, notTaken: [] });
+    });
+  });
+
+  describe('saving over an existing register', () => {
+    const savedAt = new Date('2026-03-11T08:00:00.000Z');
+    const saved = {
+      id: 'R1',
+      updated_at: savedAt,
+      records: [
+        { id: 'm1', student_id: 's1', status: 'PRESENT', note: null },
+        { id: 'm2', student_id: 's2', status: 'PRESENT', note: null },
+      ],
+    };
+    const both = (s2: 'PRESENT' | 'ABSENT') => [
+      { studentId: 's1', status: 'PRESENT' as const },
+      { studentId: 's2', status: s2 },
+    ];
+
+    it('writes only the marks that changed, so the audit trail shows each', async () => {
+      const { prisma, records } = makePrisma({ saved });
+      await new AttendanceService(prisma).saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: savedAt.toISOString() }, admin);
+      expect(prisma.attendanceRegister.updateMany).toHaveBeenCalledWith({ where: { id: 'R1', updated_at: savedAt }, data: { updated_by_id: 'u-admin' } });
+      expect(prisma.attendanceRecord.update.mock.calls).toEqual([
+        [{ where: { id: 'm2' }, data: { status: 'ABSENT', note: null }, include: { student: { select: { first_name: true, last_name: true } } } }],
+      ]);
+      expect(prisma.attendanceRecord.deleteMany).not.toHaveBeenCalled();
+      expect(records).toEqual([]);
+    });
+
+    it('refuses a save made from an older copy of the register', async () => {
+      const { prisma } = makePrisma({ saved });
+      const svc = new AttendanceService(prisma);
+      await expect(
+        svc.saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: '2026-03-11T07:00:00.000Z' }, admin),
+      ).rejects.toThrow(ConflictException);
+      // Loaded before anyone took it, saved after someone did
+      await expect(svc.saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: null }, admin)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(prisma.attendanceRecord.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses when someone saves between the read and the write', async () => {
+      const { prisma } = makePrisma({ saved });
+      prisma.attendanceRegister.updateMany = jest.fn(async () => ({ count: 0 }));
+      await expect(
+        new AttendanceService(prisma).saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT'), version: savedAt.toISOString() }, admin),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('refuses when someone else takes a new register first', async () => {
+      const { prisma } = makePrisma();
+      prisma.attendanceRegister.create = jest.fn(async () => {
+        throw Object.assign(new Error('unique'), { code: 'P2002' });
+      });
+      await expect(
+        new AttendanceService(prisma).saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('PRESENT'), version: null }, admin),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('still saves for a client that sends no version', async () => {
+      const { prisma } = makePrisma({ saved });
+      await expect(new AttendanceService(prisma).saveRegister('S', { classId: 'C1', date: daysAgo(0), records: both('ABSENT') }, admin)).resolves.toBeDefined();
     });
   });
 });

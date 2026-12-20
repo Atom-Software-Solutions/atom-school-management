@@ -67,7 +67,10 @@ export function recordLabel(row: Record<string, unknown> | null | undefined): st
   if (!row) return null;
   const s = (k: string) => (typeof row[k] === 'string' && (row[k] as string).trim() ? (row[k] as string).trim() : null);
   const person = [s('first_name'), s('last_name')].filter(Boolean).join(' ');
-  return person || s('name') || s('title') || s('invoice_number') || s('receipt_number') || s('reference') || s('student_no') || s('code') || null;
+  const own = person || s('name') || s('title') || s('invoice_number') || s('receipt_number') || s('reference') || s('student_no') || s('code');
+  // A record about a student with no name of its own (an attendance mark): the student's, if loaded with it
+  const student = row.student && typeof row.student === 'object' ? recordLabel(row.student as Record<string, unknown>) : null;
+  return own || student || null;
 }
 
 /** "StudentGuardian" → "student guardian" */

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsISO8601, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { AttendanceStatus } from '@prisma/client';
 
 export class RegisterMarkDto {
@@ -27,4 +27,9 @@ export class SaveRegisterDto {
   @ValidateNested({ each: true })
   @Type(() => RegisterMarkDto)
   records: RegisterMarkDto[];
+
+  /** The register's `version` from when it was loaded (null: not taken yet) */
+  @IsOptional()
+  @IsISO8601()
+  version?: string | null;
 }

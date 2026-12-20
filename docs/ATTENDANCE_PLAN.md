@@ -10,6 +10,7 @@ Branch: `ft-attendance` (backend), `ft-attendance` (frontend).
 - **Who is on the register:** the students in that class on that date, using the same rule as term-aware enrollment: an enrollment that is attended or withdrawn, not deleted, started on or before the date, and not ended before it. A student who joins or leaves mid-term appears only on the days they were in the class.
 - **Which days:** only days inside one of the year's terms (holidays are refused), and never a future date. Weekends are allowed (some schools have Saturday classes). The dashboard only chases untaken registers on weekdays in a term (`registersExpected`).
 - **Complete registers (QA 2026-12-16):** a save must mark every student in the class that day, so a register is never half-taken; deleted students are left out of that check.
+- **Safe saves (QA 2026-12-20):** the register carries a `version` (its `updated_at`); a save from an older copy gets 409 and the page reloads. Saves write only the marks that changed, so the audit trail shows each mark's old and new value, named by student.
 - **Corrections:** teachers can change a register up to 7 days after its date; admins at any time. Every save is recorded in the audit log.
 - **Not in v1:** alerts to guardians (absence emails, later SMS), per-lesson registers (needs timetables), and attendance on report cards. Listed as Phase 4.
 

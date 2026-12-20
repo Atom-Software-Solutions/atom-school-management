@@ -15,6 +15,7 @@ describe('audit trail rules', () => {
   it('names records and describes the task in plain words', () => {
     expect(recordLabel({ first_name: 'Brenda', last_name: 'Nakato' })).toBe('Brenda Nakato');
     expect(recordLabel({ name: 'Senior 1' })).toBe('Senior 1');
+    expect(recordLabel({ id: 'm1', status: 'ABSENT', student: { first_name: 'Brenda', last_name: 'Nakato' } })).toBe('Brenda Nakato');
     const upd = { model: 'Student', id: 's1', op: 'UPDATE' as const, label: 'Brenda Nakato', before: { phone: '0701' }, after: { phone: '0772' } };
     expect(describeTask('PATCH', '/api/students/s1', [upd])).toMatchObject({ description: 'Updated student Brenda Nakato (phone)', action: 'UPDATE' });
     expect(describeTask('POST', '/api/guardians/s1/guardians', [

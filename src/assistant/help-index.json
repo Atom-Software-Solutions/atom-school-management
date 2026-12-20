@@ -1,5 +1,5 @@
 {
-  "version": "8b8878505488",
+  "version": "a0641091120e",
   "articles": [
     {
       "id": "00-roles-and-access",
@@ -393,7 +393,7 @@
         "mark attendance",
         "missing students"
       ],
-      "body": "1. Go to **Attendance** and open the **Take register** tab.\n2. Choose the **Class**. A class with streams takes one register per stream, so pick the stream.\n3. Choose the **Date**. It starts on today; you can't pick a future date, or a date in a holiday (outside the term dates set under **Academic Structure**).\n4. Everyone starts as **Present**. For each student who isn't, click **L** (late), **A** (absent) or **E** (excused). A **Note** box appears for them if you want to add a reason.\n5. Click **Save register**. The register then shows who took it and when.\n\nTo fix a register, open the same class and date, change the marks and click **Save changes**. Teachers can change a register for up to 7 days after its date; after that, ask a School Admin. **Mark everyone present** resets the list.\nAny teacher can take any class's register, for example when the class teacher is away."
+      "body": "1. Go to **Attendance** and open the **Take register** tab.\r\n2. Choose the **Class**. A class with streams takes one register per stream, so pick the stream.\r\n3. Choose the **Date**. It starts on today; you can't pick a future date, or a date in a holiday (outside the term dates set under **Academic Structure**).\r\n4. Everyone starts as **Present**. For each student who isn't, click **L** (late), **A** (absent) or **E** (excused). A **Note** box appears for them if you want to add a reason.\r\n5. Click **Save register**. The register then shows who took it and when.\r\n\r\nTo fix a register, open the same class and date, change the marks and click **Save changes**. Teachers can change a register for up to 7 days after its date; after that, ask a School Admin. **Mark everyone present** resets the list.\r\n\r\nIf someone else saves the same register while you have it open, your save is stopped so neither of you overwrites the other. The page reloads their marks; make your changes again and save. Every changed mark is listed in the Audit Trail with its old and new value.\r\nAny teacher can take any class's register, for example when the class teacher is away."
     },
     {
       "id": "46-attendance-reports",

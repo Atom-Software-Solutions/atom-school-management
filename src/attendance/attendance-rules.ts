@@ -78,3 +78,22 @@ export function summarise(statuses: Array<keyof Marks>) {
     rate: days ? Math.round((attended / days) * 1000) / 10 : null,
   };
 }
+
+export type SavedMark = { id: string; student_id: string; status: string; note: string | null };
+export type NewMark<S extends string = string> = { studentId: string; status: S; note?: string | null };
+
+/** What to write to turn the saved marks into the new ones: only what differs. */
+export function planMarkChanges<S extends string>(saved: SavedMark[], marks: NewMark<S>[]) {
+  const before = new Map(saved.map((m) => [m.student_id, m]));
+  const keep = new Set(marks.map((m) => m.studentId));
+  const create: Array<{ student_id: string; status: S; note: string | null }> = [];
+  const update: Array<{ id: string; status: S; note: string | null }> = [];
+  for (const m of marks) {
+    const note = m.note?.trim() || null;
+    const old = before.get(m.studentId);
+    if (!old) create.push({ student_id: m.studentId, status: m.status, note });
+    else if (old.status !== m.status || old.note !== note) update.push({ id: old.id, status: m.status, note });
+  }
+  const remove = saved.filter((m) => !keep.has(m.student_id)).map((m) => m.id);
+  return { create, update, remove };
+}

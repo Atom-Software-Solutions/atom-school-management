@@ -11,4 +11,6 @@ keywords: [attendance, register, roll call, absent, present, late, excused, mark
 5. Click **Save register**. The register then shows who took it and when.
 
 To fix a register, open the same class and date, change the marks and click **Save changes**. Teachers can change a register for up to 7 days after its date; after that, ask a School Admin. **Mark everyone present** resets the list.
+
+If someone else saves the same register while you have it open, your save is stopped so neither of you overwrites the other. The page reloads their marks; make your changes again and save. Every changed mark is listed in the Audit Trail with its old and new value.
 Any teacher can take any class's register, for example when the class teacher is away.
