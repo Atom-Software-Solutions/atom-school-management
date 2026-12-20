@@ -18,6 +18,7 @@ import { ClassroomsModule } from './classrooms/classrooms.module';
 import { TenantMiddleware } from './common/middleware/tenant.middleware';
 import { RequestContextMiddleware } from './common/request-context';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { AttendanceModule } from './attendance/attendance.module';
 import { EmailModule } from './email/email.module';
 import { GuardiansModule } from './guardians/guardians.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -51,6 +52,7 @@ import { ChatModule } from './chat/chat.module';
     EmailModule,
     GuardiansModule,
     DashboardModule,
+    AttendanceModule,
     BillingModule,
     SubscriptionsModule,
     AccountLifecycleModule,

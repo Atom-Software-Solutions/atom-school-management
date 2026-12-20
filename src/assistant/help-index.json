@@ -1,5 +1,5 @@
 {
-  "version": "fcd069bc4400",
+  "version": "8b8878505488",
   "articles": [
     {
       "id": "00-roles-and-access",
@@ -21,7 +21,7 @@
         "missing menu",
         "no access"
       ],
-      "body": "Atom has three staff roles. Your role is set **per school**: you can be a teacher at one school and an admin at another. The menu only shows the pages your role at the selected school can use.\n\n| Area | School Admin | Teacher | Bursar |\n|---|---|---|---|\n| Dashboard | Yes | Yes | Yes (with fees) |\n| View students, guardians, classes, academic structure | Yes | Yes | Yes |\n| Add or change students, guardians, classes, academic years | Yes | No | No |\n| Subjects, assessments, grading, results, report cards | Yes | Yes | No |\n| Fees, invoices, payments, fee reports | Yes | No | Yes |\n| System Users (add staff, reset passwords) | Yes | No | No |\n\nIf you open a page your role can't use, you'll see \"You don't have access to this page\".\nYour role at the selected school is shown under your email in the user menu. Ask your School Admin if you need more access."
+      "body": "Atom has three staff roles. Your role is set **per school**: you can be a teacher at one school and an admin at another. The menu only shows the pages your role at the selected school can use.\r\n\r\n| Area | School Admin | Teacher | Bursar |\r\n|---|---|---|---|\r\n| Dashboard | Yes | Yes | Yes (with fees) |\r\n| View students, guardians, classes, academic structure | Yes | Yes | Yes |\r\n| Add or change students, guardians, classes, academic years | Yes | No | No |\r\n| Subjects, assessments, grading, results, report cards | Yes | Yes | No |\r\n| Attendance (take registers, attendance reports) | Yes | Yes | No |\r\n| Fees, invoices, payments, fee reports | Yes | No | Yes |\r\n| System Users (add staff, reset passwords) | Yes | No | No |\r\n\r\nIf you open a page your role can't use, you'll see \"You don't have access to this page\".\r\nYour role at the selected school is shown under your email in the user menu. Ask your School Admin if you need more access."
     },
     {
       "id": "01-log-in",
@@ -38,7 +38,7 @@
         "log in",
         "cannot log in"
       ],
-      "body": "1. Go to the **Login** page.\n2. Enter your **Email Address** and **Password**.\n3. Click the sign-in button.\n\nIf you have access to more than one school, choose the school you want to work in.\nForgot your password? See \"How to reset a forgotten password\".\nNew staff: your School Admin adds you, and you'll get an email with a link to set your password first."
+      "body": "1. Go to the **Login** page.\r\n2. Enter your **Email Address** and **Password**.\r\n3. Click the sign-in button.\r\n\r\nIf you have access to more than one school, choose the school you want to work in.\r\nForgot your password? See \"How to reset a forgotten password\".\r\nNew staff: your School Admin adds you, and you'll get an email with a link to set your password first."
     },
     {
       "id": "02-forgot-password",
@@ -56,7 +56,7 @@
         "locked out",
         "expired link"
       ],
-      "body": "1. On the **Login** page, click **Forgot password?**.\n2. Enter the email address on your account and click **Send Reset Link**.\n3. Open the email and click the link.\n4. Enter a **New Password** (at least 8 characters) and **Confirm New Password**.\n5. Click **Reset Password**, then sign in.\n\nIf the page says **Reset link expired**, click **Request a new link** and start again.\nDidn't get the email? Check spam, or ask your School Admin to send a reset link from **System Users**."
+      "body": "1. On the **Login** page, click **Forgot password?**.\r\n2. Enter the email address on your account and click **Send Reset Link**.\r\n3. Open the email and click the link.\r\n4. Enter a **New Password** (at least 8 characters) and **Confirm New Password**.\r\n5. Click **Reset Password**, then sign in.\r\n\r\nIf the page says **Reset link expired**, click **Request a new link** and start again.\r\nDidn't get the email? Check spam, or ask your School Admin to send a reset link from **System Users**."
     },
     {
       "id": "03-change-password",
@@ -72,7 +72,7 @@
         "new password",
         "update password"
       ],
-      "body": "1. Click your name in the top-right corner.\n2. Choose **Reset Password**.\n3. Enter your current password, then a new one of at least 8 characters.\n4. Click **Change Password**."
+      "body": "1. Click your name in the top-right corner.\r\n2. Choose **Reset Password**.\r\n3. Enter your current password, then a new one of at least 8 characters.\r\n4. Click **Change Password**."
     },
     {
       "id": "04-switch-school",
@@ -90,7 +90,7 @@
         "another school",
         "multiple schools"
       ],
-      "body": "If you work in more than one school, the school name in the top bar is a menu.\n1. Click the school name in the top bar.\n2. Under **Switch Tenant**, pick the school.\n\nEverything you see then belongs to that school, and the menu matches your role there (it can be different at each school). If you only belong to one school, the name is shown but can't be changed."
+      "body": "If you work in more than one school, the school name in the top bar is a menu.\r\n1. Click the school name in the top bar.\r\n2. Under **Switch Tenant**, pick the school.\r\n\r\nEverything you see then belongs to that school, and the menu matches your role there (it can be different at each school). If you only belong to one school, the name is shown but can't be changed."
     },
     {
       "id": "05-create-school",
@@ -107,7 +107,7 @@
         "get started",
         "verify email"
       ],
-      "body": "1. Register an account, then open the verification email and click the link. You must verify your email before creating a school.\n2. After logging in, go to **Create School**.\n3. Fill in **School Code**, **Domain**, **School Name**, **Contact Email**, **Institution Type** (Primary School, Secondary School or University), **Time Zone** (e.g. Africa/Kampala), **Phone** and **Address**.\n4. Click **Create School**. You become the School Admin.\n\nDidn't get the verification email? Click **Resend verification** on the Create School page.\nSuggested next steps: set up academic years, then classes, then add students."
+      "body": "1. Register an account, then open the verification email and click the link. You must verify your email before creating a school.\r\n2. After logging in, go to **Create School**.\r\n3. Fill in **School Code**, **Domain**, **School Name**, **Contact Email**, **Institution Type** (Primary School, Secondary School or University), **Time Zone** (e.g. Africa/Kampala), **Phone** and **Address**.\r\n4. Click **Create School**. You become the School Admin.\r\n\r\nDidn't get the verification email? Click **Resend verification** on the Create School page.\r\nSuggested next steps: set up academic years, then classes, then add students."
     },
     {
       "id": "06-dashboard",
@@ -125,7 +125,7 @@
         "statistics",
         "needs attention"
       ],
-      "body": "The **Dashboard** gives an overview of your school for the selected academic year: student numbers, a **Needs attention** list generated from your school's data, and (for admins and bursars) a fees summary with a link to **Fees overview**.\nThe figures refresh automatically; \"Refreshing…\" shows while new numbers load."
+      "body": "The **Dashboard** gives an overview of your school for the selected academic year: student numbers, a **Needs attention** list generated from your school's data, and (for admins and bursars) a fees summary with a link to **Fees overview**.\r\nThe figures refresh automatically; \"Refreshing…\" shows while new numbers load."
     },
     {
       "id": "10-academic-years",
@@ -143,7 +143,7 @@
         "term template",
         "calendar"
       ],
-      "body": "1. Go to **Academic Structure** and open the **Academic Years** tab.\n2. Under **Create New Year**, enter the **Year Name** (e.g. 2025), **Start Date** and **End Date**, and choose a **Term Template** (this sets the terms).\n3. Click **Create Year**. It is created as *Planned*.\n4. When the year starts, click **Activate** on that year.\n\nThe **Term Templates** tab lists the term layouts available (e.g. a 3-term template). Creating a new term template isn't available in the app yet; ask support if you need a different term structure."
+      "body": "1. Go to **Academic Structure** and open the **Academic Years** tab.\r\n2. Under **Create New Year**, enter the **Year Name** (e.g. 2025), **Start Date** and **End Date**, and choose a **Term Template** (this sets the terms).\r\n3. Click **Create Year**. It is created as *Planned*.\r\n4. When the year starts, click **Activate** on that year.\r\n\r\nThe **Term Templates** tab lists the term layouts available (e.g. a 3-term template). Creating a new term template isn't available in the app yet; ask support if you need a different term structure."
     },
     {
       "id": "11-classes",
@@ -164,7 +164,7 @@
         "level",
         "ordinal"
       ],
-      "body": "1. Go to **Classes**.\n2. In **Create New Classroom**, enter the **Classroom Name** (e.g. Senior 1), the **Level** (secondary schools choose O-Level or A-Level; other schools type it, e.g. Primary) and the **Ordinal** (its order, e.g. 1 for the first class).\n3. Click **Create**.\n\nTo change a class, click the pencil icon next to it, edit, then click **Update**. To remove it, click the bin icon.\nTeachers and bursars can view classes but not change them."
+      "body": "1. Go to **Classes**.\r\n2. In **Create New Classroom**, enter the **Classroom Name** (e.g. Senior 1), the **Level** (secondary schools choose O-Level or A-Level; other schools type it, e.g. Primary) and the **Ordinal** (its order, e.g. 1 for the first class).\r\n3. Click **Create**.\r\n\r\nTo change a class, click the pencil icon next to it, edit, then click **Update**. To remove it, click the bin icon.\r\nTeachers and bursars can view classes but not change them."
     },
     {
       "id": "20-import-students",
@@ -184,7 +184,7 @@
         "bulk add",
         "register student"
       ],
-      "body": "Students are added by uploading a file.\n1. Go to **Students** and open the **Student Uploads** tab.\n2. Click **Download Template** and fill it in, one student per row.\n3. Drag the file onto the upload area (or click **browse**). Excel (.xlsx, .xls) and CSV files are accepted.\n4. Click **Upload**.\n\nIf rows have problems, **Validation errors** are listed. Fix them in the file and upload again.\nAfter importing, enrol the students in a class (see \"How to enrol students in a class\")."
+      "body": "Students are added by uploading a file.\r\n1. Go to **Students** and open the **Student Uploads** tab.\r\n2. Click **Download Template** and fill it in, one student per row.\r\n3. Drag the file onto the upload area (or click **browse**). Excel (.xlsx, .xls) and CSV files are accepted.\r\n4. Click **Upload**.\r\n\r\nIf rows have problems, **Validation errors** are listed. Fix them in the file and upload again.\r\nAfter importing, enrol the students in a class (see \"How to enrol students in a class\")."
     },
     {
       "id": "21-find-student",
@@ -204,7 +204,7 @@
         "reg no",
         "export students"
       ],
-      "body": "**Search the list:** go to **Students** → **Student Directory** and type a name, reg no or student no in the search box. Click the eye icon to view a student. Click **Export** to download the list.\n\n**Open full details:** go to the **Student Details** tab, enter the **Student No or Reg No** and click **Submit**. You'll see the student's information, their guardians and (for admins and bursars) their fee statement."
+      "body": "**Search the list:** go to **Students** → **Student Directory** and type a name, reg no or student no in the search box. Click the eye icon to view a student. Click **Export** to download the list.\r\n\r\n**Open full details:** go to the **Student Details** tab, enter the **Student No or Reg No** and click **Submit**. You'll see the student's information, their guardians and (for admins and bursars) their fee statement."
     },
     {
       "id": "22-enrol-students",
@@ -222,7 +222,7 @@
         "bulk enroll",
         "promote"
       ],
-      "body": "1. Go to **Students** → **Student Directory**.\n2. Tick the students you want to enrol.\n3. In the blue bar that appears, set the **Start Date** and click **Bulk Enroll**.\n4. Choose the **Academic Year** and **Classroom**.\n5. Click **Confirm Enrollment**.\n\nTo see who is in a class, open the **Student Enrollments** tab, choose the **Academic Year** and **Classroom**, then click **Load Enrolled Students**."
+      "body": "1. Go to **Students** → **Student Directory**.\r\n2. Tick the students you want to enrol.\r\n3. In the blue bar that appears, set the **Start Date** and click **Bulk Enroll**.\r\n4. Choose the **Academic Year** and **Classroom**.\r\n5. Click **Confirm Enrollment**.\r\n\r\nTo see who is in a class, open the **Student Enrollments** tab, choose the **Academic Year** and **Classroom**, then click **Load Enrolled Students**."
     },
     {
       "id": "30-add-guardian",
@@ -240,7 +240,7 @@
         "link guardian",
         "contact"
       ],
-      "body": "1. Go to **Students** → **Student Details**.\n2. Enter the student's **Student No or Reg No** and click **Submit**.\n3. In the **Guardians** section, fill in **First Name**, **Last Name**, **Email**, **Phone** and **Relation** (Mother, Father, Guardian or Other).\n4. Click **Submit**."
+      "body": "1. Go to **Students** → **Student Details**.\r\n2. Enter the student's **Student No or Reg No** and click **Submit**.\r\n3. In the **Guardians** section, fill in **First Name**, **Last Name**, **Email**, **Phone** and **Relation** (Mother, Father, Guardian or Other).\r\n4. Click **Submit**."
     },
     {
       "id": "31-manage-guardians",
@@ -256,24 +256,27 @@
         "main contact",
         "update parent"
       ],
-      "body": "1. Go to **Guardians** → **Guardians List**. Use the search box to find them by name, email, phone or student.\n2. Click the pencil icon to edit, or the bin icon to delete.\n3. To make a guardian the main contact for a student, click **Set Primary** next to that student's name.\n\nTeachers and bursars can view the list but not change it."
+      "body": "1. Go to **Guardians** → **Guardians List**. Use the search box to find them by name, email, phone or student.\r\n2. Click the pencil icon to edit, or the bin icon to delete.\r\n3. To make a guardian the main contact for a student, click **Set Primary** next to that student's name.\r\n\r\nTeachers and bursars can view the list but not change it."
     },
     {
       "id": "32-message-guardians",
-      "title": "How to send a message to a guardian",
+      "title": "How to send a message to a guardian or a whole class",
       "roles": [
         "admin"
       ],
-      "route": "/guardians",
+      "route": "/guardians?tab=messages",
       "keywords": [
         "message parent",
         "send message",
         "notify guardian",
-        "sms",
         "email parent",
-        "communicate"
+        "communicate",
+        "message class",
+        "all parents",
+        "bulk message",
+        "message history"
       ],
-      "body": "1. Go to **Guardians** → **Guardian Messages**.\n2. Under **Send Message to Primary Guardian**, choose the **Student**, the **Type** and the **Category**.\n3. Enter a **Subject** and the **Message**.\n4. Send it. It goes to the student's primary guardian."
+      "body": "Go to **Guardians** → **Guardian Messages**. Messages go by email (SMS and WhatsApp are coming).\n\n**One student**\n1. Choose **One student**, then the **Student** (type a name, Student No or Reg No). Atom shows which guardian it goes to: the student's primary guardian.\n2. Optionally pick a **Category**, then enter a **Subject** and the **Message**, and click **Send Message**.\n\nIf Atom says the student has no guardians, no primary guardian, or the primary guardian has no email, fix that first: add guardians from the student's details, click **Set Primary** in the **Guardians List**, or add an email with the edit button.\n\n**A whole class**\n1. Choose **A whole class**, then the **Class**. For a class with streams, pick the whole class or one stream.\n2. Under **Send to**, choose each student's primary guardian or all their guardians. A guardian with several children in the class gets one email.\n3. Atom shows how many guardians it reaches; open **students won't be reached** to see who is missed and why.\n4. Enter a **Subject** and the **Message** and click **Send to … guardians**.\n\nTo see what was sent to a guardian, click the mail icon on their row in the **Guardians List**."
     },
     {
       "id": "40-create-subject",
@@ -292,7 +295,7 @@
         "paper",
         "practical"
       ],
-      "body": "1. Go to **Subjects** (page title \"Subjects & Assessments\") → **Create Subject**.\n2. Choose the **Level** (O-Level or A-Level), and enter the **Subject Name** (e.g. Mathematics), **Subject Code** (e.g. MATH) and an optional **Description**.\n3. Under **Assessment Components**, add at least one: enter its **Name** (e.g. Paper 1), an optional **Code**, and the **Type** (Written, Practical, Oral, Coursework, Project or Performance), then click **Add Component**.\n4. Click **Create Subject**.\n\nTo change a subject later, edit it from **Subjects List** and click **Update Subject**."
+      "body": "1. Go to **Subjects** (page title \"Subjects & Assessments\") → **Create Subject**.\r\n2. Choose the **Level** (O-Level or A-Level), and enter the **Subject Name** (e.g. Mathematics), **Subject Code** (e.g. MATH) and an optional **Description**.\r\n3. Under **Assessment Components**, add at least one: enter its **Name** (e.g. Paper 1), an optional **Code**, and the **Type** (Written, Practical, Oral, Coursework, Project or Performance), then click **Add Component**.\r\n4. Click **Create Subject**.\r\n\r\nTo change a subject later, edit it from **Subjects List** and click **Update Subject**."
     },
     {
       "id": "41-create-assessment",
@@ -314,7 +317,7 @@
         "weight",
         "max score"
       ],
-      "body": "1. Go to **Subjects** → **Create Assessment**.\n2. Choose the **Subject**, its **Component**, the classroom and the type: **Continuous Assessment**, **Mid Term** or **End of Term**.\n3. Enter the **Weight** (e.g. 0.4 for 40%), **Max Score** (e.g. 100) and **Assessment Date**.\n4. Click **Create Assessment**.\n\nTo see existing assessments, open **View Assessments** and choose the academic year, term and classroom."
+      "body": "1. Go to **Subjects** → **Create Assessment**.\r\n2. Choose the **Subject**, its **Component**, the classroom and the type: **Continuous Assessment**, **Mid Term** or **End of Term**.\r\n3. Enter the **Weight** (e.g. 0.4 for 40%), **Max Score** (e.g. 100) and **Assessment Date**.\r\n4. Click **Create Assessment**.\r\n\r\nTo see existing assessments, open **View Assessments** and choose the academic year, term and classroom."
     },
     {
       "id": "42-enter-marks",
@@ -333,7 +336,7 @@
         "record marks",
         "results entry"
       ],
-      "body": "1. Go to **Subjects** → **Grade Assessment**.\n2. Choose the **Academic Year**, **Term**, **Classroom** and **Assessment**, then click **Load**.\n3. Enter each student's **Score**.\n4. Click **Submit Grades**."
+      "body": "1. Go to **Subjects** → **Grade Assessment**.\r\n2. Choose the **Academic Year**, **Term**, **Classroom** and **Assessment**, then click **Load**.\r\n3. Enter each student's **Score**.\r\n4. Click **Submit Grades**."
     },
     {
       "id": "43-view-results",
@@ -351,7 +354,7 @@
         "student results",
         "positions"
       ],
-      "body": "Go to **Results** (page title \"Assessments & Grades\") and pick a view:\n- **By Assessment**: choose the academic year, term, classroom and assessment.\n- **By Classroom**: choose the academic year, term and classroom.\n- **By Student**: enter the student number or reg no and click **Submit**."
+      "body": "Go to **Results** (page title \"Assessments & Grades\") and pick a view:\r\n- **By Assessment**: choose the academic year, term, classroom and assessment.\r\n- **By Classroom**: choose the academic year, term and classroom.\r\n- **By Student**: enter the student number or reg no and click **Submit**."
     },
     {
       "id": "44-report-cards",
@@ -369,7 +372,46 @@
         "generate report",
         "pdf"
       ],
-      "body": "1. Go to **Results** → **By Student**.\n2. Enter the student number or reg no and click **Submit**.\n3. Click **Generate Report Card**.\n\nThe **Report Template 1** and **Report Template 2** tabs show sample layouts of the two report card designs.\nEnter marks for the term first (see \"How to enter marks\")."
+      "body": "1. Go to **Results** → **By Student**.\r\n2. Enter the student number or reg no and click **Submit**.\r\n3. Click **Generate Report Card**.\r\n\r\nThe **Report Template 1** and **Report Template 2** tabs show sample layouts of the two report card designs.\r\nEnter marks for the term first (see \"How to enter marks\")."
+    },
+    {
+      "id": "45-take-attendance",
+      "title": "How to take a class register (attendance)",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/attendance?tab=register",
+      "keywords": [
+        "attendance",
+        "register",
+        "roll call",
+        "absent",
+        "present",
+        "late",
+        "excused",
+        "mark attendance",
+        "missing students"
+      ],
+      "body": "1. Go to **Attendance** and open the **Take register** tab.\n2. Choose the **Class**. A class with streams takes one register per stream, so pick the stream.\n3. Choose the **Date**. It starts on today; you can't pick a future date, or a date in a holiday (outside the term dates set under **Academic Structure**).\n4. Everyone starts as **Present**. For each student who isn't, click **L** (late), **A** (absent) or **E** (excused). A **Note** box appears for them if you want to add a reason.\n5. Click **Save register**. The register then shows who took it and when.\n\nTo fix a register, open the same class and date, change the marks and click **Save changes**. Teachers can change a register for up to 7 days after its date; after that, ask a School Admin. **Mark everyone present** resets the list.\nAny teacher can take any class's register, for example when the class teacher is away."
+    },
+    {
+      "id": "46-attendance-reports",
+      "title": "How to see attendance reports",
+      "roles": [
+        "admin",
+        "teacher"
+      ],
+      "route": "/attendance?tab=reports",
+      "keywords": [
+        "attendance report",
+        "attendance percentage",
+        "absences",
+        "who is missing school",
+        "export attendance",
+        "student attendance"
+      ],
+      "body": "- **For a class:** go to **Attendance**, open the **Reports** tab and choose the **Year**, **Term** (or **Whole year**) and **Class**. Each student's days marked, present, late, absent, excused and attendance % are listed, lowest first; below 80% shows in red. Click **Export** for a spreadsheet (CSV).\n- **For one student:** open the student under **Students** → **Student Details**. The **Attendance this term** panel shows their % and the days they were late, absent or excused.\n- **For today:** the **Dashboard** shows today's attendance rate and the classes whose register isn't taken yet.\n\nAttendance % counts late as attended. Only days with a register count; a day nobody marked doesn't count against anyone."
     },
     {
       "id": "50-fee-setup",
@@ -390,7 +432,7 @@
         "term fees",
         "copy fees"
       ],
-      "body": "**Categories (types of fees):** go to **Fee Setup** → **Categories**. Click **Add defaults** for a standard list, or **New category** to enter a **Name** (e.g. Tuition), **Code** and **Description**, then click **Save**.\n\n**Fees per class and term:** open **Fee Structures** and click **New fee**. Enter a **Name** (e.g. P5 Tuition – Term 1), the **Amount**, an optional **Due date**, and tick **Mandatory** if every student in scope pays it. Click **Save**.\n\nTo reuse last term's fees, click **Copy from…** then **Copy fees**. Fees that already exist are skipped, so it's safe to repeat."
+      "body": "**Categories (types of fees):** go to **Fee Setup** → **Categories**. Click **Add defaults** for a standard list, or **New category** to enter a **Name** (e.g. Tuition), **Code** and **Description**, then click **Save**.\r\n\r\n**Fees per class and term:** open **Fee Structures** and click **New fee**. Enter a **Name** (e.g. P5 Tuition – Term 1), the **Amount**, an optional **Due date**, and tick **Mandatory** if every student in scope pays it. Click **Save**.\r\n\r\nTo reuse last term's fees, click **Copy from…** then **Copy fees**. Fees that already exist are skipped, so it's safe to repeat."
     },
     {
       "id": "51-fee-overrides",
@@ -410,7 +452,7 @@
         "optional fee",
         "assign fee"
       ],
-      "body": "1. Go to **Fee Setup** → **Fee Structures** and open the fee.\n2. Click **Student overrides & waivers** (or **Assign students** for an optional fee).\n3. Search for the student, select them and click **Assign selected**.\n4. Click the edit icon next to the student. Enter a **Custom amount** and/or a **Waived amount** with a **Waiver reason** (e.g. Staff child, bursary). Waivers are recorded against your account.\n5. Click **Done**."
+      "body": "1. Go to **Fee Setup** → **Fee Structures** and open the fee.\r\n2. Click **Student overrides & waivers** (or **Assign students** for an optional fee).\r\n3. Search for the student, select them and click **Assign selected**.\r\n4. Click the edit icon next to the student. Enter a **Custom amount** and/or a **Waived amount** with a **Waiver reason** (e.g. Staff child, bursary). Waivers are recorded against your account.\r\n5. Click **Done**."
     },
     {
       "id": "52-invoices",
@@ -430,7 +472,7 @@
         "print invoice",
         "cancel invoice"
       ],
-      "body": "1. Go to **Invoices** and click **Generate invoices**.\n2. Click **Preview** to see which invoices **Will create** and which are **Skipped**.\n3. Click **Create drafts**, then **Issue all** (or **Keep as drafts** to review them first).\n\nOpen an invoice to **Edit** a draft (for example to add an opening balance), **Issue** it, **Print** it, or **Cancel invoice** (with a reason; the number isn't reused)."
+      "body": "1. Go to **Invoices** and click **Generate invoices**.\r\n2. Click **Preview** to see which invoices **Will create** and which are **Skipped**.\r\n3. Click **Create drafts**, then **Issue all** (or **Keep as drafts** to review them first).\r\n\r\nOpen an invoice to **Edit** a draft (for example to add an opening balance), **Issue** it, **Print** it, or **Cancel invoice** (with a reason; the number isn't reused)."
     },
     {
       "id": "53-record-payment",
@@ -451,7 +493,7 @@
         "cheque",
         "reverse payment"
       ],
-      "body": "1. Go to **Invoices** and open the student's invoice.\n2. Click **Record payment**.\n3. Enter the **Amount**, choose the method (Cash, Bank deposit, Mobile money or Cheque), the **Reference** (slip or transaction id; required unless it's cash), **Date received**, and optionally **Paid by** and **Payer phone**.\n4. Click **Record payment**, then **View receipt** to print it.\n\nOverpayments aren't accepted. To undo a payment, click **Reverse** on it and give a reason; it stays on record as reversed.\nAll payments are listed under **Payments**, where you can filter by date and search."
+      "body": "1. Go to **Invoices** and open the student's invoice.\r\n2. Click **Record payment**.\r\n3. Enter the **Amount**, choose the method (Cash, Bank deposit, Mobile money or Cheque), the **Reference** (slip or transaction id; required unless it's cash), **Date received**, and optionally **Paid by** and **Payer phone**.\r\n4. Click **Record payment**, then **View receipt** to print it.\r\n\r\nOverpayments aren't accepted. To undo a payment, click **Reverse** on it and give a reason; it stays on record as reversed.\r\nAll payments are listed under **Payments**, where you can filter by date and search."
     },
     {
       "id": "54-fee-reports",
@@ -473,7 +515,7 @@
         "csv",
         "export"
       ],
-      "body": "- **Fees Overview** shows what has been billed, collected and is still outstanding, **By class**, plus overdue invoices. Click **Invoices CSV** or **Payments CSV** to download.\n- For a single student's balance, go to **Students** → **Student Details**, enter their number and click **Submit**. The fee statement is shown below their details."
+      "body": "- **Fees Overview** shows what has been billed, collected and is still outstanding, **By class**, plus overdue invoices. Click **Invoices CSV** or **Payments CSV** to download.\r\n- For a single student's balance, go to **Students** → **Student Details**, enter their number and click **Submit**. The fee statement is shown below their details."
     },
     {
       "id": "60-add-staff",
@@ -491,7 +533,7 @@
         "staff account",
         "create user"
       ],
-      "body": "1. Go to **System Users** → **Staff**.\n2. Click **Add staff member**.\n3. Enter **First name**, **Last name**, **Email**, an optional **Phone**, and choose the **Role** (Teacher or Bursar).\n4. Click **Add staff member**.\n\nTo add another school admin, use the **School Admins** tab instead (see \"How to add another school admin\").\n\nNew staff get an email with a link to set their own password. If it doesn't arrive, click **Reset link** next to their name to resend it.\nIf the email already has an Atom account (for example they work at another school, or you removed them earlier), they're added to your school and keep their existing password."
+      "body": "1. Go to **System Users** → **Staff**.\r\n2. Click **Add staff member**.\r\n3. Enter **First name**, **Last name**, **Email**, an optional **Phone**, and choose the **Role** (Teacher or Bursar).\r\n4. Click **Add staff member**.\r\n\r\nTo add another school admin, use the **School Admins** tab instead (see \"How to add another school admin\").\r\n\r\nNew staff get an email with a link to set their own password. If it doesn't arrive, click **Reset link** next to their name to resend it.\r\nIf the email already has an Atom account (for example they work at another school, or you removed them earlier), they're added to your school and keep their existing password."
     },
     {
       "id": "61-reset-user-password",
@@ -506,7 +548,7 @@
         "resend link",
         "locked out user"
       ],
-      "body": "1. Go to **System Users** and find the person in the **Staff** (or **School Admins**) tab.\n2. Click **Reset link**, then confirm with **Send reset link**.\n\nThey get an email to choose a new password. You never see or set their password."
+      "body": "1. Go to **System Users** and find the person in the **Staff** (or **School Admins**) tab.\r\n2. Click **Reset link**, then confirm with **Send reset link**.\r\n\r\nThey get an email to choose a new password. You never see or set their password."
     },
     {
       "id": "62-remove-staff",
@@ -524,7 +566,7 @@
         "revoke access",
         "deactivate"
       ],
-      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Remove** next to the person.\n3. Confirm with **Remove**.\n\nThey lose access to your school straight away. Their Atom account isn't deleted, and other schools they work at aren't affected.\nYou can't remove yourself, or the school's last admin; add another admin first.\nTo add them back later, see \"How to add back someone you removed\". Deleting an account completely is done by Atom support."
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\r\n2. Click **Remove** next to the person.\r\n3. Confirm with **Remove**.\r\n\r\nThey lose access to your school straight away. Their Atom account isn't deleted, and other schools they work at aren't affected.\r\nYou can't remove yourself, or the school's last admin; add another admin first.\r\nTo add them back later, see \"How to add back someone you removed\". Deleting an account completely is done by Atom support."
     },
     {
       "id": "63-add-back-staff",
@@ -542,7 +584,7 @@
         "existing account",
         "already has an account"
       ],
-      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\n2. Enter their details with the **same email** as before, and choose their **Role**.\n3. Click **Add staff member**.\n\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\nYou can choose any role: a person's role is set per school, so it doesn't change what they can do at other schools they work at.\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
+      "body": "1. Go to **System Users** → **Staff** and click **Add staff member**.\r\n2. Enter their details with the **same email** as before, and choose their **Role**.\r\n3. Click **Add staff member**.\r\n\r\nBecause they already have an Atom account, they're added back to your school and keep their password. They get an email saying they've been added. If they never set a password, they get a new link to set one.\r\nYou can choose any role: a person's role is set per school, so it doesn't change what they can do at other schools they work at.\r\nIf you see \"This email belongs to a deleted account\", their account was deleted. See \"What to do if an account was deleted\"."
     },
     {
       "id": "64-account-deleted",
@@ -562,7 +604,7 @@
         "school deleted",
         "recover account"
       ],
-      "body": "Only Atom support can delete or restore whole accounts and schools.\n1. Contact Atom support (ask here and a support ticket is created for you).\n2. Support checks the request with your school: for a staff account, an admin of your school confirms; for a school, its director or the person who accepted Atom's terms confirms.\n3. Once restored, a person gets an email with a link to set a new password (the old one no longer works). A school's admins get an email saying access is back.\n\nAccounts and schools can be restored for **6 months** after they were deleted. After that they are **permanently closed**: the records are kept, but the account or school can never be used again. Support can help set up a new account, and the same email address can be used for it."
+      "body": "Only Atom support can delete or restore whole accounts and schools.\r\n1. Contact Atom support (ask here and a support ticket is created for you).\r\n2. Support checks the request with your school: for a staff account, an admin of your school confirms; for a school, its director or the person who accepted Atom's terms confirms.\r\n3. Once restored, a person gets an email with a link to set a new password (the old one no longer works). A school's admins get an email saying access is back.\r\n\r\nAccounts and schools can be restored for **6 months** after they were deleted. After that they are **permanently closed**: the records are kept, but the account or school can never be used again. Support can help set up a new account, and the same email address can be used for it."
     },
     {
       "id": "65-add-school-admin",
@@ -580,7 +622,7 @@
         "director access",
         "full access"
       ],
-      "body": "1. Go to **System Users** → **School Admins**.\n2. Click **Add school admin**.\n3. Enter **First name**, **Last name**, **Email** and an optional **Phone**.\n4. Click **Add school admin**.\n\nThey get an email with a link to set their password, and have full access to the school.\nIf the email already belongs to a school admin at another school, they're added to yours and keep their password.\nHaving at least two admins means someone can still manage the school if one is away. An admin can't remove themselves, and the last admin can't be removed."
+      "body": "1. Go to **System Users** → **School Admins**.\r\n2. Click **Add school admin**.\r\n3. Enter **First name**, **Last name**, **Email** and an optional **Phone**.\r\n4. Click **Add school admin**.\r\n\r\nThey get an email with a link to set their password, and have full access to the school.\r\nIf the email already belongs to a school admin at another school, they're added to yours and keep their password.\r\nHaving at least two admins means someone can still manage the school if one is away. An admin can't remove themselves, and the last admin can't be removed."
     },
     {
       "id": "66-edit-role",
@@ -599,7 +641,7 @@
         "switch role",
         "permissions"
       ],
-      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\n2. Click **Edit role** next to the person.\n3. Choose their **Role at this school** (Teacher, Bursar or School Admin).\n4. Click **Save role**.\n\nThe change applies straight away, and only at your school: if they work at other schools, they keep their role there.\nYou can't change your own role, and you can't change the last admin's role; make someone else an admin first."
+      "body": "1. Go to **System Users**. Teachers and bursars are on the **Staff** tab; admins are on the **School Admins** tab.\r\n2. Click **Edit role** next to the person.\r\n3. Choose their **Role at this school** (Teacher, Bursar or School Admin).\r\n4. Click **Save role**.\r\n\r\nThe change applies straight away, and only at your school: if they work at other schools, they keep their role there.\r\nYou can't change your own role, and you can't change the last admin's role; make someone else an admin first."
     }
   ]
 }

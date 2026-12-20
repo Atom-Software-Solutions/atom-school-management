@@ -12,6 +12,7 @@ Atom has three staff roles. Your role is set **per school**: you can be a teache
 | View students, guardians, classes, academic structure | Yes | Yes | Yes |
 | Add or change students, guardians, classes, academic years | Yes | No | No |
 | Subjects, assessments, grading, results, report cards | Yes | Yes | No |
+| Attendance (take registers, attendance reports) | Yes | Yes | No |
 | Fees, invoices, payments, fee reports | Yes | No | Yes |
 | System Users (add staff, reset passwords) | Yes | No | No |
 

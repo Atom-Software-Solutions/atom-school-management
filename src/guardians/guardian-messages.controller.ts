@@ -5,6 +5,8 @@ import {
     Get,
     Param,
     Post,
+    Query,
+    BadRequestException,
     Request,
     UseGuards,
     UsePipes,
@@ -15,6 +17,7 @@ import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 import { BulkSendGuardianMessagesDto } from './dto/bulk-send-guardian-messages.dto';
 import { SendGuardianMessageDto } from './dto/send-guardian-message.dto';
+import { SendClassMessageDto } from './dto/send-class-message.dto';
 import { GuardianMessagesService } from './guardian-messages.service';
 
 @Controller()
@@ -96,5 +99,32 @@ export class GuardianMessagesController {
     ) {
         const adminUserId = req.user?.id as string;
         return this.guardianMessagesService.getMessage(guardianId, messageId, adminUserId);
+    }
+
+    /** Who a message to a whole class would reach, before sending */
+    @Get('schools/:schoolId/guardians/class-messages/preview')
+    previewClassMessage(
+        @Param('schoolId') schoolId: string,
+        @Query('classId') classId: string,
+        @Query('mode') mode: string,
+        @Request() req: AuthenticatedRequest,
+    ) {
+        if (!classId) throw new BadRequestException('classId is required');
+        return this.guardianMessagesService.previewClassMessage(schoolId, classId, mode === 'all' ? 'all' : 'primary', req.user?.id as string);
+    }
+
+    /** Emails the guardians of every student in a class (one email per guardian) */
+    @Limits.sendMessages()
+    @Post('schools/:schoolId/guardians/class-messages')
+    sendClassMessage(
+        @Param('schoolId') schoolId: string,
+        @Body() body: SendClassMessageDto,
+        @Request() req: AuthenticatedRequest,
+    ) {
+        return this.guardianMessagesService.sendClassMessage(
+            schoolId,
+            { classId: body.classId, mode: body.mode ?? 'primary', subject: body.subject.trim(), message: body.message, category: body.category || undefined },
+            req.user?.id as string,
+        );
     }
 }

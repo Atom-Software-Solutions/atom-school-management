@@ -53,21 +53,21 @@ model School {
 }
 
 model User {
-  id                     String              @id @default(uuid())
-  email                  String              @unique
-  phone                  String?             @unique
+  id                     String                @id @default(uuid())
+  email                  String                @unique
+  phone                  String?               @unique
   password_hash          String
   first_name             String
   last_name              String
   role                   Role
-  is_active              Boolean             @default(true)
+  is_active              Boolean               @default(true)
   last_login             DateTime?
-  created_at             DateTime            @default(now())
-  updated_at             DateTime            @updatedAt
-  email_verified         Boolean             @default(false)
+  created_at             DateTime              @default(now())
+  updated_at             DateTime              @updatedAt
+  email_verified         Boolean               @default(false)
   email_verified_at      DateTime?
-  verification_token     String?             @unique
-  password_reset_token   String?             @unique
+  verification_token     String?               @unique
+  password_reset_token   String?               @unique
   password_reset_expires DateTime?
   /// When the user last chose their own password. Null = account created for them and no password set yet
   password_set_at        DateTime?
@@ -81,7 +81,7 @@ model User {
   /// The account's email when it was closed (email is replaced so the address can be reused)
   closed_email           String?
   /// Self-registered accounts start PENDING; support approves them in the app before they can create a school
-  approval_status        ApprovalStatus      @default(APPROVED)
+  approval_status        ApprovalStatus        @default(APPROVED)
   approval_decided_at    DateTime?
   /// Support user (id) who approved or rejected
   approval_decided_by    String?
@@ -89,7 +89,7 @@ model User {
   /// When support was emailed about this sign-up (null + PENDING = retry in the daily job)
   approval_notified_at   DateTime?
   adminOf                SchoolAdmin[]
-  staffChatsCreated      StaffChat[]         @relation("StaffChatCreatedBy")
+  staffChatsCreated      StaffChat[]           @relation("StaffChatCreatedBy")
   staffChatMembers       StaffChatMember[]
   staffChatMessages      StaffChatMessage[]
   staffChatReactions     StaffChatReaction[]
@@ -99,7 +99,7 @@ model User {
   supportTickets         SupportTicket[]
   ticketComments         TicketComment[]
   agreements             UserAgreement[]
-  schoolAgreementsSigned SchoolAgreement[]   @relation("SchoolAgreementSignedBy")
+  schoolAgreementsSigned SchoolAgreement[]     @relation("SchoolAgreementSignedBy")
   classTeacherOf         ClassroomDefinition[] @relation("ClassTeacher")
 
   @@index([verification_token])
@@ -130,33 +130,34 @@ model SchoolAdmin {
 }
 
 model Student {
-  id               String                 @id @default(uuid())
-  school_id        String
-  first_name       String
-  last_name        String
-  email            String?                @unique
-  phone            String?                @unique
-  gender           String?
-  status           String?
-  date_of_birth    DateTime
-  religion         String?
-  address          String?
-  avatar_url       String?
-  is_active        Boolean                @default(true)
-  deleted_at       DateTime?
-  created_at       DateTime               @default(now())
-  updated_at       DateTime               @updatedAt
-  reg_no           String?
-  student_no       String
-  guardians        StudentGuardian[]
-  enrollments      StudentEnrollment[]
-  grades           Grade[]
-  reportCards      ReportCard[]
-  guardianMessages GuardianMessage[]
-  results          StudentResult[]
-  fee_assignments  StudentFeeAssignment[]
-  invoices         Invoice[]
-  payments         Payment[]
+  id                 String                 @id @default(uuid())
+  school_id          String
+  first_name         String
+  last_name          String
+  email              String?                @unique
+  phone              String?                @unique
+  gender             String?
+  status             String?
+  date_of_birth      DateTime
+  religion           String?
+  address            String?
+  avatar_url         String?
+  is_active          Boolean                @default(true)
+  deleted_at         DateTime?
+  created_at         DateTime               @default(now())
+  updated_at         DateTime               @updatedAt
+  reg_no             String?
+  student_no         String
+  guardians          StudentGuardian[]
+  enrollments        StudentEnrollment[]
+  grades             Grade[]
+  reportCards        ReportCard[]
+  guardianMessages   GuardianMessage[]
+  results            StudentResult[]
+  fee_assignments    StudentFeeAssignment[]
+  invoices           Invoice[]
+  payments           Payment[]
+  attendance_records AttendanceRecord[]
 
   @@unique([school_id, first_name, last_name, date_of_birth])
   @@unique([school_id, student_no])
@@ -246,14 +247,14 @@ model TermTemplate {
 }
 
 model TermTemplateItem {
-  id               String    @id @default(uuid())
+  id               String   @id @default(uuid())
   term_template_id String
   ordinal          Int
   name             String
-  created_at       DateTime  @default(now())
-  updated_at       DateTime  @updatedAt
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
 
-  term_template  TermTemplate   @relation(fields: [term_template_id], references: [id], onDelete: Cascade)
+  term_template  TermTemplate       @relation(fields: [term_template_id], references: [id], onDelete: Cascade)
   assessments    Assessment[]
   report_cards   ReportCard[]
   fee_structures FeeStructure[]
@@ -295,12 +296,13 @@ model AcademicYear {
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
-  term_template  TermTemplate        @relation(fields: [term_template_id], references: [id], onDelete: Restrict)
-  terms          AcademicYearTerm[]
-  enrollments    StudentEnrollment[]
-  assessments    Assessment[]
-  fee_structures FeeStructure[]
-  invoices       Invoice[]
+  term_template        TermTemplate         @relation(fields: [term_template_id], references: [id], onDelete: Restrict)
+  terms                AcademicYearTerm[]
+  enrollments          StudentEnrollment[]
+  assessments          Assessment[]
+  fee_structures       FeeStructure[]
+  invoices             Invoice[]
+  attendance_registers AttendanceRegister[]
 
   @@unique([school_id, name])
   @@index([school_id])
@@ -317,27 +319,28 @@ model AcademicYear {
 // ==========================================
 
 model ClassroomDefinition {
-  id          String   @id @default(uuid())
-  school_id   String
-  name        String
-  level       String?
-  ordinal     Int      @default(0)
-  is_archived Boolean  @default(false)
+  id               String   @id @default(uuid())
+  school_id        String
+  name             String
+  level            String?
+  ordinal          Int      @default(0)
+  is_archived      Boolean  @default(false)
   /// A stream belongs to a parent class (S1 East -> S1); null for a class
-  parent_id   String?
+  parent_id        String?
   /// The stream's own name ("East"); `name` holds the full name ("S1 East")
-  stream_name String?
+  stream_name      String?
   /// The teacher who manages this class (or stream); set after the class is created
   class_teacher_id String?
-  created_at  DateTime @default(now())
-  updated_at  DateTime @updatedAt
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
 
-  parent         ClassroomDefinition?  @relation("ClassStreams", fields: [parent_id], references: [id], onDelete: Restrict)
-  streams        ClassroomDefinition[] @relation("ClassStreams")
-  class_teacher  User?                 @relation("ClassTeacher", fields: [class_teacher_id], references: [id], onDelete: SetNull)
-  enrollments    StudentEnrollment[]
-  fee_structures FeeStructure[]
-  assessments    Assessment[]
+  parent               ClassroomDefinition?  @relation("ClassStreams", fields: [parent_id], references: [id], onDelete: Restrict)
+  streams              ClassroomDefinition[] @relation("ClassStreams")
+  class_teacher        User?                 @relation("ClassTeacher", fields: [class_teacher_id], references: [id], onDelete: SetNull)
+  enrollments          StudentEnrollment[]
+  fee_structures       FeeStructure[]
+  assessments          Assessment[]
+  attendance_registers AttendanceRegister[]
 
   @@unique([school_id, name])
   @@index([school_id])
@@ -1540,4 +1543,54 @@ model LoginAttempt {
   @@index([ip_address, created_at])
   @@index([created_at])
   @@schema("user_mgt")
+}
+
+/// How a student was marked on a day's register
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+
+  @@schema("student_mgt")
+}
+
+/// One class's (or stream's) register for one day. Days without a register were not marked.
+model AttendanceRegister {
+  id                      String   @id @default(uuid())
+  school_id               String
+  /// The stream, or the class when it has no streams
+  classroom_definition_id String
+  academic_year_id        String
+  /// The term the date falls in
+  term_template_item_id   String
+  date                    DateTime @db.Date
+  taken_by_id             String
+  updated_by_id           String?
+  created_at              DateTime @default(now())
+  updated_at              DateTime @updatedAt
+
+  classroom_definition ClassroomDefinition @relation(fields: [classroom_definition_id], references: [id], onDelete: Restrict)
+  academic_year        AcademicYear        @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  records              AttendanceRecord[]
+
+  @@unique([classroom_definition_id, date])
+  @@index([school_id, date])
+  @@index([academic_year_id, term_template_item_id])
+  @@schema("student_mgt")
+}
+
+model AttendanceRecord {
+  id          String           @id @default(uuid())
+  register_id String
+  student_id  String
+  status      AttendanceStatus
+  note        String?
+
+  register AttendanceRegister @relation(fields: [register_id], references: [id], onDelete: Cascade)
+  student  Student            @relation(fields: [student_id], references: [id], onDelete: Cascade)
+
+  @@unique([register_id, student_id])
+  @@index([student_id])
+  @@schema("student_mgt")
 }
