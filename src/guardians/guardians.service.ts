@@ -1,6 +1,8 @@
 import { assertActingSchool } from '../common/request-context';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { IN_CLASS_NOW } from '../academics/enrollment-scope';
+import { directoryWhere, smsStatus, studentCoverage, type DirectoryQuery } from './guardian-directory.logic';
 
 @Injectable()
 export class GuardiansService {
@@ -39,6 +41,97 @@ export class GuardiansService {
         },
       },
     });
+  }
+
+  /** A class with streams covers all its streams. */
+  private async classAndStreams(schoolId: string, classId: string) {
+    const cls = await this.prisma.classroomDefinition.findFirst({
+      where: { id: classId, school_id: schoolId },
+      select: { id: true, streams: { select: { id: true } } },
+    });
+    if (!cls) throw new NotFoundException('Class not found');
+    return [cls.id, ...cls.streams.map((x) => x.id)];
+  }
+
+  /** One page of the school's guardians: searched, filtered and sorted by name on the server. */
+  async directory(schoolId: string, userId: string, q: Omit<DirectoryQuery, 'classIds'> & { classId?: string }) {
+    await this.assertIsAdminOfSchool(schoolId, userId);
+    const classIds = q.classId ? await this.classAndStreams(schoolId, q.classId) : undefined;
+    const where = directoryWhere(schoolId, { ...q, classIds }, IN_CLASS_NOW);
+    const order = q.sortDesc ? 'desc' : 'asc';
+    const [total, rows] = await Promise.all([
+      this.prisma.guardian.count({ where }),
+      this.prisma.guardian.findMany({
+        where,
+        orderBy: [{ last_name: order }, { first_name: order }, { id: 'asc' }],
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        include: {
+          students: {
+            where: { student: { deleted_at: null } },
+            orderBy: { created_at: 'asc' },
+            include: {
+              student: {
+                select: {
+                  id: true,
+                  first_name: true,
+                  last_name: true,
+                  student_no: true,
+                  reg_no: true,
+                  enrollments: {
+                    where: IN_CLASS_NOW,
+                    orderBy: { start_date: 'desc' },
+                    take: 1,
+                    select: { classroom_definition: { select: { name: true } } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    ]);
+    const items = rows.map((g) => ({
+      ...g,
+      sms_status: smsStatus(g),
+      students: g.students.map(({ student, ...sg }) => {
+        const { enrollments, ...rest } = student;
+        return { ...sg, student: { ...rest, class_name: enrollments[0]?.classroom_definition.name ?? null } };
+      }),
+    }));
+    return { items, total, page: q.page, pageSize: q.pageSize };
+  }
+
+  /** Students no message can reach (whole school, or one class): no guardian, no primary, or a primary without email. */
+  async coverage(schoolId: string, userId: string, classId?: string) {
+    await this.assertIsAdminOfSchool(schoolId, userId);
+    const classIds = classId ? await this.classAndStreams(schoolId, classId) : undefined;
+    const students = await this.prisma.student.findMany({
+      where: {
+        school_id: schoolId,
+        deleted_at: null,
+        // Current students only: in a class now (in the chosen class, when one is picked)
+        enrollments: { some: { ...IN_CLASS_NOW, ...(classIds && { classroom_definition_id: { in: classIds } }) } },
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        student_no: true,
+        enrollments: {
+          where: IN_CLASS_NOW,
+          orderBy: { start_date: 'desc' },
+          take: 1,
+          select: { classroom_definition: { select: { name: true } } },
+        },
+        guardians: {
+          select: { is_primary: true, guardian: { select: { id: true, first_name: true, last_name: true, email: true } } },
+        },
+      },
+    });
+    return studentCoverage(
+      students.map(({ enrollments, ...s }) => ({ ...s, className: enrollments[0]?.classroom_definition.name ?? null })),
+    );
   }
 
   async getOne(id: string, adminUserId: string) {

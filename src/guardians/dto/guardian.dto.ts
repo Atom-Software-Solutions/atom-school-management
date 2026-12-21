@@ -14,6 +14,14 @@ const normalisePhone = ({ value }: { value: unknown }) => {
   if (!value.trim()) return undefined;
   return toE164(value) ?? value.trim();
 };
+/** Editing: a blank field removes it (null); a missing field leaves it as it is (undefined). */
+const blankToNull = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value;
+const normalisePhoneOrNull = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  if (!value.trim()) return null;
+  return toE164(value) ?? value.trim();
+};
 const PHONE = E164;
 const PHONE_MESSAGE = 'Enter a phone number like 0701234567 or +256701234567';
 
@@ -71,15 +79,17 @@ export class UpdateGuardianDto {
   @IsString()
   lastName?: string;
 
-  @Transform(blankToUndefined)
+  /** Blank removes the email */
+  @Transform(blankToNull)
   @IsOptional()
   @IsEmail({}, { message: 'Enter a valid email address, or leave it blank' })
-  email?: string;
+  email?: string | null;
 
-  @Transform(normalisePhone)
+  /** Blank removes the phone */
+  @Transform(normalisePhoneOrNull)
   @IsOptional()
   @Matches(PHONE, { message: PHONE_MESSAGE })
-  phone?: string;
+  phone?: string | null;
 }
 
 export class AddGuardianToStudentDto {

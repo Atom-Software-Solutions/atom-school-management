@@ -4,6 +4,7 @@ import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import { SchoolAccessService } from '../common/school-access.service';
 import { AttendanceService } from './attendance.service';
 import { SaveRegisterDto } from './dto/save-register.dto';
+import { AttendanceEnabledGuard } from './attendance-enabled.guard';
 
 const opt = (v?: string) => (v && v.trim() ? v.trim() : undefined);
 const need = (v: string | undefined, name: string) => {
@@ -13,7 +14,7 @@ const need = (v: string | undefined, name: string) => {
 
 /** Daily class registers. Any teacher or admin of the school can take or correct one. */
 @Controller('schools/:schoolId/attendance')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, AttendanceEnabledGuard)
 @Roles('SCHOOL_ADMIN', 'TEACHER')
 export class AttendanceController {
   constructor(

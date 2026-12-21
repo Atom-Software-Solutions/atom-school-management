@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Request, ForbiddenException, ValidationPipe } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, Patch, Param, Delete, UseGuards, Request, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -39,6 +39,13 @@ export class UsersController {
   @Get()
   findAll(@TenantId() tenantId: string | null | undefined) {
     return this.usersService.findAll(tenantId);
+  }
+
+  /** Before adding someone: GET /users/lookup?email=... (new, existing account to add back, or not possible) */
+  @Get('lookup')
+  lookup(@Query('email') email: string, @TenantId() tenantId: string | null | undefined, @Request() req: AuthenticatedRequest) {
+    if (!req.user) throw new ForbiddenException('Authentication required');
+    return this.usersService.lookupEmail(email, tenantId, req.user.id, req.user.role);
   }
 
   @Get(':id')

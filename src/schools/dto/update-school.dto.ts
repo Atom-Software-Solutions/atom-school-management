@@ -53,6 +53,11 @@ export class UpdateSchoolDto {
   @IsOptional()
   chatsEnabled?: boolean;
 
+  /** Attendance (daily class registers) on/off for this school: set by the School Admin */
+  @IsBoolean()
+  @IsOptional()
+  attendanceEnabled?: boolean;
+
   /** Billing module on/off for this school: SUPER_ADMIN only */
   @IsBoolean()
   @IsOptional()

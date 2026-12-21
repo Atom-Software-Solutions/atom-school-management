@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
-import { AddGuardianToStudentDto } from './dto/guardian.dto';
+import { AddGuardianToStudentDto, UpdateGuardianDto } from './dto/guardian.dto';
 import { GuardiansService } from './guardians.service';
 
 describe('adding a guardian: contact details', () => {
@@ -133,5 +133,24 @@ describe("changing a guardian's relation", () => {
     const same = make(true);
     await same.service.update('g1', { smsOptOut: true }, 'admin');
     expect(same.prisma.guardian.update.mock.calls[0][0].data).not.toHaveProperty('sms_opt_out');
+  });
+});
+
+describe('editing a guardian: blank contact fields', () => {
+  const dto = (body: object) => plainToInstance(UpdateGuardianDto, body);
+  it('turns a blank email or phone into a removal (null)', () => {
+    const d = dto({ email: '  ', phone: '' });
+    expect(validateSync(d)).toEqual([]);
+    expect(d.email).toBeNull();
+    expect(d.phone).toBeNull();
+  });
+  it('leaves fields that were not sent alone', () => {
+    const d = dto({ firstName: 'Ann' });
+    expect(d.email).toBeUndefined();
+    expect(d.phone).toBeUndefined();
+  });
+  it('still checks a real value', () => {
+    expect(validateSync(dto({ email: 'nope' })).map((e) => e.property)).toEqual(['email']);
+    expect(dto({ phone: '0701 234 567' }).phone).toBe('+256701234567');
   });
 });
