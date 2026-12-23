@@ -29,6 +29,12 @@ export class ActivityController {
     return this.activity.recentFailures();
   }
 
+  @Get('failed-registrations')
+  failedRegistrations(@Request() req: any) {
+    assertIsSuperAdmin(req.user);
+    return this.activity.failedRegistrations();
+  }
+
   @Post('sessions/:sessionId/revoke')
   revoke(@Param('sessionId') sessionId: string, @Request() req: any) {
     assertIsSuperAdmin(req.user);

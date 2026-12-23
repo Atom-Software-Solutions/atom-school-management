@@ -1,6 +1,7 @@
 import { Limits } from '../common/throttle';
 import { requestOrigin } from './request-origin';
-import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, Get, Request, Query, Res, UnauthorizedException } from '@nestjs/common';
+import { FailedRegistrationInterceptor } from './failed-registration';
+import { Controller, Post, Body, HttpCode, HttpStatus, UseGuards, UseInterceptors, Get, Request, Query, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request as ExpressRequest, Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -28,6 +29,7 @@ export class AuthController {
 
   @Limits.accountEmail()
   @Post('register')
+  @UseInterceptors(FailedRegistrationInterceptor)
   @ApiOperation({ summary: 'Register a new user' })
   @ApiResponse({
     status: 201,
