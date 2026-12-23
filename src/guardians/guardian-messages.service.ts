@@ -5,7 +5,14 @@ import type { GuardianMessage } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IN_CLASS_NOW } from '../academics/enrollment-scope';
-import { classRecipients, mapLimited, type RecipientMode } from './class-message-recipients';
+import { SmsSendService } from '../sms/sms-send.service';
+import type { SmsRecipientInput } from '../sms/sms-send.logic';
+import { classRecipients, mapLimited, type ClassChannel, type RecipientMode } from './class-message-recipients';
+
+/** Client's Idempotency-Key header: a retried SMS send with the same key doesn't send (or charge) twice. */
+export interface SendOptions {
+  idempotencyKey?: string;
+}
 
 /** How many emails go out at once for a class message */
 const CLASS_SEND_CONCURRENCY = 5;
@@ -15,7 +22,16 @@ export class GuardianMessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private readonly smsSend: SmsSendService,
   ) {}
+
+  /** The message rows an SMS send saved for these guardians */
+  private smsRows(schoolId: string, batchId: string, guardianIds?: string[]) {
+    return this.prisma.guardianMessage.findMany({
+      where: { school_id: schoolId, batch_id: batchId, ...(guardianIds ? { guardian_id: { in: guardianIds } } : {}) },
+      orderBy: { created_at: 'asc' },
+    });
+  }
 
   private async assertIsAdminOfSchool(schoolId: string, userId: string) {
     assertActingSchool(schoolId);
@@ -73,6 +89,7 @@ export class GuardianMessagesService {
       message: string;
       studentId?: string;
     },
+    opts: SendOptions = {},
   ): Promise<GuardianMessage> {
     const guardian = await this.prisma.guardian.findUnique({ where: { id: guardianId } });
     if (!guardian) {
@@ -86,6 +103,26 @@ export class GuardianMessagesService {
       if (!student || student.school_id !== guardian.school_id) {
         throw new BadRequestException('Invalid studentId for this guardian');
       }
+    }
+
+    if (data.type === 'SMS') {
+      const sms = await this.smsSend.send({
+        schoolId: guardian.school_id,
+        actorUserId: adminUserId,
+        recipients: [
+          {
+            guardianId: guardian.id,
+            name: `${guardian.first_name} ${guardian.last_name}`.trim(),
+            phone: guardian.phone,
+            optOut: guardian.sms_opt_out,
+            studentId: data.studentId,
+          },
+        ],
+        message: data.message,
+        category: data.category,
+        idempotencyKey: opts.idempotencyKey,
+      });
+      return (await this.smsRows(guardian.school_id, sms.batchId, [guardian.id]))[0];
     }
 
     const result = await this.sendEmailIfRequested(data.type, guardian.email ?? null, data.subject, data.message);
@@ -116,6 +153,7 @@ export class GuardianMessagesService {
       message: string;
       studentId?: string;
     },
+    opts: SendOptions = {},
   ): Promise<GuardianMessage[]> {
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
@@ -142,6 +180,27 @@ export class GuardianMessagesService {
     }
 
     const guardian = primaryGuardianRelation.guardian;
+
+    if (data.type === 'SMS') {
+      const sms = await this.smsSend.send({
+        schoolId: student.school_id,
+        actorUserId: adminUserId,
+        recipients: [
+          {
+            guardianId: guardian.id,
+            name: `${guardian.first_name} ${guardian.last_name}`.trim(),
+            phone: guardian.phone,
+            optOut: guardian.sms_opt_out,
+            studentId: student.id,
+            metadata: { isPrimary: true },
+          },
+        ],
+        message: data.message,
+        category: data.category,
+        idempotencyKey: opts.idempotencyKey,
+      });
+      return this.smsRows(student.school_id, sms.batchId, [guardian.id]);
+    }
 
     const result = await this.sendEmailIfRequested(data.type, guardian.email ?? null, data.subject, data.message);
 
@@ -176,6 +235,7 @@ export class GuardianMessagesService {
       studentId?: string;
     },
     adminUserId: string,
+    opts: SendOptions = {},
   ): Promise<GuardianMessage[]> {
     const guardians = await this.prisma.guardian.findMany({
       where: { id: { in: data.guardianIds } },
@@ -193,6 +253,24 @@ export class GuardianMessagesService {
     }
 
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
+
+    if (data.type === 'SMS') {
+      const sms = await this.smsSend.send({
+        schoolId,
+        actorUserId: adminUserId,
+        recipients: guardians.map((g) => ({
+          guardianId: g.id,
+          name: `${g.first_name} ${g.last_name}`.trim(),
+          phone: g.phone,
+          optOut: g.sms_opt_out,
+          studentId: data.studentId,
+        })),
+        message: data.message,
+        category: data.category,
+        idempotencyKey: opts.idempotencyKey,
+      });
+      return this.smsRows(schoolId, sms.batchId);
+    }
 
     const messages: GuardianMessage[] = [];
     for (const guardian of guardians) {
@@ -249,26 +327,107 @@ export class GuardianMessagesService {
     return message;
   }
 
+  // ---- SMS preview ----
+
+  /**
+   * Who an SMS would reach and what it would cost, for the send dialog. Recipients are worked out
+   * exactly as the matching send does: a list of guardians, a student's primary guardian, or a class.
+   */
+  async previewSms(
+    schoolId: string,
+    data: { message: string; guardianIds?: string[]; studentId?: string; classId?: string; mode?: RecipientMode },
+    adminUserId: string,
+  ) {
+    await this.assertIsAdminOfSchool(schoolId, adminUserId);
+    const targets = [data.guardianIds?.length, data.studentId, data.classId].filter(Boolean).length;
+    if (targets > 1) throw new BadRequestException('Give one of guardianIds, studentId or classId');
+
+    const name = (g: { first_name: string; last_name: string }) => `${g.first_name} ${g.last_name}`.trim();
+    let recipients: SmsRecipientInput[] = [];
+    let unreached: Array<{ studentId: string; name: string; reason: string }> = [];
+
+    if (data.guardianIds?.length) {
+      const ids = [...new Set(data.guardianIds)];
+      const guardians = await this.prisma.guardian.findMany({ where: { id: { in: ids }, school_id: schoolId } });
+      if (guardians.length !== ids.length) throw new BadRequestException('One or more guardians were not found');
+      recipients = guardians.map((g) => ({ guardianId: g.id, name: name(g), phone: g.phone, optOut: g.sms_opt_out }));
+    } else if (data.studentId) {
+      const student = await this.prisma.student.findFirst({
+        where: { id: data.studentId, school_id: schoolId },
+        include: { guardians: { include: { guardian: true } } },
+      });
+      if (!student) throw new NotFoundException('Student not found');
+      const primary = student.guardians.find((g) => g.is_primary)?.guardian;
+      if (primary) recipients = [{ guardianId: primary.id, name: name(primary), phone: primary.phone, optOut: primary.sms_opt_out, studentId: student.id }];
+      else
+        unreached = [
+          {
+            studentId: student.id,
+            name: `${student.first_name} ${student.last_name}`.trim(),
+            reason: student.guardians.length ? 'No primary guardian' : 'No guardians',
+          },
+        ];
+    } else if (data.classId) {
+      const { students } = await this.studentsInClass(schoolId, data.classId);
+      const picked = classRecipients(students, data.mode ?? 'primary', 'SMS');
+      recipients = picked.recipients.map((r) => ({ guardianId: r.guardianId, name: r.name, phone: r.phone, optOut: r.optOut, studentId: r.students[0]?.id }));
+      unreached = picked.unreached;
+    }
+
+    return { ...(await this.smsSend.preview({ schoolId, recipients, message: data.message })), unreached };
+  }
+
   // ---- Messages to a whole class ----
 
   /** The guardians a class message reaches, and the students it can't reach (with why). */
-  async previewClassMessage(schoolId: string, classId: string, mode: RecipientMode, adminUserId: string) {
+  async previewClassMessage(schoolId: string, classId: string, mode: RecipientMode, adminUserId: string, channel: ClassChannel = 'Email') {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
     const { className, students } = await this.studentsInClass(schoolId, classId);
-    return { className, studentCount: students.length, ...classRecipients(students, mode) };
+    return { className, studentCount: students.length, channel, ...classRecipients(students, mode, channel) };
   }
 
   /** Emails every recipient of a class message and records each one in their message history. */
   async sendClassMessage(
     schoolId: string,
-    data: { classId: string; mode: RecipientMode; subject: string; message: string; category?: string },
+    data: { classId: string; mode: RecipientMode; channel?: ClassChannel; subject?: string; message: string; category?: string },
     adminUserId: string,
+    opts: SendOptions = {},
   ) {
     await this.assertIsAdminOfSchool(schoolId, adminUserId);
+    const channel = data.channel ?? 'Email';
     const { className, students } = await this.studentsInClass(schoolId, data.classId);
-    const { recipients, unreached } = classRecipients(students, data.mode);
+    const { recipients, unreached } = classRecipients(students, data.mode, channel);
     if (!recipients.length) {
-      throw new BadRequestException(`Nobody in ${className} can be reached: no guardian with an email address.`);
+      throw new BadRequestException(`Nobody in ${className} can be reached: no guardian with ${channel === 'SMS' ? 'a phone number' : 'an email address'}.`);
+    }
+
+    if (channel === 'SMS') {
+      const sms = await this.smsSend.send({
+        schoolId,
+        actorUserId: adminUserId,
+        recipients: recipients.map((r) => ({
+          guardianId: r.guardianId,
+          name: r.name,
+          phone: r.phone,
+          optOut: r.optOut,
+          // The message is about a class; one of their children in it, for the history
+          studentId: r.students[0]?.id,
+          metadata: { classId: data.classId, className, studentIds: r.students.map((x) => x.id) },
+        })),
+        message: data.message,
+        category: data.category,
+        idempotencyKey: opts.idempotencyKey,
+      });
+      return {
+        className,
+        channel,
+        sent: sms.sent,
+        failed: sms.failed,
+        unconfirmed: sms.unconfirmed,
+        creditsUsed: sms.creditsUsed,
+        creditsHeld: sms.creditsHeld,
+        unreached,
+      };
     }
 
     const results = await mapLimited(recipients, CLASS_SEND_CONCURRENCY, async (r) => {
@@ -317,7 +476,7 @@ export class GuardianMessagesService {
             guardians: {
               select: {
                 is_primary: true,
-                guardian: { select: { id: true, first_name: true, last_name: true, email: true } },
+                guardian: { select: { id: true, first_name: true, last_name: true, email: true, phone: true, sms_opt_out: true } },
               },
             },
           },

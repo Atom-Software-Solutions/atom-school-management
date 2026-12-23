@@ -62,3 +62,16 @@ describe('mapLimited', () => {
     expect(peak).toBe(2);
   });
 });
+
+describe('classRecipients by SMS', () => {
+  const p = (id: string, phone: string | null, email: string | null = null) => ({ id, first_name: id.toUpperCase(), last_name: 'P', email, phone });
+  const kids: ClassStudent[] = [
+    { id: 's1', name: 'Amos', guardians: [{ is_primary: true, guardian: p('mum', '0701234567') }] },
+    { id: 's2', name: 'Bella', guardians: [{ is_primary: true, guardian: p('dad', null, 'dad@x.ug') }] },
+  ];
+  it('reaches guardians with a phone, whatever their email', () => {
+    const { recipients, unreached } = classRecipients(kids, 'primary', 'SMS');
+    expect(recipients).toEqual([{ guardianId: 'mum', name: 'MUM P', email: null, phone: '0701234567', optOut: false, students: [{ id: 's1', name: 'Amos' }] }]);
+    expect(unreached).toEqual([{ studentId: 's2', name: 'Bella', reason: 'Primary guardian has no phone number' }]);
+  });
+});

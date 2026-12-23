@@ -41,11 +41,13 @@ model School {
   /// Existing schools: accept the current terms by this date (1-month grace); null = no grace running
   terms_deadline    DateTime?
   /// Billing (school fees, invoices, payments) on for this school; only SUPER_ADMIN changes it
-  billing_enabled   Boolean             @default(true)
+  billing_enabled   Boolean             @default(false)
   /// The school splits classes into streams (S1 East, S1 West); set by the School Admin
   uses_streams      Boolean             @default(false)
   /// Staff chat ("My Chats") on for this school; set by the School Admin
-  chats_enabled     Boolean             @default(true)
+  chats_enabled     Boolean             @default(false)
+  /// Attendance (daily class registers) on for this school: set by the School Admin in School profile
+  attendance_enabled Boolean            @default(false)
 
   @@index([code])
   @@index([deleted_at])
@@ -167,16 +169,20 @@ model Student {
 }
 
 model Guardian {
-  id         String            @id @default(uuid())
-  first_name String
-  last_name  String
-  email      String?
-  phone      String?
-  created_at DateTime          @default(now())
-  updated_at DateTime          @updatedAt
-  school_id  String
-  students   StudentGuardian[]
-  messages   GuardianMessage[]
+  id             String            @id @default(uuid())
+  first_name     String
+  last_name      String
+  email          String?
+  phone          String?
+  /// Asked not to get SMS from the school: skipped (and not charged) by every SMS send
+  sms_opt_out    Boolean           @default(false)
+  /// When sms_opt_out was last turned on
+  sms_opt_out_at DateTime?
+  created_at     DateTime          @default(now())
+  updated_at     DateTime          @updatedAt
+  school_id      String
+  students       StudentGuardian[]
+  messages       GuardianMessage[]
 
   @@index([school_id])
   @@schema("student_mgt")
@@ -214,14 +220,59 @@ model GuardianMessage {
   created_at  DateTime  @default(now())
   updated_at  DateTime  @updatedAt
 
+  // ---- SMS delivery (docs/SMS_PLAN.md); null for email/WhatsApp ----
+  /// Number it went to, E.164 ("+256701234567"), as it was at send time
+  to_phone            String?
+  /// "africastalking" | "log": which provider's delivery reports apply
+  provider            String?
+  /// The provider's id for this message; delivery reports find the row by it
+  provider_message_id String?
+  delivery_status     MessageDeliveryStatus?
+  /// When the network confirmed delivery
+  delivered_at        DateTime?
+  /// SMS parts the text took (smsParts)
+  parts               Int?
+  /// Credits charged for this message (0 when rejected)
+  credits             Int?
+  /// The send this message was part of = the credit reservation reference (CreditLedgerEntry.reference)
+  batch_id            String?
+  /// Machine-readable reason, e.g. INVALID_PHONE, INSUFFICIENT_BALANCE
+  failure_code        String?
+  /// Reason safe to show a school admin
+  failure_reason      String?
+  /// What the provider charged Atom, to reconcile credits with the provider's bill
+  provider_cost       Decimal?               @db.Decimal(12, 4)
+  provider_currency   String?
+
   guardian Guardian @relation(fields: [guardian_id], references: [id], onDelete: Cascade)
   student  Student? @relation(fields: [student_id], references: [id], onDelete: SetNull)
 
+  @@unique([provider, provider_message_id])
   @@index([school_id])
   @@index([guardian_id])
   @@index([student_id])
   @@index([status])
   @@index([type])
+  @@index([batch_id])
+  @@index([delivery_status])
+  @@schema("student_mgt")
+}
+
+/// Where an SMS is in its life. Only moves forward (see the delivery-report webhook).
+enum MessageDeliveryStatus {
+  /// Saved, not yet handed to the provider
+  QUEUED
+  /// Provider took it
+  ACCEPTED
+  /// Network confirmed it reached the phone
+  DELIVERED
+  /// Provider took it but the network couldn't deliver
+  FAILED
+  /// Provider refused it; never sent, not charged
+  REJECTED
+  /// No answer from the provider (timeout/error): it may have gone out. Never auto-resend.
+  UNKNOWN
+
   @@schema("student_mgt")
 }
 

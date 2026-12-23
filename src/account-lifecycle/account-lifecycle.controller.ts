@@ -1,3 +1,4 @@
+import { SmsSendService } from '../sms/sms-send.service';
 import { SignupApprovalsService } from '../support/signup-approvals.service';
 import { SkipThrottle } from '@nestjs/throttler';
 import { UsageWarningsService } from '../subscriptions/usage-warnings.service';
@@ -77,6 +78,7 @@ export class JobsController {
     private readonly subscriptions: SubscriptionsService,
     private readonly credits: CreditsService,
     private readonly usageWarnings: UsageWarningsService,
+    private readonly smsSend: SmsSendService,
   ) {}
 
   @SkipThrottle() // Vercel Cron, checked by CRON_SECRET
@@ -101,6 +103,8 @@ export class JobsController {
     const credits = await this.credits.runMonthly();
     // Usage: email School Admins at 80% / 100% of the month's credits or Ask Atom questions (once each)
     const warnings = await this.usageWarnings.runDaily();
-    return { ...cleanup, ticketEmailsRetried, signupNotificationsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings };
+    // SMS: close credit holds open over 24h (unconfirmed messages, crashed sends); unconfirmed credits go back
+    const sms = await this.smsSend.settleStaleBatches();
+    return { ...cleanup, ticketEmailsRetried, signupNotificationsRetried, termsRemindersSent, ...subscriptions, ...credits, ...warnings, ...sms };
   }
 }

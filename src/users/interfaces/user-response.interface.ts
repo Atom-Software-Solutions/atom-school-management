@@ -10,6 +10,8 @@ export interface UserResponse {
   is_active: boolean;
   email_verified?: boolean;
   verification_token?: string | null;
+  /** Null: the account was made for them and they haven't chosen a password yet (invite pending) */
+  password_set_at?: Date | null;
   created_at: Date;
   updated_at: Date;
 }

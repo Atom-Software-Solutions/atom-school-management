@@ -45,9 +45,11 @@ describe('credits logic', () => {
     });
   });
 
-  it('messageCost: SMS per 160-character part, WhatsApp 2, email free', () => {
+  it('messageCost: SMS per part, WhatsApp 2, email free', () => {
     expect(messageCost('SMS', 'x'.repeat(160))).toBe(1);
     expect(messageCost('SMS', 'x'.repeat(300))).toBe(2);
+    expect(messageCost('SMS', 'x'.repeat(307))).toBe(3); // parts after the first hold 153
+    expect(messageCost('SMS', 'x'.repeat(100) + '😀')).toBe(2); // emoji: 70 per SMS
     expect(messageCost('SMS', '')).toBe(1);
     expect(messageCost('WHATSAPP', 'hi')).toBe(2);
     expect(messageCost('EMAIL', 'x'.repeat(5000))).toBe(0);

@@ -3,17 +3,26 @@
 // nobody can be reached for are listed with the reason, so staff can follow up.
 
 export type RecipientMode = 'primary' | 'all';
+export type ClassChannel = 'Email' | 'SMS';
 
 export interface ClassStudent {
   id: string;
   name: string;
-  guardians: Array<{ is_primary: boolean; guardian: { id: string; first_name: string; last_name: string; email: string | null } }>;
+  guardians: Array<{
+    is_primary: boolean;
+    guardian: { id: string; first_name: string; last_name: string; email: string | null; phone?: string | null; sms_opt_out?: boolean };
+  }>;
 }
 
 export interface ClassRecipient {
   guardianId: string;
   name: string;
-  email: string;
+  /** Email reaches them by this (null when the message goes by SMS and they have none) */
+  email: string | null;
+  /** Only for SMS: the phone as stored (SmsSendService checks and normalises it) */
+  phone?: string;
+  /** Only for SMS: Guardian.sms_opt_out (the send skips them, with the reason) */
+  optOut?: boolean;
   /** The students in the class this guardian is reached for */
   students: Array<{ id: string; name: string }>;
 }
@@ -24,12 +33,15 @@ export interface UnreachedStudent {
   reason: string;
 }
 
-export function classRecipients(students: ClassStudent[], mode: RecipientMode = 'primary') {
+/** Email reaches guardians with an email address; SMS those with a phone number (validated when sent). */
+export function classRecipients(students: ClassStudent[], mode: RecipientMode = 'primary', channel: ClassChannel = 'Email') {
+  const contact = channel === 'SMS' ? 'phone number' : 'email';
+  const has = (g: ClassStudent['guardians'][number]['guardian']) => (channel === 'SMS' ? g.phone?.trim() : g.email?.trim());
   const byGuardian = new Map<string, ClassRecipient>();
   const unreached: UnreachedStudent[] = [];
   for (const s of students) {
     const pool = mode === 'primary' ? s.guardians.filter((g) => g.is_primary) : s.guardians;
-    const reachable = pool.filter((g) => g.guardian.email?.trim());
+    const reachable = pool.filter((g) => has(g.guardian));
     if (!reachable.length) {
       unreached.push({
         studentId: s.id,
@@ -39,8 +51,8 @@ export function classRecipients(students: ClassStudent[], mode: RecipientMode = 
           : mode === 'primary' && !pool.length
             ? 'No primary guardian'
             : mode === 'primary'
-              ? 'Primary guardian has no email'
-              : 'No guardian has an email',
+              ? `Primary guardian has no ${contact}`
+              : `No guardian has ${contact === 'email' ? 'an email' : 'a phone number'}`,
       });
       continue;
     }
@@ -48,7 +60,8 @@ export function classRecipients(students: ClassStudent[], mode: RecipientMode = 
       const r = byGuardian.get(guardian.id) ?? {
         guardianId: guardian.id,
         name: `${guardian.first_name} ${guardian.last_name}`.trim(),
-        email: guardian.email!.trim(),
+        email: guardian.email?.trim() || null,
+        ...(channel === 'SMS' ? { phone: guardian.phone!.trim(), optOut: !!guardian.sms_opt_out } : {}),
         students: [],
       };
       r.students.push({ id: s.id, name: s.name });
