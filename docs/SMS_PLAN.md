@@ -181,7 +181,7 @@ Each step has a check; don't go on until it passes. "You" = whoever deploys. Mer
 **Step 1: Ship the code (SMS still off)**
 - [x] SMS work is on branch `ft-sms` (2026-12-20). It is **stacked on `ft-attendance-safe-saves`**, because it builds on that branch's class messages (`b8f8f8d`) and its Prettier reformat. Merge the attendance PR into `develop` first; the SMS PR then shows only the SMS changes.
 - [ ] Commit `ft-sms` and open a PR into `develop` (after the attendance PR).
-- [ ] Production: apply `20261220120000_sms_delivery` and `20261220150000_guardian_sms_opt_out` (`npm run prisma:both -- migrate deploy`). They only add columns. **Check:** both are listed as applied.
+- [x] Production: applied `20261220120000_sms_delivery` and `20261220150000_guardian_sms_opt_out` on 2026-12-20, together with `20261215090000_attendance` from #76. `migrate status` shows production up to date.
 - [ ] Production: run `npx ts-node scripts/normalise-guardian-phones.ts --prod` (dry run), read the "can't read" list, then add `--apply`. **Check:** a second dry run shows 0 to change.
 - [ ] Vercel env (Production and Preview): `SMS_ENABLED=false`, `SMS_PROVIDER=log`. Deploy and promote. **Check:** the logs show `SMS: logging only`, and an SMS send returns 403 `SMS_NOT_ENABLED`.
 

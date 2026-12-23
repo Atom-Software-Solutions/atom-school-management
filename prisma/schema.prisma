@@ -41,11 +41,13 @@ model School {
   /// Existing schools: accept the current terms by this date (1-month grace); null = no grace running
   terms_deadline    DateTime?
   /// Billing (school fees, invoices, payments) on for this school; only SUPER_ADMIN changes it
-  billing_enabled   Boolean             @default(true)
+  billing_enabled   Boolean             @default(false)
   /// The school splits classes into streams (S1 East, S1 West); set by the School Admin
   uses_streams      Boolean             @default(false)
   /// Staff chat ("My Chats") on for this school; set by the School Admin
-  chats_enabled     Boolean             @default(true)
+  chats_enabled     Boolean             @default(false)
+  /// Attendance (daily class registers) on for this school: set by the School Admin in School profile
+  attendance_enabled Boolean            @default(false)
 
   @@index([code])
   @@index([deleted_at])

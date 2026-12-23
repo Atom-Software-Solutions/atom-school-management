@@ -230,6 +230,9 @@ export class SchoolsService {
     if (updateSchoolDto.chatsEnabled !== undefined) {
       updateData.chats_enabled = updateSchoolDto.chatsEnabled;
     }
+    if (updateSchoolDto.attendanceEnabled !== undefined) {
+      updateData.attendance_enabled = updateSchoolDto.attendanceEnabled;
+    }
     if (updateSchoolDto.motto !== undefined) updateData.motto = updateSchoolDto.motto.trim() || null;
     if (updateSchoolDto.institutionType !== undefined) updateData.institution_type = updateSchoolDto.institutionType;
 

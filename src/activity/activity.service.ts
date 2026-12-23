@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BadRequestException } from '@nestjs/common';
 import { RequestContext } from '../common/request-context';
 import { countryOf } from '../auth/request-origin';
+import { REGISTRATION_FAILURE_REASONS } from '../auth/failed-registration';
 import { deviceLabel, FAILED_IP_FLAG_COUNT, flagsFor, ON_NOW_MS, sessionEnd } from './activity.logic';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -130,7 +131,11 @@ export class ActivityService {
 
   /** Failed sign-ins across Atom (including emails with no account), newest first, with busy IPs flagged. */
   async recentFailures(now = new Date()) {
-    const rows = await this.prisma.loginAttempt.findMany({ orderBy: { created_at: 'desc' }, take: 100 });
+    const rows = await this.prisma.loginAttempt.findMany({
+      where: { reason: { notIn: [...REGISTRATION_FAILURE_REASONS] } },
+      orderBy: { created_at: 'desc' },
+      take: 100,
+    });
     const dayAgo = now.getTime() - DAY;
     const perIp = new Map<string, number>();
     for (const r of rows) if (r.ip_address && r.created_at.getTime() >= dayAgo) perIp.set(r.ip_address, (perIp.get(r.ip_address) ?? 0) + 1);
@@ -143,6 +148,23 @@ export class ActivityService {
       location: r.location,
       ipAddress: r.ip_address,
       busyIp: !!r.ip_address && (perIp.get(r.ip_address) ?? 0) >= FAILED_IP_FLAG_COUNT,
+    }));
+  }
+
+  /** Failed registrations across Atom (email taken, invalid details, server error), newest first. */
+  async failedRegistrations() {
+    const rows = await this.prisma.loginAttempt.findMany({
+      where: { reason: { in: [...REGISTRATION_FAILURE_REASONS] } },
+      orderBy: { created_at: 'desc' },
+      take: 100,
+    });
+    return rows.map((r) => ({
+      at: r.created_at,
+      email: r.email,
+      reason: r.reason,
+      device: deviceLabel(r.user_agent),
+      location: r.location,
+      ipAddress: r.ip_address,
     }));
   }
 

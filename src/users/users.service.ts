@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponse, UserWithPassword } from './interfaces/user-response.interface';
+import { classifyEmail, type EmailLookup } from './email-lookup.logic';
 
 /** How long a "set your password" link for a new account stays valid. */
 const SET_PASSWORD_LINK_HOURS = 72;
@@ -236,6 +237,26 @@ export class UsersService {
     };
   }
 
+  /** "Add person": is this email new, someone to add back (with their own name), or not possible here? */
+  async lookupEmail(rawEmail: string, tenantId: string | null | undefined, actorId: string, actorRole: string): Promise<EmailLookup> {
+    if (!tenantId) throw new ForbiddenException('School context is required');
+    if (actorRole !== 'SUPER_ADMIN') await this.assertIsAdminOfSchool(tenantId, actorId);
+    const email = (rawEmail ?? '').trim();
+    const user = email
+      ? await this.prisma.user.findUnique({
+          where: { email },
+          select: { id: true, first_name: true, last_name: true, role: true, deleted_at: true, password_set_at: true },
+        })
+      : null;
+    const member = user
+      ? !!(await this.prisma.schoolAdmin.findUnique({
+          where: { school_id_user_id: { school_id: tenantId, user_id: user.id } },
+          select: { user_id: true },
+        }))
+      : false;
+    return classifyEmail(email, user, member);
+  }
+
   async findAll(tenantId?: string | null): Promise<UserResponse[]> {
     const where: any = { deleted_at: null };
 
@@ -264,6 +285,10 @@ export class UsersService {
         role: true,
         phone: true,
         is_active: true,
+        email_verified: true,
+        // For the System Users list: who hasn't set a password yet, and when people last signed in
+        password_set_at: true,
+        last_login: true,
         created_at: true,
         updated_at: true,
       },

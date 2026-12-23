@@ -4,6 +4,7 @@ import { Roles, RolesGuard } from '../auth/guards/roles.guard';
 import type { AuthenticatedRequest } from '../common/middleware/tenant.middleware';
 import { AddGuardianToStudentDto, CreateGuardianDto, UpdateGuardianDto } from './dto/guardian.dto';
 import { GuardiansService } from './guardians.service';
+import { parseDirectoryQuery } from './guardian-directory.logic';
 
 @Controller('guardians')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -25,6 +26,23 @@ export class GuardiansController {
       console.error('List Guardians Error:', err);
       throw new BadRequestException('Failed to fetch guardians.');
     }
+  }
+
+  /** One page of guardians for the Guardians page: ?page&pageSize&search&classId&studentId&contact=no_email|no_sms&sort=desc */
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
+  @Get('directory')
+  async directory(@Query() query: Record<string, string | undefined>, @Request() req: AuthenticatedRequest) {
+    const schoolId = query.schoolId?.trim();
+    if (!schoolId) throw new BadRequestException('Missing required query parameter: schoolId');
+    return this.guardiansService.directory(schoolId, req.user?.id as string, parseDirectoryQuery(query));
+  }
+
+  /** Students no message can reach: ?schoolId&classId */
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
+  @Get('coverage')
+  async coverage(@Query('schoolId') schoolId: string, @Query('classId') classId: string | undefined, @Request() req: AuthenticatedRequest) {
+    if (!schoolId?.trim()) throw new BadRequestException('Missing required query parameter: schoolId');
+    return this.guardiansService.coverage(schoolId.trim(), req.user?.id as string, classId?.trim() || undefined);
   }
 
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'BURSAR')
